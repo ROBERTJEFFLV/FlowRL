@@ -26,7 +26,14 @@ def cartpole(base):
     ids = {n["data"].get("label", n["type"]): n["id"] for n in doc["nodes"]}
     bundle = (root / "bundle.txt").read_text().strip()
     assert bundle == (root / "reload-bundle.txt").read_text().strip()
-    assert bundle in (ROOT / "vendor/CodefyUI/frontend/dist/index.html").read_text()
+    # The archived runs refer to their own deployment. Verify today's separately.
+    from test_editor_release import test_editor_release
+
+    manifest = (base / "ui/release/entry.sha256").read_text().splitlines()
+    assert "vendor/CodefyUI/frontend/dist" + bundle in {
+        line.split(maxsplit=1)[1] for line in manifest
+    }
+    test_editor_release()
     out = dict(
         bundle=bundle,
         structure=compare(graph, run("06-train")),
@@ -121,7 +128,8 @@ if __name__ == "__main__":
         if len(sys.argv) > 1 and section != sys.argv[1]:
             continue
         result = fn(base)
-        dest = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", base / section))
+        dest = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", "runs/check-round2"))
+        dest.mkdir(parents=True, exist_ok=True)
         (dest / (section + "-numbers.json")).write_text(
             json.dumps(result, indent=2) + "\n"
         )

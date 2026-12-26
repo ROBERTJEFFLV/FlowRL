@@ -170,7 +170,7 @@ class FlowRLTarget(_Settings):
     DESCRIPTION = "外部目标。动作前锁定，供策略输入、奖励及指标使用。"
     DETAILS = (
         "CSV 按仿真时间读取，列为 time_s、target 或 target_x_m。"
-        "UDP 只接收本机单环境流。include_target 决定是否让模型看见目标，"
+        "UDP 只接收本机单环境流。显式图请从 RLInput.goal 分别连到需要目标的分支，"
         "改变奖励请到 FlowRLTracking。"
     )
 
@@ -178,7 +178,7 @@ class FlowRLTarget(_Settings):
     def define_params(cls):
         return [
             field("source", "目标来源", choices=["constant", "csv", "udp"]),
-            field("include_target", "把当前目标追加到 Actor 和 Critic 输入"),
+            field("include_target", "仅旧版模式自动追加目标。显式图请连接 RLInput.goal"),
             field("target", "常量值", visible_when={"source": "constant"}),
             Param(
                 "csv_path",
@@ -445,6 +445,22 @@ def summarize(report):
             summary["last_update"]["steps"] = summary["last_update"].get("steps", [])[
                 -1:
             ]
+        if len(encode()) > 65000 and summary["last_update"]:
+            canvas["partial"] = True
+            steps = [dict(step) for step in summary["last_update"]["steps"]]
+            summary["last_update"]["steps"] = steps
+            for step in steps:
+                while len(encode()) > 65000 and step.get("edge_gradients"):
+                    step["edge_gradients"] = step["edge_gradients"][:len(step["edge_gradients"]) // 2]
+                    step["edge_gradients_partial"] = True
+        if len(encode()) > 65000:
+            canvas["partial"] = True
+            summary.pop("evaluation_image", None)
+            summary["transitions"] = []
+            if len(encode()) > 65000:
+                summary["last_update"] = None
+                for key in ("trace", "plan", "reads", "counts"):
+                    canvas[key] = []
     result = {
         "summary": encode(),
         "sample": json.dumps(report.get("sample"), ensure_ascii=False, indent=2),
@@ -463,7 +479,7 @@ def summarize(report):
         rows = history[:: -max(1, (len(history) + 249) // 250)][::-1]
         result["curves"] = {
             "kind": "line",
-            "title": "PPO",
+            "title": "FlowRL · " + str(report.get("engine") or report.get("mode") or "训练"),
             "x_label": "update",
             "series": [
                 {
@@ -640,7 +656,7 @@ class FlowRLRun(BaseNode):
                 "compare_policy",
                 T.BOOL,
                 False,
-                "仅对比改动策略在旧样本上的概率与损失，不可产生训练检查点",
+                "只读对比旧样本的概率与损失。允许策略变化，不反传、不更新、不保存训练检查点",
                 advanced=True,
             ),
             Param(
@@ -681,6 +697,8 @@ class FlowRLRun(BaseNode):
         }
         diagnostics["forward"] = opts.pop("forward_only")
         if inputs.get("load_from") is not None:
+            if fixed:
+                raise ValueError("固定批已配套 initial.pt，请断开 load_from")
             if not inputs["load_from"]:
                 raise ValueError("load_from 路径为空，预览不产生检查点。")
             if opts["checkpoint"] and opts["checkpoint"] != inputs["load_from"]:
@@ -791,9 +809,16 @@ class FlowRLRun(BaseNode):
             fixed
             or backward
             or diagnostics["forward"]
+            or diagnostics["compare_policy"]
             or diagnostics["restore_mode"] != "strict"
         ):
             raise ValueError("固定批需要显式 rollout / optimize")
+        activity = (
+            "只读对比" if diagnostics["compare_policy"] else
+            "仅前向" if diagnostics["forward"] else
+            "仅反向检查" if backward else
+            "固定批更新" if fixed else "采集与更新"
+        )
         stop = stop_checker(context)
         last = 0
         completed = 0
@@ -823,7 +848,7 @@ class FlowRLRun(BaseNode):
                         if explicit
                         else cfg.updates,
                         "loss": row.get("loss"),
-                        "text": f"采集与更新 {completed}/{modules['graph'].sample.params['updates']}"
+                        "text": f"{activity} {completed}/{modules['graph'].sample.params['updates']}"
                         if explicit
                         else f"PPO {completed}/{cfg.updates}",
                     }

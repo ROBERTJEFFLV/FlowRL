@@ -15,6 +15,7 @@ export type Config = {
   measure: Rect | null;
   end_region: Rect | null;
   end_threshold: number;
+  end_max_delta?: number;
   actions: Record<string, string>;
   frames_per_action: number;
   fps: number;
@@ -99,12 +100,20 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
   const [selecting, setSelecting] = useState(false);
   const [area, setArea] = useState<'crop' | 'measure' | 'end_region'>('crop');
   const active = useControl((s) => s.target);
+  const lower = cfg?.end_threshold === undefined ? 0.05 : cfg.end_threshold;
+  const upper = cfg?.end_max_delta ?? 0.5;
+  const thresholdIssue = !(lower > 0 && lower <= 1 && upper > 0 && upper <= 1)
+    ? '结束阈值和画面变化上限都须大于 0 且不超过 1。'
+    : cfg?.end_region && lower > upper ? '结束阈值不能高于画面变化上限。' : '';
 
   const refresh = () =>
     post<System>('system')
       .then((data) => {
         setSystem(data);
-        set((prev) => prev ?? { ...data.defaults, ...JSON.parse(value || '{}') });
+        const saved = JSON.parse(value || '{}');
+        set((prev) => prev ?? { ...data.defaults, ...saved,
+          end_max_delta: saved.end_max_delta ?? (saved.end_region ? 1 : data.defaults.end_max_delta),
+        });
         error(data.problem);
       })
       .catch((e) => error(String(e)));
@@ -117,7 +126,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
   }, []); // Read persisted parameters once per edit.
 
   useEffect(() => {
-    if (!cfg?.target) return;
+    if (!cfg?.target || thresholdIssue) return;
     let stopped = false;
     let timer = 0;
     let previous = 0;
@@ -147,7 +156,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [cfg, stage, live, serial, point]);
+  }, [cfg, stage, live, serial, point, thresholdIssue]);
 
   const selected = frame?.shapes[frame.stage];
   const raw = frame?.shapes.Window.shape;
@@ -201,7 +210,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
         <button onClick={close}>取消</button>
         <button
           className={styles.primary}
-          disabled={!cfg || (!!cfg.target && (!frame || !!err))}
+          disabled={!cfg || !!thresholdIssue || (!!cfg.target && (!frame || !!err))}
           onClick={() => {
             commit(JSON.stringify(cfg));
             close();
@@ -210,7 +219,9 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
           {cfg && !cfg.target && value ? '保留设置并解绑' : '应用到节点'}
         </button>
       </header>
-      {err && <div role="alert">{err}</div>}
+      {(thresholdIssue || err) && <div role="alert">
+        {thresholdIssue ? thresholdIssue + '请在「画面与张量 → 结束区域」中修改。' : err}
+      </div>}
       {cfg && system && (
         <>
           <div className={styles.bar}>
@@ -392,7 +403,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
                   <small>
                     {area === 'measure'
                       ? '第 3 列（从 0 起）· 区域 RGB 平均值 ÷ 255'
-                      : '对复位帧的 RGB 平均绝对差 ÷ 255 达阈值即结束'}
+                      : '对复位帧的 RGB 平均绝对差 ÷ 255 落入判定区间才结束'}
                     {' · '}
                     {cfg[area]
                       ? '区域均值 ' + (frame?.measures[area]?.toFixed(5) ?? '…')
@@ -417,17 +428,27 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
                   ))}
                 </div>
                 {area === 'end_region' && (
+                  <>
                   <label>
                     结束阈值{' '}
                     <input
                       type="number"
-                      min="0.00001"
+                      min={Number.MIN_VALUE}
                       max="1"
                       step="any"
-                      value={cfg.end_threshold}
+                      value={lower}
                       onChange={(e) => change({ end_threshold: +e.target.value })}
                     />
                   </label>
+                  <label>
+                    画面变化上限{' '}
+                    <input type="number" min={cfg.end_region ? lower : Number.MIN_VALUE} max="1" step="any"
+                      value={upper}
+                      onChange={(e) => change({ end_max_delta: +e.target.value })} />
+                  </label>
+                  <small>区域变化仅用于估计终局。超过上限会停止本次采集并释放按键，该帧不计奖励或终局。请排除遮挡并重新校准后再运行。
+                    {cfg.end_max_delta === 1 && ' 当前上限为 1，未拦截大幅变化。'}</small>
+                  </>
                 )}
                 <div className={styles.numbers}>
                   <label>

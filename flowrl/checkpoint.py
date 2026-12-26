@@ -35,6 +35,8 @@ def window_fields(raw):
         )
     }
     fields["actions"] = list(saved.actions.items())
+    if saved.end_region and saved.end_max_delta < 1.0:
+        fields["end_max_delta"] = saved.end_max_delta
     return fields
 
 
@@ -71,6 +73,14 @@ def describe(learner, sim):
         settings.update(window_fields(cfg.window))
     if cfg.arcade:
         settings.update(ale_frameskip=cfg.ale_frameskip, ale_sticky=cfg.ale_sticky)
+    # SerialEnv may contain several wrapped cameras. The runner passes the
+    # transform explicitly, including when replaying without an environment.
+    signature = getattr(sim, "observation_signature", None)
+    if signature is None:
+        camera = getattr(getattr(sim, "env", None), "__dict__", {}).get("flowrl_camera")
+        signature = observation_signature(getattr(camera, "fn", None))
+    if signature is not None:
+        settings["observation_fn"] = signature
 
     def layout(x):
         return [list(x.shape[1:]), str(x.dtype)] if x is not None else None
@@ -121,7 +131,8 @@ def _function_id(value):
         for name in code.co_names
         if name in value.__globals__
         and isinstance(
-            value.__globals__[name], (str, float, int, list, tuple, dict, bool)
+            value.__globals__[name],
+            (str, float, int, list, tuple, dict, bool, np.ndarray, np.generic, torch.Tensor),
         )
     }
     if any(values) or globals_used:
@@ -129,12 +140,35 @@ def _function_id(value):
         def encode(x):
             if torch.is_tensor(x):
                 return (list(x.shape), str(x.dtype), fingerprint(x))
+            if isinstance(x, (np.ndarray, np.generic)):
+                return (list(x.shape), str(x.dtype), hashlib.sha256(x.tobytes()).hexdigest())
             return type(x).__module__ + "." + type(x).__qualname__
 
         digest.update(
             json.dumps([values, globals_used], sort_keys=True, default=encode).encode()
         )
     return digest.hexdigest()
+
+
+def observation_signature(fn):
+    """Bind the feature transform, not just its output width, to the samples."""
+    if fn is None:
+        return None
+    version = getattr(fn, "flowrl_version", None)
+    if version is not None and not (isinstance(version, str) and version.strip()):
+        raise ValueError("observation_fn.flowrl_version 必须是非空版本字符串")
+    if not callable(fn):
+        raise ValueError("observation_fn 应为可调用的双帧变换")
+    if version is None and (
+        getattr(fn, "__code__", None) is None or getattr(fn, "__self__", None) is not None
+    ):
+        raise ValueError("请使用无状态 Python 函数，或为 observation_fn 设置 flowrl_version")
+    return dict(
+        transform=_function_id(fn),
+        version=version,
+        inputs=["current_rgb_uint8_hwc", "previous_rgb_uint8_hwc"],
+        reset_previous="current",
+    )
 
 
 def semantics(learner, reward):
@@ -209,7 +243,10 @@ def restore(learner, path, train, comparison):
             "旧文件缺动作、观测和状态语义，只能核对模块身份与形状。请重新采集或显式迁移"
         ]
         if not transferring and (
-            train or comparison or learner.cfg.backend == "window"
+            train
+            or comparison
+            or learner.cfg.backend == "window"
+            or "observation_fn" in learner.spec["settings"]
         ):
             raise ValueError(warnings[0])
     fields = (
@@ -353,9 +390,60 @@ def restore(learner, path, train, comparison):
     return ck["update"]
 
 
-def offline_inputs(cfg, graph, reward_fn):
+def prepare_padding(data, graph, reward_fn=None):
+    """Accept only nonempty valid prefixes, before any reward or policy call."""
+    from .rewards import WeightedReward
+
+    valid = None
+    for key in ("valid", "mask", ("collector", "mask")):
+        if key not in data.keys(True):
+            continue
+        mask = data[key]
+        if mask.shape == (*data.batch_size, 1):
+            mask = mask.squeeze(-1)
+        if mask.dtype != torch.bool or mask.shape != data.batch_size:
+            raise ValueError("padding 掩码必须为 [B,T] 或 [B,T,1] 的 bool")
+        if valid is not None and not torch.equal(valid, mask):
+            raise ValueError("padding 存在相互矛盾的有效位掩码")
+        valid = mask
+    if valid is None or valid.all():
+        return data
+    if not graph.fixed or graph.sample.params.get("padding") != "right":
+        raise ValueError("padding 仅支持固定批，请设置 RLSample.padding=right")
+    if not valid[:, 0].all() or ((~valid[:, :-1]) & valid[:, 1:]).any():
+        raise ValueError("padding 每行必须从首步开始连续有效，仅允许右侧补齐")
+    if reward_fn is not None and not (
+        type(reward_fn) is WeightedReward and reward_fn.formula is None
+    ):
+        raise ValueError("padding 暂不支持自定义奖励公式")
+    allowed = {
+        "RLInput", "RLLayer", "RLJoin", "RLCrop", "RLDetach", "RLCall", "RLState",
+        "RLGRU", "RLLSTM", "RLDelay", "RLSample", "RLClip", "RLSum", "RLParameters",
+        "RLOptimize",
+    }
+    for node in graph.nodes.values():
+        if node.kind == "RLMath" and node in graph.online and node.params["op"] == "normalize":
+            continue  # Online normalization uses the feature dimension only.
+        if (node.kind not in allowed or "cell" in node.inputs
+                or node.params.get("train_on_update")):
+            raise ValueError(f"padding 仅支持内置 PPO，不能使用 {node.id} ({node.kind})")
+        if node.kind in ("RLSum", "RLOptimize"):
+            terms = node.inputs.values() if node.kind == "RLSum" else [node.inputs["loss"]]
+            if any(ref.node.kind not in ("RLClip", "RLSum") for ref in terms):
+                raise ValueError("padding 仅允许 RLClip 损失与 RLSum 加权")
+    clean = data.masked_fill(~valid, 0)
+    clean["_flowrl_valid"] = valid
+    # Zero may be outside a bounded action space. Reuse an in-domain action.
+    action = clean["action"]
+    action[~valid] = action[:, :1].expand_as(action)[~valid]
+    return clean
+
+
+@torch.no_grad()
+def offline_inputs(cfg, graph, reward_fn, observation_id=None):
     """Reconstruct only the recorded tensor dimensions and action bounds."""
     from torchrl.data import Bounded, Categorical
+    from .rewards import WeightedReward
     from .rollout import scores
 
     path = Path(graph.fixed).expanduser()
@@ -367,7 +455,16 @@ def offline_inputs(cfg, graph, reward_fn):
     if fixed["shape"] != [cfg.num_envs, cfg.steps]:
         raise ValueError("固定批环境数或步数不匹配，请还原 RLSample.steps")
     data = TensorDict(fixed["data"], batch_size=fixed["shape"], device=cfg.device)
+    if "_flowrl_valid" in data:
+        raise ValueError("固定批不得包含内部字段 _flowrl_valid")
+    data = prepare_padding(data, graph, reward_fn)
     schema = fixed["spec"]
+    if schema["settings"].get("observation_fn") != observation_id:
+        raise ValueError("固定批 observation_fn 不匹配，请恢复采集时的预处理或重新采集")
+    if not {"observation", "action", "env_reward", "goal", "next"} <= set(data.keys()):
+        raise ValueError("缺少原始奖励信号，请重新采集")
+    if not 0 <= cfg.index < data["observation"].size(-1):
+        raise IndexError(f"固定批跟踪 index {cfg.index} 超出观测范围")
     if schema["discrete"]:
         spec = Categorical(schema["n"], device=cfg.device)
     else:
@@ -390,40 +487,53 @@ def offline_inputs(cfg, graph, reward_fn):
         source=source,
         dt=schema["control_seconds"],
         reward_fn=reward_fn,
+        observation_signature=observation_id,
         realtime=False,
         transitions=[],
     )
-    if not {"observation", "action", "env_reward", "goal", "next"} <= set(data.keys()):
-        raise ValueError("缺少原始奖励信号，请重新采集")
-    flat = data.reshape(-1)
-    terms = {}
-    images = (
-        dict(pixels=flat["pixels"], next_pixels=flat["next", "pixels"])
-        if image is not None
-        else {}
-    )
-    _, tracking, reward = scores(
-        cfg,
-        flat["observation"],
-        flat["action"],
-        flat["next", "observation"],
-        flat["goal"],
-        flat["env_reward"],
-        reward_fn,
-        terms=terms,
-        terminated=flat["next", "terminated"],
-        truncated=flat["next", "truncated"],
-        **images,
-    )
+
+    # A custom reward can reduce across environments. It must see exactly
+    # [B,...] at each t, in the same order and no_grad context as collect().
+    def rescore(row):
+        terms = {}
+        images = (
+            dict(pixels=row["pixels"], next_pixels=row["next", "pixels"])
+            if image is not None
+            else {}
+        )
+        _, tracking, reward = scores(
+            cfg,
+            row["observation"],
+            row["action"],
+            row["next", "observation"],
+            row["goal"],
+            row["env_reward"],
+            reward_fn,
+            terms=terms,
+            terminated=row["next", "terminated"],
+            truncated=row["next", "truncated"],
+            **images,
+        )
+        return tracking, reward, terms
+
+    if reward_fn is None or (
+        type(reward_fn) is WeightedReward and reward_fn.formula is None
+    ):
+        tracking, reward, terms = rescore(data.reshape(-1))
+    else:
+        tracks, rewards, parts = zip(*(rescore(row) for row in data.unbind(1)))
+        tracking, reward = torch.stack(tracks, 1), torch.stack(rewards, 1)
+        terms = {key: torch.stack([p[key] for p in parts], 1) for key in parts[0]}
     if not torch.isfinite(reward).all():
         raise ValueError("重算奖励非有限，请检查奖励分项")
+    data["actual"] = data["next", "observation"][..., cfg.index : cfg.index + 1]
     data["next", "reward"] = reward.reshape(*data.batch_size, 1)
     data["tracking"] = tracking.reshape(*data.batch_size, 1)
     if "reward_terms" in data:
         del data["reward_terms"]
     if terms:
-        data["reward_terms"] = TensorDict(terms, [flat.numel()]).reshape(
-            *data.batch_size
+        data["reward_terms"] = TensorDict(
+            {k: v.reshape(*data.batch_size, -1) for k, v in terms.items()}, data.batch_size
         )
     data["return_so_far"] = torch.stack(list(_returns(data)), 1)
     return sim, data

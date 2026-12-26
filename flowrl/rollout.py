@@ -12,6 +12,7 @@ from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.objectives.value.functional import generalized_advantage_estimate
 
 from .rewards import WeightedReward, breakdown
+from .signals import require_fresh_udp
 
 
 def make_env(cfg, observation_fn=None):
@@ -304,6 +305,8 @@ class Sampler:
         rows = []
         c = self.cfg
         canvas = hasattr(learner, "graph")
+        if canvas:
+            env_id = torch.arange(self.B, device=c.device).view(self.B, 1)
         if canvas and self.memory.shape[-1] != max(learner.graph.width, 1):
             self.memory = self.memory.new_zeros(self.B, max(learner.graph.width, 1))
         # ParallelEnv forwards *any* missing attribute to the children; even
@@ -348,6 +351,15 @@ class Sampler:
                     td[key] = torch.full_like(self.age, self.goal_info[key])
             if self.image is not None:
                 td["pixels"] = self.image
+            if canvas:
+                td["env_id"] = env_id
+                td["behavior_version"] = torch.full_like(
+                    self.age, getattr(learner, "version", -1)
+                )
+            if c.source == "udp":
+                # A pause or optimizer update may outlive the packet's TTL.
+                # Refreshing in place would contradict the prior next.goal.
+                require_fresh_udp(self.goal_info, c.timeout, "policy")
             inference_start = time.monotonic_ns()
             with set_exploration_type(
                 ExplorationType.DETERMINISTIC if evaluation else ExplorationType.RANDOM
@@ -365,6 +377,8 @@ class Sampler:
             if not torch.isfinite(act).all():
                 raise FloatingPointError("Policy returned non-finite action")
             inference_end = time.monotonic_ns()
+            if c.source == "udp":
+                require_fresh_udp(self.goal_info, c.timeout, "action")
             self.td["action"] = act.clone() if self.env.batch_size else act[0].clone()
             cut = self.realtime and not evaluation and index + 1 == count
             if cut:

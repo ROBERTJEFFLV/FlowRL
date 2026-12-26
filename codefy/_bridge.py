@@ -10,7 +10,7 @@ from flowrl.rewards import WeightedReward
 # Only existing vector operators with JSON parameters and wired inputs.
 # Python functions and custom modules are not portable graph edges.
 _ISAAC_NODES = frozenset(
-    "RLInput RLLayer RLCall RLJoin RLDetach RLState RLGRU RLLSTM RLGRUFields "
+    "RLInput RLLayer RLCall RLJoin RLDetach RLState RLGRU RLLSTM RLGRUFields RLLSTMFields RLDelay "
     "RLSample RLClip RLProbability RLGAE RLMath RLSum RLParameters RLOptimize".split()
 )
 

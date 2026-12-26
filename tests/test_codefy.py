@@ -95,6 +95,31 @@ class CodefyIntegration(unittest.TestCase):
             asyncio.run(execute(graph))
         self.assertFalse(list(Path(self.folder).glob("*/report.json")))
 
+    def test_reject_fixed_upstream_before_collecting(self):
+        from copy import deepcopy
+        graph, params = self.document("01_preview")
+        downstream = deepcopy(next(n for n in graph["nodes"] if n["id"] == "run"))
+        downstream["id"] = "offline"
+        downstream["data"]["params"].update(fixed_batch="batch.pt", mode="train")
+        graph["nodes"].append(downstream)
+        graph["edges"].append(dict(id="load", source="run", sourceHandle="checkpoint",
+                                   target="offline", targetHandle="load_from", type="data"))
+        with patch("flowrl.run") as train:
+            with self.assertRaisesRegex(ValueError, "load_from"):
+                self.execute(graph)
+            train.assert_not_called()
+
+    def test_readonly_never_falls_back_to_training(self):
+        from codefy.nodes.flowrl_nodes import FlowRLEnv, FlowRLRun
+        env = FlowRLEnv().execute({}, {})
+        with patch("flowrl.run") as train:
+            for engine in ("auto", "legacy"):
+                with self.assertRaisesRegex(ValueError, "rollout.*optimize"):
+                    FlowRLRun().execute(env, dict(engine=engine, mode="train", compare_policy=True))
+            with self.assertRaisesRegex(ValueError, "load_from"):
+                FlowRLRun().execute(dict(env, load_from="other.pt"), dict(fixed_batch="batch.pt"))
+            train.assert_not_called()
+
     def test_preview_uses_real_transition(self):
         graph, _ = self.document("01_preview")
         result = self.execute(graph)

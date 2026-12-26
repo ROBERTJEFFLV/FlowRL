@@ -1,6 +1,7 @@
 """Round two. Blank projects, visible controls and actual downloads only."""
 
 import argparse
+import tempfile
 import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -202,10 +203,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="+")
     parser.add_argument("--port", type=int, default=8150)
-    parser.add_argument("--out", type=Path, default=ROOT)
-    parser.add_argument("--examples", type=Path, default=EX)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--examples", type=Path)
     args = parser.parse_args()
-    ROOT, EX = args.out, args.examples
+    if args.out is None:
+        base = Path("runs/ui")
+        base.mkdir(parents=True, exist_ok=True)
+        ROOT = Path(tempfile.mkdtemp(prefix="algorithms-", dir=base)).resolve()
+    else:
+        ROOT = args.out.resolve()
+    EX = args.examples or ROOT / "exports"
+    print("UI output", ROOT, "examples", EX, flush=True)
     EX.mkdir(exist_ok=True, parents=True)
     (ROOT / "ui").mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:

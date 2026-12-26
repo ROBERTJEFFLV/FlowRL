@@ -1931,6 +1931,12 @@ def validate_graph(
             errors.append(f"Edge references missing node: {edge}")
             continue
 
+        # Reject before running upstream trainers, including dynamic subgraphs.
+        if (tgt["type"] == "FlowRLRun" and edge.get("targetHandle") == "load_from"
+                and (tgt.get("data") or {}).get("params", {}).get("fixed_batch")):
+            errors.append(f"FlowRLRun {tgt['id']} 固定批已配套 initial.pt，请断开 load_from")
+            continue
+
         # Skip edge validation when either end is opaque (ports are dynamic)
         if src["id"] in opaque_node_ids or tgt["id"] in opaque_node_ids:
             continue

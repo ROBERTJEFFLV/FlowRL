@@ -10,7 +10,7 @@ from typing import Literal
 
 import numpy as np
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 from Xlib import X, display, error
 
 Rect = tuple[int, int, int, int]
@@ -23,6 +23,7 @@ class WindowOptions(BaseModel):
     measure: Rect | None = None
     end_region: Rect | None = None
     end_threshold: float = Field(default=0.05, gt=0, le=1)
+    end_max_delta: float = Field(default=0.5, gt=0, le=1)
     width: int = Field(default=84, ge=8, le=1024)
     height: int = Field(default=84, ge=8, le=1024)
     gray: bool = True
@@ -37,6 +38,20 @@ class WindowOptions(BaseModel):
     reset_key: str = ""
     counter: Rect | None = None
     initial: int = Field(default=0, ge=0, le=999999999)
+
+    @model_validator(mode="after")
+    def check_end_bounds(self, info: ValidationInfo):
+        # Older saved graphs recorded only the lower threshold. Preserve their
+        # exact replay contract, including when loading from an old checkpoint.
+        if (
+            info.mode == "json"
+            and self.end_region is not None
+            and "end_max_delta" not in self.model_fields_set
+        ):
+            self.end_max_delta = 1.0
+        if self.end_region and self.end_threshold > self.end_max_delta:
+            raise ValueError("结束阈值不能高于变化上限，请重新校准结束区域")
+        return self
 
 
 def region(image: np.ndarray, rect: Rect | None):

@@ -339,7 +339,7 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
         <div className={styles.body}>
           <aside className={styles.paramColumn}>
             {nodeName === 'FlowRLRun' && <RunSetup scene={activeTab} id={nodeId} />}
-            {['RLGRU', 'RLLSTM'].includes(nodeName) && <MemorySetup scene={activeTab} id={nodeId} />}
+            {['RLGRU', 'RLLSTM', 'RLDelay'].includes(nodeName) && <MemorySetup scene={activeTab} id={nodeId} />}
             <div className={styles.columnTitle}>{t('nodeDetail.parameters')}</div>
             {activeTab.nodeDetailPort && <div className={styles.presetBlock}>定位端口 · {activeTab.nodeDetailPort}</div>}
             {activeTab.nodeDetailEvidence && <div className={styles.presetBlock}>{activeTab.nodeDetailEvidence}</div>}

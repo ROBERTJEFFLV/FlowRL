@@ -1,3 +1,4 @@
+import { useGradientMap } from '../FlowRL/GradientMap';
 import {
   BaseEdge,
   getBezierPath,
@@ -420,15 +421,18 @@ export function SmartDataEdge(props: EdgeProps) {
 
   // Inline per-data-type styles override App.css's `.selected` width bump,
   // so widen the selected edge here; the stroke color stays untouched.
-  const appliedStyle = selected ? { ...style, strokeWidth: SELECTED_STROKE_WIDTH } : style;
+  const ink = useGradientMap(s => s.lines.get(id));
+  const appliedStyle = ink
+    ? { ...style, ...ink.style, ...(selected ? { strokeWidth: Number(ink.style.strokeWidth) + 1.5 } : {}) }
+    : selected ? { ...style, strokeWidth: SELECTED_STROKE_WIDTH } : style;
 
   return (
-    <BaseEdge
+    <>{ink && <title>{ink.label}</title>}<BaseEdge
       id={id}
       path={path}
       style={appliedStyle}
       markerEnd={markerEnd}
       interactionWidth={interactionWidth}
-    />
+    /></>
   );
 }

@@ -137,7 +137,7 @@ class Config:
         if self.shared_visual and not self.image_key:
             raise ValueError("共享视觉输入需要 image_key")
         if self.backend == "window":
-            if not self.window or self.num_envs != 1:
+            if not self.window or (not offline and self.num_envs != 1):
                 raise ValueError("请在 FlowRLEnv 选择一个外部窗口并应用设置")
             if (
                 not self.shared_visual

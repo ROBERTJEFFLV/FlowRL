@@ -80,12 +80,13 @@ def image_binding(image, key, shared):
     )
 
 
-def snapshot(path, learner, config, update):
+def snapshot(path, learner, config, update, observation_id=None):
     tmp = path.with_suffix(".tmp")
     torch.save(
         {
             "format": 1,
             "config": asdict(config),
+            "observation_fn": observation_id,
             "update": update,
             "actor": learner.actor.state_dict(),
             "critic": learner.value.state_dict(),
@@ -107,11 +108,13 @@ def snapshot(path, learner, config, update):
     tmp.replace(path)
 
 
-def restore(path, learner, cfg, train):
+def restore(path, learner, cfg, train, observation_id=None):
     # Restore parameters into modules built from code, never deserialize a model object.
     ck = torch.load(Path(path).expanduser(), map_location="cpu", weights_only=True)
     if ck["format"] != 1:
         raise ValueError("Unsupported FlowRL checkpoint format")
+    if ck.get("observation_fn") != observation_id:
+        raise ValueError("checkpoint 的 observation_fn 不匹配，请还原观测预处理")
     if cfg.backend == "window" and ck["config"]["backend"] == "window":
         from .checkpoint import window_fields
 
@@ -121,8 +124,8 @@ def restore(path, learner, cfg, train):
             raise ValueError(
                 "检查点动作顺序、名称或键位与当前动作映射不匹配，请还原映射或清空 checkpoint"
             )
-        for key in ("width", "height", "gray", "divisor", "crop"):
-            if saved[key] != current[key]:
+        for key in sorted((saved.keys() | current.keys()) - {"actions"}):
+            if saved.get(key) != current.get(key):
                 raise ValueError(
                     f"检查点图像设置 {key} 不匹配，请还原窗口设置或清空 checkpoint"
                 )
@@ -184,6 +187,8 @@ def restore(path, learner, cfg, train):
 
 
 def summary(batch):
+    if "_flowrl_valid" in batch:
+        batch = batch[batch["_flowrl_valid"]]
     done = batch["next", "done"]
     valid = batch["valid_next"]
     finished = batch["return_so_far"][done]
@@ -224,7 +229,7 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
                     "step",
                     "action",
                     "env_reward",
-                    "score",
+                    "motion_proxy" if cfg.backend == "window" else "score",
                     "reward",
                     "terminated",
                     "truncated",
@@ -313,6 +318,12 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
             action_counts=counts,
             trace="evaluation.csv",
         )
+        if cfg.backend == "window":
+            # Pixel differences cannot certify a game score or a win.
+            for key in ("best_score", "partial_score", "mean_score"):
+                metrics["proxy_" + key] = metrics[key]
+                metrics[key] = None
+            metrics["score_metric"] = "motion_proxy"
         if cfg.eval_score_goal:
             metrics.update(
                 score_goal=cfg.eval_score_goal,
@@ -416,7 +427,35 @@ def run(
         env_factory = partial(make_env, observation_fn=observation_fn)
     elif cfg.arcade and not cfg.image_key:
         cfg = replace(cfg, image_key="pixels", shared_visual=True, include_target=False)
+    if graph and graph.fixed and cfg.backend == "window":
+        # Only a paired capture may override the editor's single-window count.
+        batch = Path(graph.fixed).expanduser()
+        manifest = batch.with_name("manifest.json")
+        if manifest.is_file():
+            from .checkpoint import artifact_id
+
+            meta = json.loads(manifest.read_text(encoding="utf-8"))
+            if isinstance(meta, dict) and meta.get("mode") == "offline_window_join":
+                shape = meta.get("shape")
+                if (
+                    not isinstance(shape, list)
+                    or len(shape) != 2
+                    or type(shape[0]) is not int
+                    or shape[0] < 2
+                    or shape[1] != cfg.steps
+                    or meta.get("identity") != artifact_id(batch.with_name("initial.pt"), batch)
+                ):
+                    raise ValueError("合批 manifest 与环境数、步数或批次文件不一致")
+                cfg = replace(cfg, num_envs=shape[0])
     cfg.validate(offline=bool(graph and graph.fixed))
+    if (
+        cfg.backend == "window"
+        and cfg.eval_score_goal
+        and cfg.eval_steps
+        and mode != "preview"
+        and not (graph and graph.fixed)
+    ):
+        raise ValueError("窗口只有视觉代理信号，无法确认游戏得分。请关闭 eval_score_goal")
     if isinstance(loss_fn, torch.nn.modules.loss._Loss):
         raise ValueError(
             "Loss 需要预测和目标，请接 FlowRLAuxLoss.criterion。loss_fn 接收 PythonScript 回调。"
@@ -458,6 +497,8 @@ def run(
     with preserve, scope, precision as conv_fp32:
         if conv_fp32 is not None:
             hardware["cudnn_conv_fp32"] = conv_fp32
+        from .checkpoint import observation_signature
+
         return _run(
             cfg,
             hardware,
@@ -472,6 +513,7 @@ def run(
             encoder_net,
             prediction,
             graph,
+            observation_signature(observation_fn),
         )
 
 
@@ -489,6 +531,7 @@ def _run(
     encoder_net,
     prediction,
     graph,
+    observation_id=None,
 ):
     base = Path(cfg.output).expanduser().resolve()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -533,7 +576,7 @@ def _run(
         if offline:
             from .checkpoint import offline_inputs
 
-            sim, fixed_data = offline_inputs(cfg, graph, reward_fn)
+            sim, fixed_data = offline_inputs(cfg, graph, reward_fn, observation_id)
             report["physics"] = {"backend": "recorded batch", "device": "offline"}
         else:
             if cfg.source == "csv":
@@ -562,6 +605,7 @@ def _run(
                 reward_fn,
                 seed=cfg.seed + 10000 if mode == "eval" else cfg.seed,
             )
+            sim.observation_signature = observation_id
         if cfg.backend == "window":
             report["transitions"] = sim.transitions
         if graph:
@@ -588,7 +632,7 @@ def _run(
             (
                 policy.restore(cfg.checkpoint, mode == "train")
                 if graph
-                else restore(cfg.checkpoint, policy, cfg, mode == "train")
+                else restore(cfg.checkpoint, policy, cfg, mode == "train", observation_id)
             )
             if cfg.checkpoint
             else 0
@@ -684,11 +728,13 @@ def _run(
             ):
                 if report["bindings"][binding] is not None:
                     report["bindings"][binding]["consumer"] = "RLInput." + port
-            report["bindings"]["target"]["policy_input"] = any(
-                getattr(ref, "port", None) == "goal"
-                for node in graph.online
-                for ref in node.inputs.values()
+            report["bindings"]["target"].update(
+                policy_input=graph.actor_goal,
+                actor_input=graph.actor_goal,
+                critic_input=graph.critic_goal,
             )
+        if observation_id is not None:
+            report["bindings"]["observation"]["observation_fn"] = observation_id
         report["trainable_groups"] = (
             policy.groups()
             if graph
@@ -815,14 +861,18 @@ def _run(
                         policy.save(dest / "latest.pt", offset + i)
                         report["checkpoint"] = str(dest / "latest.pt")
                 else:
-                    snapshot(dest / "latest.pt", policy, cfg, offset + i)
+                    snapshot(dest / "latest.pt", policy, cfg, offset + i, observation_id)
                     report["checkpoint"] = str(dest / "latest.pt")
                 with (dest / "metrics.jsonl").open("a", encoding="utf8") as f:
                     print(json.dumps(stats, allow_nan=False), file=f)
                 if i == 1 or i == cfg.updates:
                     write(
                         dest / f"trace_{i}.json",
-                        [preview(data, t) for t in range(min(cfg.steps, 16))],
+                        [
+                            preview(data, t)
+                            for t in range(min(cfg.steps, 16))
+                            if "_flowrl_valid" not in data or data["_flowrl_valid"][0, t]
+                        ],
                     )
                 if progress:
                     progress(dict(stats))

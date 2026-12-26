@@ -14,7 +14,7 @@ import torch.nn.functional as F
 import check_canvas as ref
 
 E = ref.E = ref.E.parent / "round2/algorithms"
-OUTPUT = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", E))
+OUTPUT = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", "runs/check-round2"))
 R = ref.R = E / "runs"
 load = ref.load
 
@@ -78,16 +78,25 @@ def world():
     model = snapshot(name + "-train")["modules"][ref.names(name)["Dynamics"]]
     x, a, y = data["observation"], data["action"], data["next"]
     starts = x.size(1) - 4
-    ok = data["valid_next"].reshape(1, -1).unfold(1, 5, 1).all(-1)
-    ok &= ~y["done"].reshape(1, -1).unfold(1, 5, 1)[..., :4].any(-1)
+    ok = data["valid_next"].squeeze(-1).unfold(1, 5, 1).all(-1)
+    ok &= ~y["done"].squeeze(-1).unfold(1, 5, 1)[..., :4].any(-1)
     assert ok.any()
     pred = x[:, :starts]
     results = {}
     for j in range(5):
         pred = F.linear(torch.cat([pred, a[:, j : j + starts]], -1), **model)
         if j in (0, 2, 4):
-            error = (pred - y["observation"][:, j : j + starts])[ok]
-            results[j + 1] = {"mse": error.square().mean().item(), "count": len(error)}
+            truth = y["observation"][:, j : j + starts]
+            error = (pred - truth)[ok].square()
+            hold = (x[:, :starts] - truth)[ok].square()
+            assert torch.isfinite(error).all() and torch.isfinite(hold).all()
+            results[j + 1] = dict(
+                mse=error.mean().item(), count=len(error),
+                hold_mse=hold.mean().item(), beats_hold=bool(error.mean() < hold.mean()),
+                wins=int((error.mean(-1) < hold.mean(-1)).sum()),
+                mse_by_feature=error.mean(0).tolist(),
+                hold_by_feature=hold.mean(0).tolist(),
+            )
     return results
 
 
@@ -231,10 +240,14 @@ def paired():
         same(rng, torch.get_rng_state())
         assert before == digest()
         means.append(statistics.mean(differences))
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "pairs.json").write_text(json.dumps(rows, indent=2))
     return dict(
         delta_per_seed=means,
         mean_delta=statistics.mean(means),
+        median_seed_delta=statistics.median(means),
+        improved_seeds=sum(d > 0 for d in means),
+        training_seeds=len(means),
         sd_across_seeds=statistics.stdev(means),
         means={
             stage: statistics.mean(
@@ -246,6 +259,7 @@ def paired():
 
 
 if __name__ == "__main__":
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     out = {}
     details = {}
     for name, variant in [

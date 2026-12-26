@@ -1,3 +1,4 @@
+import { GradientLegend } from '../FlowRL/GradientMap';
 import {
   useCallback,
   useEffect,
@@ -10,6 +11,7 @@ import {
 import {
   ReactFlow,
   MiniMap,
+  ControlButton,
   Background,
   Controls,
   BackgroundVariant,
@@ -1114,7 +1116,9 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   // A panel can cover the output even after keepSelectionInView. Prefer a
   // free corner, temporarily folding the map if both are occupied. This also
   // protects newly dropped cards, before the user has a chance to select one.
-  const mapCorner = useStore(({ width, height, transform: [x, y, zoom], nodes }) => {
+  const [showMap, setShowMap] = useState(true);
+  const mapCorner = useStore(({ width, height, transform: [x, y, zoom], nodes, connection, nodeLookup }) => {
+    if (!showMap || connection?.inProgress) return null;
     if (!width || !height) return 'bottom-right';
     if (width < MINIMAP_MIN_CANVAS_WIDTH || height < MINIMAP_MIN_CANVAS_HEIGHT) return null;
     // 200x150 map + border, 15px inset and space for protruding handles.
@@ -1122,8 +1126,11 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     let topClear = true;
     let bottomClear = true;
     for (const n of nodes) {
-      const left = n.position.x * zoom + x;
-      const top = n.position.y * zoom + y;
+      // Child positions are relative to their group. Use measured canvas
+      // coordinates so a nested node's handles stay reachable too.
+      const pos = n.parentId ? nodeLookup?.get(n.id)?.internals.positionAbsolute ?? n.position : n.position;
+      const left = pos.x * zoom + x;
+      const top = pos.y * zoom + y;
       if (n.hidden || left > width || top > height) continue;
       const size = n.measured?.width && n.measured.height ? n.measured : nodesBoundingBox([n])!;
       const right = left + size.width! * zoom;
@@ -1248,7 +1255,19 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
           />
           <SegmentBubble />
           <NoteBindingLines />
-          <Controls fitViewOptions={fitViewOptions} />
+          <Controls fitViewOptions={fitViewOptions}>
+            <ControlButton
+              title={showMap ? '隐藏小地图 · 连线时自动收起' : '启用小地图 · 空间不足时自动收起'}
+              aria-label="自动显示小地图"
+              aria-pressed={showMap}
+              onClick={() => setShowMap((current) => !current)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 }}>
+                <path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" />
+                {!showMap && <path d="M2 2l20 20" />}
+              </svg>
+            </ControlButton>
+          </Controls>
           {mapCorner && (
             <MiniMap
               pannable
@@ -1262,6 +1281,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
         </ReactFlow>
       </EdgeLaneProvider>
 
+      <GradientLegend />
       <SubgraphBreadcrumb />
       <ModsNotLoadedBanner />
 

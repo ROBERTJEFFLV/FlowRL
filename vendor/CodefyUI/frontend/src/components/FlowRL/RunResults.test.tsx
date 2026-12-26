@@ -140,3 +140,61 @@ it('shows a reachable upstream error without fetching a missing result or citing
   expect(screen.getByRole('button', { name: /定位报错节点 Duo/ })).toBeInTheDocument();
   expect(fetchOutput).not.toHaveBeenCalled();
 });
+
+function runStep(intent:string,step:Record<string,unknown>) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockResolvedValueOnce({ type:'string', value:JSON.stringify({
+    mode:'train', hardware:{device:'cpu'}, run_dir:'local', trainable:2,
+    canvas:{intent,version:3,audit:'full',trace:[],plan:[],counts:[]},
+    last_update:{steps:[{id:'opt',version:3,terms:{policy:1},delta:{},loss:1,...step}]},
+  })} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+}
+
+it('identifies a forward-only policy comparison without showing missing gradients as zeros',async()=>{
+  runStep('compare',{order:['forward']});
+  expect(await screen.findByText(/只读对比/)).toBeInTheDocument();
+  expect(screen.getByText(/没有反传，未写入参数/)).toBeInTheDocument();
+  expect(screen.queryByText(/梯度分项/)).not.toBeInTheDocument();
+});
+
+it('distinguishes zero, absent and unknown edge gradients and locates the measured endpoints',async()=>{
+  runStep('train',{order:['zero_grad','backward','clip','step'],edge_gradients:[
+    {source:'one.y',target:'join.a',state:'零梯度',norm:0},
+    {source:'two.y',target:'join.b',state:'无路径',norm:null},
+    {source:'three.y',target:'join.c',state:null,norm:null},
+    {source:'four.y',target:'join.d',state:'已求导',norm:2},
+  ]});
+  expect(await screen.findByText(/连线梯度 · 已记录 4/)).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'未采集 1'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'无路径 1'}));
+  expect(screen.queryByRole('button',{name:'one.y'})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'two.y'})).toBeEnabled();
+  fireEvent.click(screen.getByRole('button',{name:'全部 4'}));
+  fireEvent.change(screen.getByRole('searchbox',{name:'筛选梯度连线'}),{target:{value:'four'}});
+  expect(screen.queryByRole('button',{name:'two.y'})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'join.d'})).toBeEnabled();
+});
+
+it('browses diagnostic batches from the same report while keeping all checkpoint controls local',async()=>{
+  const canvas={intent:'train',audit:'full',version:2,plan:[],counts:[],trace:[],reads:[],
+    identity:{batch:'x',initial:'y',rng:'z'}};
+  const history=[1,2].map(update=>({update,loss:1/update,steps:[
+    {id:'opt',version:update,order:['forward'],terms:{policy:1/update},delta:{},loss:1/update},
+  ]}));
+  const summary={mode:'train',hardware:{device:'cpu'},run_dir:'local',canvas,last_update:history[1]};
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockResolvedValueOnce({type:'string',value:JSON.stringify(summary)} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+  fireEvent.click(await screen.findByRole('button',{name:'追踪与对比'}));
+  const file={size:1024,text:async()=>JSON.stringify({...summary,history,checkpoint:'not-a-live-checkpoint.pt'})};
+  fireEvent.change(screen.getByLabelText('载入本次完整报告'),{target:{files:[file]}});
+  fireEvent.click(await screen.findByRole('button',{name:/查看已载入的 2 批/}));
+  const chooser=screen.getByRole('combobox',{name:'查看批次'});
+  expect(chooser).toHaveValue('1');
+  fireEvent.click(screen.getByRole('button',{name:'上一批'}));
+  expect(chooser).toHaveValue('0');
+  expect(screen.queryByRole('button',{name:/从此检查点/})).not.toBeInTheDocument();
+});

@@ -1,8 +1,8 @@
 # FlowRL · 在 CodefyUI 里搭建 TorchRL 实验
 
-## 第二轮可视化算法开发版
+## 从画布检查训练
 
-解压 `FlowRL-Round2-P0-P4-CUDA.zip`，进入 `FlowRL-cu128`。在 Ubuntu 上先用 `nvidia-smi` 确认显卡。首次安装按下方说明运行 `bash install.sh`，已有锁定环境直接启动。
+在 Ubuntu 的仓库根目录首次安装用 `bash install.sh`。已有环境可直接重启服务，再刷新浏览器。预编译前端随仓库提供。默认沿用 CUDA 12.8，使用 CPU 可在启动命令前加 `FLOWRL_DEVICE=cpu`。
 
 ```bash
 bash flowrl.sh doctor
@@ -10,6 +10,10 @@ MUJOCO_GL=egl PORT=8112 bash start.sh
 ```
 
 在本机打开 `http://127.0.0.1:8112/`。从[新建空白图](examples/round2/README.md)开始，或在「圖表 → 匯入...」选择 `examples/round2/Release.json`。先执行 preview，再改成 train。诊断模式默认 summary。需要逐参数梯度和离线重放时，采集前把 audit 设为 full。检查点与固定批只加载可信项目产物。
+
+**看哪条连线收到了梯度**　把 FlowRLRun 的 audit 设为 full，运行后进入「运行结果与梯度」→「在画布显示梯度」。修改图后旧标记自动清除。参阅[操作说明和真实截图](docs/visual-audit.md)，了解只读对比、门控记忆、变长批和多窗口离线合批。
+
+## 已有示例与历史实测
 
 - [第二轮验收表](evidence/round2/ACCEPTANCE.md)记录真实 UI、运行目录、数值对照与未覆盖范围。[独立重建项目](examples/round2/)包含 CartPole、相机、记忆、PPO、SAC、世界模型和外部模拟器。
 - `MUJOCO_GL=egl bash verify.sh` 跑基础回归。`bash verify.sh --cuda` 和 `MUJOCO_GL=egl bash verify.sh --camera` 复查实际设备。`bash verify.sh --round2` 用 CUDA 重算四张算法图及两次独立重建的梯度与更新，用 CPU 和 Gymnasium 对比配对开局。它不训练新策略。
@@ -28,7 +32,7 @@ MUJOCO_GL=egl PORT=8112 bash start.sh
 
 训练部分固定 `torch==2.11.0+cu128`、`torchvision==0.26.0+cu128`、TorchRL 0.14.1、TensorDict 0.14.3、NumPy 2.3.1、Python 3.12。启动脚本默认选择 CUDA。这里固定的是 [PyTorch 预编译包](https://pytorch.org/get-started/previous-versions/) 的 CUDA 构建版本。无需手工把系统 nvcc 换成 12.8。驱动和系统 Toolkit 由宿主管理。此包不修改系统驱动、其他虚拟环境和既有训练项目。
 
-**CUDA 已通过实测**　Ubuntu 22.04.5、Python 3.12.11、RTX 4070 Ti、驱动 580.173.02。重启电脑后，从空白画布运行了独立 FCEUX 和 MuJoCo 相机实验。采样输入、模型、损失、梯度均在 `cuda:0`，独立评估和检查点续训通过。见 [GPU 记录](verification/cuda/README.md) 和 [设备面板](verification/cuda/acceptance/39-final-train-设备与输入.png)。早期 CPU 验收单独保留。Ubuntu 24.04 尚未实机验证。
+**历史 CUDA 实测**　Ubuntu 22.04.5、Python 3.12.11、RTX 4070 Ti、驱动 580.173.02。重启电脑后，从空白画布运行了独立 FCEUX 和 MuJoCo 相机实验。采样输入、模型、损失、梯度均在 `cuda:0`，独立评估和检查点续训通过。见 [GPU 记录](verification/cuda/README.md) 和 [设备面板](verification/cuda/acceptance/39-final-train-设备与输入.png)。早期 CPU 验收单独保留。Ubuntu 24.04 尚未实机验证。
 
 **这台已修复的电脑**　在已有项目目录运行 `bash start.sh` 即可，无需重装。新浏览器默认跟随启动设备。旧浏览器或图若已选 CPU，可在顶部设备菜单选「NVIDIA CUDA」。执行后在「运行详情 → 设备与输入」检查 `parameter_devices`、`observation_device`，训练还应检查 `loss_device` 和 `gradient_devices`。若要用 CPU，明确以 `FLOWRL_DEVICE=cpu` 启动，并把固定为 CUDA 的图切到「跟隨設定（CPU）」或 CPU。
 

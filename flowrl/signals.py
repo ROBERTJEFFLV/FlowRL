@@ -12,6 +12,17 @@ import time
 import torch
 
 
+def require_fresh_udp(info, timeout, phase):
+    """Never swap a cached goal: the preceding transition bootstrapped it."""
+    age = time.monotonic_ns() - info["sent_ns"]
+    if not 0 <= age <= timeout * 1e9:
+        raise TimeoutError(
+            f"UDP target seq={info['seq']} expired before {phase} "
+            f"(age={age / 1e9:.6f}s, timeout={timeout}s). "
+            "Stopped without sending an action. Resume with a fresh episode."
+        )
+
+
 def _finite(value, name):
     if isinstance(value, bool):
         raise ValueError(f"{name}: expected a finite scalar")

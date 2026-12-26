@@ -83,6 +83,7 @@ def visual(monkeypatch):
         yield Stub()
 
     monkeypatch.setattr(external, "controller", control)
+    return Stub
 
 
 def networks():
@@ -251,6 +252,75 @@ def test_visual_termination_uses_reset_image_and_keeps_terms(tmp_path, visual):
     assert second["region_delta"] == pytest.approx(60 / 255)
     assert first["terms"]["terminated"]["value"] == 0
     assert second["terms"]["terminated"]["value"] == -2
+    assert report["evaluation"]["mean_score"] is None
+    assert report["evaluation"]["score_metric"] == "motion_proxy"
+
+
+def test_window_occlusion_stops_without_false_terminal(tmp_path, visual, monkeypatch):
+    from threading import Event
+    from flowrl.checkpoint import window_fields
+
+    cfg = config(tmp_path)
+    opts = options(end_region=(0, 0, 16, 16))
+    cfg.window = opts.model_dump_json()
+    assert window_fields(cfg.window)["end_max_delta"] == 0.5
+    with pytest.raises(ValueError, match="变化上限"):
+        options(end_region=opts.end_region, end_threshold=0.8)
+
+    step = visual.step
+    stopped = visual.current.stopped = Event()
+
+    def occluded(self, action):
+        event = step(self, action)
+        self.image[:14], self.image[14:] = 203, 0  # ~0.697 change
+        return event
+
+    monkeypatch.setattr(visual, "step", occluded)
+    with pytest.raises(RuntimeError, match="遮挡"):
+        run(cfg, **networks())
+    assert stopped.is_set()
+    report = json.loads(next(tmp_path.glob("*/report.json")).read_text())
+    assert report["status"] == "failed" and not report["transitions"]
+    assert report["physics"]["ambiguous_frame"]["region_delta"] > 0.69
+    assert not report["checkpoint"]
+
+    # Old saved graphs preserve the raw proxy. Changing to bounded detection
+    # changes the checkpoint semantics even if image dimensions are unchanged.
+    old = opts.model_dump_json(exclude={"end_max_delta"})
+    assert WindowOptions.model_validate_json(old).end_max_delta == 1.0
+    assert window_fields(old) == window_fields(
+        opts.model_copy(update={"end_max_delta": 1.0}).model_dump_json()
+    )
+    assert "end_max_delta" not in window_fields(old)
+    cfg.window, cfg.eval_score_goal = old, 5.0
+    with pytest.raises(ValueError, match="eval_score_goal"):
+        run(cfg, **networks())
+
+
+def test_private_window_fixture_isolates_saves(tmp_path):
+    pytest.importorskip("playwright.sync_api")
+    from gui_window_trials import emulation_fixture, private_display
+
+    profile = tmp_path / ".fceux"
+    profile.mkdir()
+    (profile / "test-save").write_bytes(b"fixture")
+    game = tmp_path / "empty-input"
+    game.touch()
+    private = tmp_path / "private"
+    private.mkdir()
+    command, env = emulation_fixture(
+        private,
+        dict(FLOWRL_TEST_ROM=str(game), FLOWRL_TEST_PROFILE=str(profile),
+             DISPLAY=":0", XAUTHORITY="/invalid"),
+    )
+    assert command[1].endswith("adapters/fceux-x11.sh")
+    assert "DISPLAY" not in env and "XAUTHORITY" not in env
+    copy = private / "fceux-home/.fceux/test-save"
+    assert copy.read_bytes() == b"fixture"
+    copy.write_bytes(b"changed")
+    assert (profile / "test-save").read_bytes() == b"fixture"
+    with pytest.raises(RuntimeError, match="private display"):
+        private_display("FCEUX PID 1\nexport DISPLAY=:0 XAUTHORITY=/invalid", 1)
 
 
 def test_bad_reward_rejected(tmp_path, visual):
@@ -350,6 +420,11 @@ def test_checkpoint_actions_image_optimizer_and_preflight(
     opts.actions = {"up": "Up", "noop": ""}
     cfg.window = opts.model_dump_json()
     with pytest.raises(ValueError, match="动作"):
+        run(cfg, mode="eval", prediction=spec, **nets)
+    changed = options()
+    changed.frames_per_action = 1
+    cfg.window = changed.model_dump_json()
+    with pytest.raises(ValueError, match="frames_per_action"):
         run(cfg, mode="eval", prediction=spec, **nets)
     opts.actions = {"noop": "", "up": "Down"}
     cfg.window = opts.model_dump_json()

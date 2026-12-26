@@ -1,16 +1,23 @@
-"""Optional local fixture for *private* displays only. Actions use normal FlowRL controls.
+"""Optional private-display benchmark of the calibrated 4522-frame fixture.
 
-Requires a pre-installed, verified demo and disposable test save. No emulator-specific
-library, key injection or server requests. Simulation faults target our own children.
+From the repo root run python tests/gui_window_trials.py --help. Set
+FLOWRL_TEST_ROM to your own local file and FLOWRL_TEST_PROFILE to a disposable
+copy of the configured .fceux directory. Alternatively set FLOWRL_TEST_LAUNCHER
+to a trusted bash script that starts a private display, honours FLOWRL_FCEUX_HOME
+and emits the same two startup lines as adapters/fceux-x11.sh. Never use a
+daily desktop, personal saves or an already running client as a fixture.
 """
 
+import argparse
 import base64
+from contextlib import ExitStack
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import socket
 import subprocess as sp
@@ -19,9 +26,69 @@ import time
 
 import numpy as np
 from PIL import Image
-from playwright.sync_api import expect
+from playwright.sync_api import expect, sync_playwright
 
 from gui_external_round2 import External
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def emulation_fixture(folder, settings):
+    """Build a command and isolated writable home without launching anything."""
+    home = folder / "fceux-home"
+    home.mkdir(mode=0o700)
+    env = dict(settings, HOME=str(home), FLOWRL_FCEUX_HOME=str(home))
+    for key in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+        env.pop(key, None)
+    if env.get("FLOWRL_TEST_LAUNCHER"):
+        launcher = Path(env["FLOWRL_TEST_LAUNCHER"]).expanduser().resolve(strict=True)
+        if not launcher.is_file():
+            raise ValueError("FLOWRL_TEST_LAUNCHER must name a local bash script")
+        return ["bash", str(launcher)], env
+    if not env.get("FLOWRL_TEST_ROM") or not env.get("FLOWRL_TEST_PROFILE"):
+        raise ValueError("Set FLOWRL_TEST_ROM and FLOWRL_TEST_PROFILE or FLOWRL_TEST_LAUNCHER")
+    rom = Path(env["FLOWRL_TEST_ROM"]).expanduser().resolve(strict=True)
+    profile = Path(env["FLOWRL_TEST_PROFILE"]).expanduser()
+    if not rom.is_file() or not profile.is_dir() or profile.name != ".fceux":
+        raise ValueError("Provide a local game file and a disposable .fceux directory")
+    if profile.is_symlink() or any(
+        p.is_symlink() or not (p.is_file() or p.is_dir()) for p in profile.rglob("*")
+    ):
+        raise ValueError("The test profile must contain only local files and directories")
+    shutil.copytree(profile, home / ".fceux")
+    return ["bash", str(ROOT / "adapters/fceux-x11.sh"), str(rom)], env
+
+
+def private_display(log, group):
+    process = re.search(r"^FCEUX PID ([0-9]+)\b", log, re.M)
+    display = re.search(
+        r"^export DISPLAY=(:[0-9]+) XAUTHORITY=(/tmp/flowrl-display\.[A-Za-z0-9]+/auth)$",
+        log, re.M,
+    )
+    if not process or not display:
+        raise RuntimeError("Missing private display or FCEUX PID in launcher output")
+    pid = int(process[1])
+    auth = Path(display[2])
+    if (
+        os.getpgid(pid) != group or not auth.is_file() or auth.resolve() != auth
+        or auth.stat().st_uid != os.getuid() or auth.parent.stat().st_mode & 0o077
+    ):
+        raise RuntimeError("Refusing a shared display or unrelated process")
+    return pid, {"DISPLAY": display[1], "XAUTHORITY": str(auth)}
+
+
+def terminate_session(proc):
+    if proc and proc.poll() is None:
+        # These two private sessions were created with start_new_session=True.
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=10)
+        except sp.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait(timeout=5)
+        except ProcessLookupError:
+            proc.wait(timeout=5)
 
 
 def write(p, obj):
@@ -32,6 +99,9 @@ class Trial(External):
     """Start the user's duplicate-save launcher, then bind by visible UI identity."""
 
     def __init__(self, browser, out, port):
+        if not __debug__:
+            raise RuntimeError("The fixture requires assertions, remove python -O")
+        out.mkdir(parents=True, exist_ok=False)
         self.emu = self.studio = self.page = None
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name)
@@ -43,32 +113,31 @@ class Trial(External):
             PORT=str(port),
         )
         self.out = out
-        out.mkdir(parents=True, exist_ok=True)
         try:
             with socket.socket() as check:
                 check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 check.bind(("127.0.0.1", port))
             log = self.path / "emulator.log"
+            command, emu_env = emulation_fixture(self.path, self.env)
             with log.open("w") as f:
                 self.emu = sp.Popen(
-                    ["bash", "verification/zip-cuda-check/emulator.sh"],
+                    command, cwd=ROOT, env=emu_env,
                     stdout=f,
                     stderr=sp.STDOUT,
                     start_new_session=True,
                 )
             for _ in range(240):
-                assert self.emu.poll() is None
+                if self.emu.poll() is not None:
+                    raise RuntimeError("Private launcher exited before display was ready")
                 text = log.read_text()
                 if "export DISPLAY=" in text:
                     break
                 time.sleep(0.1)
-            pid = int(re.search("FCEUX PID ([0-9]+)", text)[1])
-            self.env.update(re.findall(r"(DISPLAY|XAUTHORITY)=([^\s]+)", text))
-            assert self.env["XAUTHORITY"].startswith("/tmp/flowrl-display.")
-            assert os.getpgid(pid) == self.emu.pid
+            pid, display = private_display(text, self.emu.pid)
+            self.env.update(display)
             with (self.path / "studio.log").open("w") as f:
                 self.studio = sp.Popen(
-                    ["bash", "start.sh"],
+                    ["bash", "start.sh"], cwd=ROOT,
                     env=self.env,
                     stdout=f,
                     stderr=sp.STDOUT,
@@ -80,6 +149,8 @@ class Trial(External):
                     if not check.connect_ex(("127.0.0.1", port)):
                         break
                 time.sleep(0.1)
+            else:
+                raise TimeoutError("Private FlowRL server did not become ready")
             page = browser.new_page(
                 viewport={"width": 1920, "height": 1080}, locale="zh-CN"
             )
@@ -111,13 +182,12 @@ class Trial(External):
         self.shot("21-ready")
 
     def close(self):
-        if self.page and not self.page.is_closed():
-            self.page.close()
-        for proc in (self.studio, self.emu):
-            if proc and proc.poll() is None:
-                proc.terminate()
-                proc.wait(timeout=10)
-        self.tmp.cleanup()
+        with ExitStack() as cleanup:
+            cleanup.callback(self.tmp.cleanup)
+            cleanup.callback(terminate_session, self.emu)
+            cleanup.callback(terminate_session, self.studio)
+            if self.page and not self.page.is_closed():
+                self.page.close()
 
     @property
     def feedback(self):
@@ -275,6 +345,8 @@ def score(current, prev, start):
         ).mean()
         / 255
     )
+    if change > 0.5:
+        raise RuntimeError(f"Ambiguous end region ({change:.6f}), check for occlusion")
     return dict(
         motion=motion,
         signal=signal,
@@ -399,12 +471,7 @@ def anomaly(t, peer, case):
     peer.reset()
     before = signature(observe(t))
     marker = None
-    home = Path.home() / ".local" / "share" / "flowrl" / "nes-demo-20261226"
-    fixture = dict(
-        t.env,
-        PATH=str(home / "bin") + os.pathsep + t.env["PATH"],
-        LD_LIBRARY_PATH=str(home / "lib"),
-    )
+    fixture = t.env
     try:
         if case == "timeout":
             os.kill(t.pid, signal.SIGSTOP)
@@ -502,3 +569,38 @@ def visual_check(t):
         sequence.append(sample)
         prev = rgb
     write(folder / "transitions.json", sequence)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "runs/window-trials")
+    parser.add_argument("--windows", type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument("--port", type=int, default=8160, help="first local port")
+    parser.add_argument("--labels", action="store_true", help="save images for manual scoring")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65536 - args.windows:
+        parser.error("invalid range of local ports")
+    if not (os.getenv("FLOWRL_TEST_LAUNCHER") or
+            (os.getenv("FLOWRL_TEST_ROM") and os.getenv("FLOWRL_TEST_PROFILE"))):
+        parser.error("Configure a private fixture as described in --help")
+    args.output.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="trial-", dir=args.output))
+    print(f"Trial artifacts: {root}", flush=True)
+    with sync_playwright() as playwright, ExitStack() as cleanup:
+        browser = playwright.chromium.launch()
+        cleanup.callback(browser.close)
+        trials = []
+        for i in range(args.windows):
+            trial = Trial(browser, root / f"client-{i}", args.port + i)
+            cleanup.callback(trial.close)
+            if any(t.env["DISPLAY"] == trial.env["DISPLAY"] for t in trials):
+                raise RuntimeError("Clients must have separate private displays")
+            trial.start()
+            trials.append(trial)
+        bench(trials, f"isolated-{len(trials)}")
+        if args.labels:
+            visual_check(trials[0])
+
+
+if __name__ == "__main__":
+    main()

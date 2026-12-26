@@ -49,6 +49,11 @@ class WindowEnv(EnvBase):
             frame_rate=o.fps,
             signals=signals,
             end_threshold=o.end_threshold if o.end_region else None,
+            end_max_delta=o.end_max_delta if o.end_region else None,
+            end_detection=(
+                "bounded_region_proxy" if o.end_max_delta < 1 else "legacy_region_proxy"
+            ) if o.end_region else None,
+            reward_metric="mean_abs_pixel_delta (motion proxy, not game score)",
             score=None,
             progress=None,
             death=None,
@@ -128,11 +133,24 @@ class WindowEnv(EnvBase):
         elapsed = (event["next_capture_ns"] - stamp) / 1e9 if self.realtime else self.dt
         if elapsed <= 0:
             raise RuntimeError("观测时间未前进，停止采样")
-        td = self._observation(motion, elapsed)
         delta = None
         if self.options.end_region:
             current = region(self.control.image, self.options.end_region)
             delta = float(np.abs(current - self.baseline).mean() / 255)
+            if delta > self.options.end_max_delta:
+                # Do not invent a terminal flag, negative reward or a new
+                # state after losing visual evidence. All keys are released.
+                self.flowrl_physics["ambiguous_frame"] = dict(
+                    step=self.age, region_delta=delta
+                )
+                stopped = getattr(self.control.current, "stopped", None)
+                if stopped is not None:
+                    stopped.set()
+                raise RuntimeError(
+                    f"结束区域变化 {delta:.6f} 超过上限 {self.options.end_max_delta}，"
+                    "可能有遮挡、闪屏或窗口变化。已停止采样，未记作终局或得分，请检查画面后重新校准"
+                )
+        td = self._observation(motion, elapsed)
         terminated = delta is not None and delta >= self.options.end_threshold
         truncated = bool(not terminated and self.limit and self.age >= self.limit)
         td["reward"] = torch.tensor([motion], device=self.device)

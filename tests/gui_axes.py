@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import argparse
+import tempfile
 from playwright.sync_api import sync_playwright, expect
 from gui_canvas import Canvas
 from gui_round2_modules import unlink
@@ -45,7 +46,12 @@ def recheck(s, name, dst, bad, good, why):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8150)
+    ap.add_argument("--out", type=Path)
     args = ap.parse_args()
+    if not args.out:
+        Path("runs/ui").mkdir(parents=True, exist_ok=True)
+        args.out = Path(tempfile.mkdtemp(prefix="axes-", dir="runs/ui"))
+    print("Screenshots in", args.out)
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         for trial in [
@@ -53,7 +59,7 @@ if __name__ == "__main__":
             ("R2_Maps", "CropA.x", "RLInput.vector", "RLInput.pixels", "空间"),
         ]:
             p = b.new_page(viewport=dict(width=1920, height=1080), locale="zh-CN")
-            s = Canvas(p, Path("evidence/round2/guard"), 0)
+            s = Canvas(p, args.out, 0)
             p.set_default_timeout(12000)
             p.goto(f"http://127.0.0.1:{args.port}/")
             s.pause(1450)

@@ -39,7 +39,12 @@ class _Expression(BaseNode):
             context.current_node_id,
             self.NODE_NAME,
             {k: v for k, v in inputs.items() if v is not None},
-            {p.name: params.get(p.name, p.default) for p in self.options},
+            {p.name: params.get(p.name, p.default) for p in self.options
+             if (p.name != "train_on_update" or params.get(p.name))
+             and not (self.NODE_NAME == "RLSample" and p.name == "padding"
+                      and params.get(p.name, p.default) == "reject")
+             and not (self.NODE_NAME == "RLReplay" and p.name == "sequence"
+                      and params.get(p.name, p.default) == 1)},
         )
         return {k: ref[k] for k in self.outputs}
 
@@ -108,8 +113,9 @@ expression(
     "RLNetwork",
     "network",
     "model",
-    "连接可编辑 SequentialModel。各阶段使用 eval，BatchNorm 统计固定、Dropout 关闭。freeze 仅冻结参数，输入仍可求导。",
+    "默认 eval。train_on_update 仅在实际更新此网络时启用训练态，BatchNorm 按环境批统计，Dropout 具有随机性。采集、评估、只读对比均为 eval。freeze 冻结参数，保留输入梯度。",
     freeze=False,
+    train_on_update=False,
 )
 expression(
     "RLCrop",
@@ -140,7 +146,7 @@ expression(
     "RLFunction",
     "fn a b?",
     "out second",
-    "PythonScript 返回局部函数 fn(a[, b])，输出一个或两个同设备同精度张量。保留环境与时间轴，损失可返回标量。",
+    "PythonScript 返回局部函数 fn(a[, b])，输出一个或两个同设备同精度张量。在线分支逐时刻传入 [环境, 特征…]，学习专用分支保留时间轴，损失可返回标量。",
 )
 expression(
     "RLState",
@@ -156,15 +162,35 @@ expression(
     "ir iz inn hr hz hn prev",
     "仅用于 RLGRU.cell 子图。输入和隐藏投影各分为 r、z、n 三段，prev 为本层上一步的 h。用 RLMath 连接门公式，返回新 h。",
 )
+expression(
+    "RLLSTMFields",
+    "",
+    "xi xf xg xo hi hf hg ho prev prev_c",
+    "仅用于 RLLSTM 门子图。x 和 h 投影各按 i、f、g、o 分组，prev、prev_c 为本层上一步状态。"
+    "用 RLMath 组合，将新 h 接 cell，新 c 接 cell_c。",
+)
+expression(
+    "RLDelay",
+    "x h_in? reset? cell?",
+    "y h_out",
+    "y 读取上一时刻状态。h_out 写入本步结果，默认直接写 x（宽度等于 hidden），"
+    "cell 可接无参数 PythonScript 函数 fn(x_t,h_in) 返回 [批次,hidden]。"
+    "h_in 接 RLState，回合自动复位。通过函数访问旧值，不回接瞬时环。",
+    hidden=16,
+    initial=0.0,
+    bptt=0,
+    sequence=0,
+)
 for cell in ("RLGRU", "RLLSTM"):
     expression(
         cell,
-        "x h_in? reset? share? " + ("c_in?" if cell == "RLLSTM" else "cell?"),
+        "x h_in? reset? share? " + ("c_in? cell? cell_c?" if cell == "RLLSTM" else "cell?"),
         "y h_out model" + (" c_out" if cell == "RLLSTM" else ""),
         "model 接参数组或同类 share，权重共享，状态独立。freeze 仅冻结参数。h_in / c_in 接 RLState。"
         "bptt 和 sequence 默认整段。"
         + (
-            "LSTMCell 按层堆叠，暂不支持逐门编辑。"
+            "默认 LSTMCell。cell 可接 PythonScript 函数 (x_gates,h_gates,h,c) 返回 (新h,新c)。"
+            "也可从 RLLSTMFields 搭门公式，把新 h、c 分别接 cell、cell_c。"
             if cell == "RLLSTM"
             else "cell 可接门公式子图。"
         ),
@@ -179,7 +205,8 @@ expression(
     "RLSample",
     "actor critic?",
     "batch",
-    "连接动作分布参数和可选价值，连续采集每环境 steps 步，执行 updates 批。接运行节点 rollout。",
+    "连接动作分布参数和可选价值，连续采集每环境 steps 步，执行 updates 批。接运行节点 rollout。固定批标准 PPO 可选 right，忽略每行末尾补齐的无效帧。",
+    padding="reject|right",
     steps=8,
     updates=1,
 )
@@ -238,9 +265,10 @@ expression(
     "RLReplay",
     "batch",
     "batch",
-    "把本批写入回放，按相同索引读取各字段，供本轮所有更新共享。",
+    "容量按单步计。size 为抽取窗口数，sequence 为每段连续步数。GRU/LSTM 需至少 2 步。只供离策略学习。",
     capacity=1024,
     size=8,
+    sequence=1,
 )
 expression(
     "RLAction",

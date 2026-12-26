@@ -15,6 +15,24 @@ def gru_step(x_gates, h_gates, h_in):
     return n + z * (h_in - n)
 
 
+def lstm_step(x_gates, h_gates, h_in, c_in):
+    """Reference function for the optional cell port, in PyTorch i,f,g,o order."""
+    i, f, g, o = (x_gates + h_gates).chunk(4, -1)
+    c = f.sigmoid() * c_in + i.sigmoid() * g.tanh()
+    return o.sigmoid() * c.tanh(), c
+
+
+def _state(value, previous, name):
+    if not (
+        torch.is_tensor(value)
+        and value.shape == previous.shape
+        and value.dtype == previous.dtype
+        and value.device == previous.device
+    ):
+        raise ValueError(f"{name} cell 输出须与对应输入状态同形状、类型、设备")
+    return value
+
+
 class Memory(nn.Module):
     """Run [B,F] or replay [B,T,F], with [layers,H] packed on each state port.
 
@@ -25,29 +43,36 @@ class Memory(nn.Module):
 
     def __init__(self, kind, input_size, hidden, layers=1, cell_fn=None):
         super().__init__()
-        if kind not in ("gru", "lstm", "cell") or min(input_size, hidden, layers) < 1:
+        if kind not in ("gru", "lstm", "cell", "delay") or min(input_size, hidden, layers) < 1:
             raise ValueError(
-                "请选择 gru、lstm 或 cell，输入宽度、hidden、layers 须为正数"
+                "请选择 gru、lstm、cell 或 delay，输入宽度、hidden、layers 须为正数"
             )
-        if cell_fn is not None and (kind == "lstm" or not callable(cell_fn)):
-            raise ValueError(
-                "cell 端口需要 GRU 门函数 (x_gates, h_gates, h_in) → h_out"
-            )
+        if cell_fn is not None and not callable(cell_fn):
+            raise ValueError("cell 端口需要单步函数")
+        if kind == "delay" and (layers != 1 or isinstance(cell_fn, nn.Module)):
+            raise ValueError("RLDelay 只接单层无参数函数，请把可训练模块放在上游")
         self.kind, self.input_size = kind, input_size
         self.hidden, self.layers = hidden, layers
         self.initial = 0.0
         self.h_initial = self.c_initial = None
         self.cell_fn = gru_step if kind == "cell" and cell_fn is None else cell_fn
+        if kind == "delay":
+            self.cells = nn.ModuleList()
+            return
         factory = nn.LSTMCell if kind == "lstm" else nn.GRUCell
         self.cells = nn.ModuleList(
             factory(input_size if i == 0 else hidden, hidden) for i in range(layers)
         )
 
     def _step(self, frame, h, c, cell_fn):
+        if self.kind == "delay":
+            prev = h[:, 0]
+            value = frame if cell_fn is None else cell_fn(frame.clone(), prev.clone())
+            return _state(value, prev, "RLDelay.h_out").unsqueeze(1), None
         updated, carry = [], []
         for i, layer in enumerate(self.cells):
             prev = h[:, i]
-            if c is not None:
+            if c is not None and cell_fn is None:
                 frame, new_c = layer(frame, (prev, c[:, i]))
                 carry.append(new_c)
             elif cell_fn is None:
@@ -55,14 +80,14 @@ class Memory(nn.Module):
             else:
                 a = F.linear(frame, layer.weight_ih, layer.bias_ih)
                 b = F.linear(prev, layer.weight_hh, layer.bias_hh)
-                frame = cell_fn(a, b, prev.clone())
-                if not (
-                    isinstance(frame, torch.Tensor)
-                    and frame.shape == prev.shape
-                    and frame.dtype == prev.dtype
-                    and frame.device == prev.device
-                ):
-                    raise ValueError("GRU cell 输出须与 h_in 同形状、类型、设备")
+                if c is None:
+                    frame = _state(cell_fn(a, b, prev.clone()), prev, "GRU.h_out")
+                else:
+                    pair = cell_fn(a, b, prev.clone(), c[:, i].clone())
+                    if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                        raise ValueError("LSTM cell 需要返回 (h_out, c_out)")
+                    frame = _state(pair[0], prev, "LSTM.h_out")
+                    carry.append(_state(pair[1], c[:, i], "LSTM.c_out"))
             updated.append(frame)
         return torch.stack(updated, 1), torch.stack(carry, 1) if carry else None
 
@@ -134,7 +159,7 @@ class Memory(nn.Module):
             state = value.reshape(len(x), self.layers, self.hidden)
             return state.detach() if step or detach_initial else state
 
-        hs, cs = [], []
+        hs, cs, delayed = [], [], []
         hidden = cell = None
         for i, frame in enumerate(x.unbind(1)):
             if not i or (sequence and i % sequence == 0):
@@ -152,6 +177,9 @@ class Memory(nn.Module):
                 cell = cell.masked_fill(reset_c[:, i, None], initial_c)
             if valid is not None:
                 frame = frame.masked_fill(~valid[:, i], 0)
+            if self.kind == "delay":
+                # Expose the pre-write state at y. h_out is committed for t+1.
+                delayed.append(hidden[:, 0])
             hidden, cell = self._step(frame, hidden, cell, cell_fn)
             if valid is not None:
                 active = valid[:, i, None]
@@ -166,7 +194,7 @@ class Memory(nn.Module):
             return states[0] if single else torch.stack(states, dim=1)
 
         h_out = pack(hs)
-        y = h_out[..., -self.hidden :]
+        y = pack(delayed) if delayed else h_out[..., -self.hidden :]
         if valid is not None:
             y = y.masked_fill(~(valid[:, 0] if single else valid), 0)
         return y, h_out, pack(cs) if cs else None

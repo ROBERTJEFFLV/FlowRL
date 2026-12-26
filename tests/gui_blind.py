@@ -2,13 +2,14 @@
 
 from pathlib import Path
 import argparse
+import tempfile
 import shutil
 from playwright.sync_api import sync_playwright, expect
 
 from gui_canvas import Canvas
 from gui_algorithms import shared_ppo
 from gui_viewport import wire, port
-from gui_round2 import EX, perturb
+from gui_round2 import perturb
 import gui_external
 
 
@@ -109,10 +110,21 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=8150)
     ap.add_argument("--guard", action="store_true")
     ap.add_argument("--release", action="store_true")
+    ap.add_argument("--out", type=Path, help="New run folder, reuse it only with --reload")
     args = ap.parse_args()
-    dest = Path("evidence/round2/guard" if args.guard else "evidence/round2/blind")
-    if args.release:
-        dest = Path("evidence/round2/release")
+    if args.reload and not args.out:
+        ap.error("--reload needs --out from the original build")
+    if args.out:
+        dest = args.out.resolve()
+        if not args.reload:
+            dest.mkdir(parents=True, exist_ok=False)
+    else:
+        base = Path("runs/ui")
+        base.mkdir(exist_ok=True, parents=True)
+        dest = Path(tempfile.mkdtemp(prefix="blind-", dir=base)).resolve()
+    EX = dest / "exports"
+    EX.mkdir(exist_ok=True)
+    print("UI output", dest, flush=True)
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport=dict(width=1920, height=1080), locale="zh-CN")
