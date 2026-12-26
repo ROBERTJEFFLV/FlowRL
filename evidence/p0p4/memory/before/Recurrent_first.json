@@ -1,0 +1,71 @@
+{
+  "name": "Recurrent_first",
+  "description": "",
+  "nodes": [
+    {
+      "id": "80c368db-783e-440e-aef7-fe4427b29eb3",
+      "type": "GRU",
+      "position": {
+        "x": 199,
+        "y": 154
+      },
+      "data": {
+        "params": {
+          "input_size": 128,
+          "hidden_size": 256,
+          "num_layers": 1,
+          "batch_first": true,
+          "bidirectional": false
+        }
+      }
+    },
+    {
+      "id": "c67f189c-545d-44c2-b502-67386f97e3ab",
+      "type": "LSTM",
+      "position": {
+        "x": 464,
+        "y": 134
+      },
+      "data": {
+        "params": {
+          "input_size": 128,
+          "hidden_size": 256,
+          "num_layers": 1,
+          "batch_first": true,
+          "bidirectional": false
+        }
+      }
+    },
+    {
+      "id": "6fb165bb-1502-4d6d-b906-0591e2c2e525",
+      "type": "FlowRLPPO",
+      "position": {
+        "x": 774,
+        "y": 164
+      },
+      "data": {
+        "params": {
+          "model": "mlp",
+          "hidden": 64,
+          "steps": 128,
+          "updates": 3,
+          "epochs": 3,
+          "lr": 0.0003,
+          "gamma": 0.99,
+          "gae_lambda": 0.95,
+          "clip": 0.2,
+          "entropy": 0,
+          "value_coef": 0.5,
+          "grad_clip": 1,
+          "freeze_actor": false,
+          "freeze_critic": false,
+          "inspect_updates": true
+        }
+      }
+    }
+  ],
+  "edges": [],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": []
+}

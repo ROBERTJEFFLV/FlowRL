@@ -1,0 +1,96 @@
+[
+  {
+    "id": "9652bac9-b115-4f19-b3ad-d113ddd2e807",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "2851bd43-fae9-49a3-b170-4756bcc77bba",
+    "op": "RLLayer",
+    "params": {
+      "kind": "dense",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "9652bac9-b115-4f19-b3ad-d113ddd2e807.vector"
+    }
+  },
+  {
+    "id": "9c796742-f7f6-46c7-a521-ec563ff6a5ec",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "2851bd43-fae9-49a3-b170-4756bcc77bba.out"
+    }
+  },
+  {
+    "id": "09aa7645-dee3-4ffc-a7d9-8a0ada5c8b19",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "2851bd43-fae9-49a3-b170-4756bcc77bba.out"
+    }
+  },
+  {
+    "id": "2a544cc6-8ff0-4d86-af87-7e987a5081cb",
+    "op": "RLSample",
+    "params": {
+      "steps": 8,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "9c796742-f7f6-46c7-a521-ec563ff6a5ec.out",
+      "critic": "09aa7645-dee3-4ffc-a7d9-8a0ada5c8b19.out"
+    }
+  },
+  {
+    "id": "7b2b161c-c0de-4ca4-95e4-a6822d6fd673",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "2a544cc6-8ff0-4d86-af87-7e987a5081cb.batch"
+    }
+  },
+  {
+    "id": "3818059d-15e8-4c3c-9e35-bab4a647839b",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "7b2b161c-c0de-4ca4-95e4-a6822d6fd673.policy",
+      "b": "7b2b161c-c0de-4ca4-95e4-a6822d6fd673.value",
+      "c": "7b2b161c-c0de-4ca4-95e4-a6822d6fd673.entropy"
+    }
+  },
+  {
+    "id": "5d8ee187-77ad-4a12-b1c3-d901e73bf932",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 1,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "3818059d-15e8-4c3c-9e35-bab4a647839b.out"
+    }
+  }
+]

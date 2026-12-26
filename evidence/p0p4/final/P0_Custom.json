@@ -1,0 +1,274 @@
+{
+  "name": "P0_Custom",
+  "description": "",
+  "nodes": [
+    {
+      "id": "a7289768-3de5-4ee2-b825-da4d8e502900",
+      "type": "Start",
+      "position": {
+        "x": 520,
+        "y": 900
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "7de4a995-90e5-4696-aa2f-51f3e08ea66d",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 722,
+        "y": 838
+      },
+      "data": {
+        "params": {
+          "ale_frameskip": 4,
+          "ale_sticky": 0.25,
+          "backend": "gym",
+          "critic_key": "",
+          "dt": 0,
+          "env_id": "CartPole-v1",
+          "image_key": "",
+          "max_steps": 0,
+          "num_envs": 1,
+          "obs_key": "observation",
+          "shared_visual": false,
+          "window": ""
+        }
+      }
+    },
+    {
+      "id": "10489087-9aba-425e-9e93-745f67f193fd",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 972,
+        "y": 848
+      },
+      "data": {
+        "params": {
+          "backward_only": false,
+          "checkpoint": "",
+          "eval_one_episode": false,
+          "eval_score_goal": 0,
+          "eval_steps": 0,
+          "fixed_batch": "",
+          "mode": "train",
+          "output": "runs",
+          "trace_graph": true
+        }
+      }
+    },
+    {
+      "id": "ae81fd94-3158-4b1b-81d8-87ceddd7b882",
+      "type": "RLInput",
+      "position": {
+        "x": 0,
+        "y": 1043
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "fe50572e-88f9-4ea6-a646-0165492c71aa",
+      "type": "RLLayer",
+      "position": {
+        "x": 240,
+        "y": 1120
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "dense",
+          "width": 16
+        },
+        "label": "Shared"
+      }
+    },
+    {
+      "id": "62a71012-bc56-4237-bd1a-1700f2d34163",
+      "type": "RLLayer",
+      "position": {
+        "x": 480,
+        "y": 1242
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "actor",
+          "width": 16
+        },
+        "label": "Actor"
+      }
+    },
+    {
+      "id": "d157184e-4568-4beb-a7d0-573049fa8182",
+      "type": "RLLayer",
+      "position": {
+        "x": 480,
+        "y": 999
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "critic",
+          "width": 16
+        },
+        "label": "Critic"
+      }
+    },
+    {
+      "id": "e84acae1-647b-46f1-ba81-7ce3bd1b7d33",
+      "type": "RLSample",
+      "position": {
+        "x": 726,
+        "y": 1130
+      },
+      "data": {
+        "params": {
+          "steps": 8,
+          "updates": 1
+        }
+      }
+    },
+    {
+      "id": "f003fca6-3af5-4be3-9e22-0f23cd81d925",
+      "type": "RLOptimize",
+      "position": {
+        "x": 720,
+        "y": 1354
+      },
+      "data": {
+        "params": {
+          "clip": 1,
+          "lr": 0.001,
+          "optimizer": "Adam",
+          "repeats": 1
+        }
+      }
+    },
+    {
+      "id": "bc714723-4740-4aa9-8a70-a2bac5e89243",
+      "type": "PythonScript",
+      "position": {
+        "x": -6,
+        "y": -51
+      },
+      "data": {
+        "params": {
+          "code": "def run(inputs, params):\n    def objective(features):\n        return features.square().mean()\n    return {\"out1\": objective}",
+          "input_ports": 1,
+          "output_ports": 1,
+          "input_types": "TENSOR",
+          "output_types": "ANY"
+        },
+        "label": "Scalar"
+      }
+    },
+    {
+      "id": "24b112ba-8524-4ce1-90ae-bf706f8d5b77",
+      "type": "RLFunction",
+      "position": {
+        "x": -6,
+        "y": 584
+      },
+      "data": {
+        "params": {},
+        "label": "Penalty"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "84f59371-bad6-4035-8650-35ed1b14025d",
+      "source": "a7289768-3de5-4ee2-b825-da4d8e502900",
+      "target": "7de4a995-90e5-4696-aa2f-51f3e08ea66d",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "6cf91fec-4810-4f4a-8420-aaf67d1569cc",
+      "source": "7de4a995-90e5-4696-aa2f-51f3e08ea66d",
+      "target": "10489087-9aba-425e-9e93-745f67f193fd",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "077bc534-3a83-4bd7-aeff-3d077d80bc2c",
+      "source": "ae81fd94-3158-4b1b-81d8-87ceddd7b882",
+      "target": "fe50572e-88f9-4ea6-a646-0165492c71aa",
+      "sourceHandle": "vector",
+      "targetHandle": "x"
+    },
+    {
+      "id": "103650e5-4eeb-456d-9df0-7d68f43e24a9",
+      "source": "fe50572e-88f9-4ea6-a646-0165492c71aa",
+      "target": "62a71012-bc56-4237-bd1a-1700f2d34163",
+      "sourceHandle": "out",
+      "targetHandle": "x"
+    },
+    {
+      "id": "41c82428-f426-4fb2-9b92-de9977f4329f",
+      "source": "fe50572e-88f9-4ea6-a646-0165492c71aa",
+      "target": "d157184e-4568-4beb-a7d0-573049fa8182",
+      "sourceHandle": "out",
+      "targetHandle": "x"
+    },
+    {
+      "id": "b3d936ea-667a-41b9-bbd5-90d95a1d7380",
+      "source": "62a71012-bc56-4237-bd1a-1700f2d34163",
+      "target": "e84acae1-647b-46f1-ba81-7ce3bd1b7d33",
+      "sourceHandle": "out",
+      "targetHandle": "actor"
+    },
+    {
+      "id": "0ac0ea1f-6476-4890-b12f-4c66592e396e",
+      "source": "d157184e-4568-4beb-a7d0-573049fa8182",
+      "target": "e84acae1-647b-46f1-ba81-7ce3bd1b7d33",
+      "sourceHandle": "out",
+      "targetHandle": "critic"
+    },
+    {
+      "id": "56b4be45-0e8b-42a5-a815-7b4996ad7ef1",
+      "source": "e84acae1-647b-46f1-ba81-7ce3bd1b7d33",
+      "target": "10489087-9aba-425e-9e93-745f67f193fd",
+      "sourceHandle": "batch",
+      "targetHandle": "rollout"
+    },
+    {
+      "id": "1f9cb793-98b7-455f-b948-c57768f3774a",
+      "source": "f003fca6-3af5-4be3-9e22-0f23cd81d925",
+      "target": "10489087-9aba-425e-9e93-745f67f193fd",
+      "sourceHandle": "step",
+      "targetHandle": "optimize"
+    },
+    {
+      "id": "8310bdec-1445-499a-a66f-929683ee2091",
+      "source": "bc714723-4740-4aa9-8a70-a2bac5e89243",
+      "target": "24b112ba-8524-4ce1-90ae-bf706f8d5b77",
+      "sourceHandle": "out1",
+      "targetHandle": "fn"
+    },
+    {
+      "id": "a4b32f6a-f13a-4212-91c9-17356a5f1232",
+      "source": "fe50572e-88f9-4ea6-a646-0165492c71aa",
+      "target": "24b112ba-8524-4ce1-90ae-bf706f8d5b77",
+      "sourceHandle": "out",
+      "targetHandle": "a"
+    },
+    {
+      "id": "97007fe5-3aa8-4ef6-bf2b-f13df7e082d7",
+      "source": "24b112ba-8524-4ce1-90ae-bf706f8d5b77",
+      "target": "f003fca6-3af5-4be3-9e22-0f23cd81d925",
+      "sourceHandle": "out",
+      "targetHandle": "loss"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": [],
+  "settings": {
+    "seed": 7
+  }
+}

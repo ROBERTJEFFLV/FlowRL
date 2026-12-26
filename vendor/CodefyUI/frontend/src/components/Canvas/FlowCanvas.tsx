@@ -75,6 +75,8 @@ import { isAnyModalOpen } from '../../store/modalState';
 import { useDragAndDrop } from '../../hooks/useDragAndDrop';
 import { useDeleteKey } from '../../hooks/useDeleteKey';
 import {
+  buildFlowNode,
+  generateId,
   isValidConnection,
   getPortColor,
   resolveDynamicInputs,
@@ -140,6 +142,10 @@ const FIT_WITH_MINIMAP: FitViewOptions = {
 const FIT_WITHOUT_MINIMAP: FitViewOptions = { padding: 0.1 };
 // How far inside the canvas edge a selected node is brought (#687).
 const SELECTION_MARGIN = 24;
+const NON_TENSOR_PORTS = new Set([
+  'model', 'network', 'step', 'batch', 'previous', 'reset', 'h_in', 'c_in', 'parameters',
+  'state', 'fn', 'cell', 'trigger', '__trigger',
+]);
 
 /**
  * React Flow's `onBeforeDelete` for this canvas: no deletion while a modal is
@@ -304,7 +310,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   const duplicateNode = useTabStore((s) => s.duplicateNode);
   const renameNode = useTabStore((s) => s.renameNode);
   const openNodeDetail = useTabStore((s) => s.openNodeDetail);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const gridSnapEnabled = useUIStore((s) => s.gridSnapEnabled);
   const setCanvasPanning = useUIStore((s) => s.setCanvasPanning);
   const setNodes = useTabStore((s) => s.setNodes);
@@ -582,6 +588,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   } | null>(null);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+  const [edgeMenu, setEdgeMenu] = useState<{ edge: Edge; x: number; y: number } | null>(null);
   const [paneMenu, setPaneMenu] = useState<{
     screen: { x: number; y: number };
     flow: { x: number; y: number };
@@ -924,6 +931,42 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     [outputSummaries, activeTab.nodes, activeTab.subgraphStack]
   );
 
+  const handleEdgeContextMenu = useCallback((event: React.MouseEvent, edge: Edge) => {
+    const tab = useTabStore.getState().getActiveTab();
+    if (!edge.sourceHandle || !edge.targetHandle ||
+        NON_TENSOR_PORTS.has(edge.sourceHandle) || NON_TENSOR_PORTS.has(edge.targetHandle) ||
+        ![edge.source, edge.target].every((id) =>
+          tab.nodes.find((n) => n.id === id)?.data.type.startsWith('RL')) ||
+        !useNodeDefStore.getState().definitions.some((d) => d.node_name === 'RLDetach')) return;
+    event.preventDefault();
+    setEdgeTooltip(null);
+    setEdgeMenu({ edge, x: event.clientX, y: event.clientY });
+  }, []);
+
+  // Store a normal node and two normal wires. The existing document commit
+  // keeps the replacement atomic for nested edits, undo and re-execution.
+  const insertDetach = () => {
+    if (!edgeMenu) return;
+    const { edge, x, y } = edgeMenu;
+    const store = useTabStore.getState();
+    const tab = store.getActiveTab();
+    const def = useNodeDefStore.getState().definitions.find((d) => d.node_name === 'RLDetach');
+    if (!def || !tab.edges.some((e) => e.id === edge.id && e.source === edge.source &&
+      e.target === edge.target && e.sourceHandle === edge.sourceHandle && e.targetHandle === edge.targetHandle)) return;
+    const point = screenToFlowPosition({ x, y });
+    const node = buildFlowNode(def, { x: point.x - 88, y: point.y - 48 });
+    store.pushUndoSnapshot();
+    store.commitDocument(tab.id, {
+      nodes: [...tab.nodes, node],
+      edges: tab.edges.flatMap((e) => e.id !== edge.id ? [e] : [
+        { ...e, target: node.id, targetHandle: 'x', selected: false },
+        { ...e, id: generateId(), source: node.id, sourceHandle: 'out', selected: false },
+      ]),
+      segmentGroups: tab.segmentGroups,
+      dirtyIds: [node.id, edge.target],
+    });
+  };
+
   // Double-click on pane to open quick node search
   const screenToFlowRef = useRef(screenToFlowPosition);
   screenToFlowRef.current = screenToFlowPosition;
@@ -959,6 +1002,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   const handlePaneClick = useCallback(() => {
     selectNodeExclusively(null);
     setContextMenu(null);
+    setEdgeMenu(null);
     setPaneMenu(null);
     setEdgeTooltip(null);
     // quickSearch is closed by QuickNodeSearch's own dismissal effect, which
@@ -1023,7 +1067,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
 
   // The side panels open beside the canvas when a node is selected and take
   // their width from it, so a node on the right half of the canvas ended up
-  // past its new edge (#687). Each time the canvas gets narrower, the view
+  // past its new edge (#687). When either dimension shrinks, the view
   // pans by the least that brings the whole selected node back inside it. A
   // node still in view, or a canvas that grows, does not move the view, so a
   // view put back on a tab switch or on leaving a block stays as it was.
@@ -1050,13 +1094,16 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   useEffect(() => {
     const el = containerRef.current!;
     let lastWidth = el.offsetWidth;
+    let lastHeight = el.offsetHeight;
     // Called after layout and before paint, so the frame with the panels
     // open already shows the node.
     const observer = new ResizeObserver(() => {
       const width = el.offsetWidth;
-      const narrower = width < lastWidth;
+      const height = el.offsetHeight;
+      const shrank = width < lastWidth || height < lastHeight;
       lastWidth = width;
-      if (narrower) keepSelectionInView(width, el.offsetHeight);
+      lastHeight = height;
+      if (shrank) keepSelectionInView(width, height);
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -1064,12 +1111,32 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
 
   // React Flow's last measured size of the canvas; 0 until it has measured,
   // when the minimap stays.
-  const showMinimap = useStore(
-    (s) =>
-      (s.width === 0 || s.width >= MINIMAP_MIN_CANVAS_WIDTH) &&
-      (s.height === 0 || s.height >= MINIMAP_MIN_CANVAS_HEIGHT),
-  );
-  const fitViewOptions = showMinimap ? FIT_WITH_MINIMAP : FIT_WITHOUT_MINIMAP;
+  // A panel can cover the output even after keepSelectionInView. Prefer a
+  // free corner, temporarily folding the map if both are occupied. This also
+  // protects newly dropped cards, before the user has a chance to select one.
+  const mapCorner = useStore(({ width, height, transform: [x, y, zoom], nodes }) => {
+    if (!width || !height) return 'bottom-right';
+    if (width < MINIMAP_MIN_CANVAS_WIDTH || height < MINIMAP_MIN_CANVAS_HEIGHT) return null;
+    // 200x150 map + border, 15px inset and space for protruding handles.
+    const margin = 17 + 10 * zoom;
+    let topClear = true;
+    let bottomClear = true;
+    for (const n of nodes) {
+      const left = n.position.x * zoom + x;
+      const top = n.position.y * zoom + y;
+      if (n.hidden || left > width || top > height) continue;
+      const size = n.measured?.width && n.measured.height ? n.measured : nodesBoundingBox([n])!;
+      const right = left + size.width! * zoom;
+      if (right < width - 200 - margin) continue;
+      const bottom = top + size.height! * zoom;
+      if (bottom <= 0) continue;
+      if (top < 150 + margin) topClear = false;
+      if (bottom > height - 150 - margin) bottomClear = false;
+      if (!topClear && !bottomClear) return null;
+    }
+    return bottomClear ? 'bottom-right' : 'top-right';
+  });
+  const fitViewOptions = mapCorner ? FIT_WITH_MINIMAP : FIT_WITHOUT_MINIMAP;
 
   const handleRename = useCallback(
     async (nodeId: string) => {
@@ -1133,6 +1200,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
           connectionLineComponent={CustomConnectionLine}
           onNodeClick={handleNodeClick}
           onEdgeClick={handleEdgeClick}
+          onEdgeContextMenu={handleEdgeContextMenu}
           onNodeContextMenu={handleNodeContextMenu}
           onPaneContextMenu={handlePaneContextMenu}
           onSelectionContextMenu={handleSelectionContextMenu}
@@ -1181,11 +1249,11 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
           <SegmentBubble />
           <NoteBindingLines />
           <Controls fitViewOptions={fitViewOptions} />
-          {showMinimap && (
+          {mapCorner && (
             <MiniMap
               pannable
               zoomable
-              position="bottom-right"
+              position={mapCorner}
               nodeColor={minimapNodeColor}
               maskColor="var(--surface-scrim)"
               style={{ background: 'var(--surface-raised)' }}
@@ -1202,6 +1270,21 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
           position={contextMenu}
           items={menuItems}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      {edgeMenu && (
+        <NodeContextMenu
+          position={{
+            nodeId: edgeMenu.edge.source,
+            x: Math.min(edgeMenu.x, window.innerWidth - 230),
+            y: Math.min(edgeMenu.y, window.innerHeight - 64),
+          }}
+          items={[{
+            label: locale === 'en' ? 'Stop gradient · RLDetach' : '截斷梯度 · RLDetach',
+            action: insertDetach,
+          }]}
+          onClose={() => setEdgeMenu(null)}
         />
       )}
 

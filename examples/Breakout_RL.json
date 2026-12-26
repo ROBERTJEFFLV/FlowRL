@@ -1,0 +1,141 @@
+{
+  "name": "Breakout_RL",
+  "description": "",
+  "nodes": [
+    {
+      "id": "8fd68fbc-d537-4886-8280-bb13ca3b515c",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 346,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "ale_frameskip": 1,
+          "ale_sticky": 0.25,
+          "backend": "gym",
+          "critic_key": "",
+          "dt": 0,
+          "env_id": "ALE/Breakout-v5",
+          "image_key": "",
+          "max_steps": 0,
+          "num_envs": 1,
+          "obs_key": "observation",
+          "shared_visual": false,
+          "window": ""
+        }
+      }
+    },
+    {
+      "id": "e87da6fe-2c8f-4458-8245-daa6ad2f9228",
+      "type": "FlowRLPPO",
+      "position": {
+        "x": 353,
+        "y": 239
+      },
+      "data": {
+        "params": {
+          "clip": 0.2,
+          "entropy": 0.014,
+          "epochs": 5,
+          "freeze_actor": false,
+          "freeze_critic": false,
+          "gae_lambda": 0.92,
+          "gamma": 0.88,
+          "grad_clip": 1,
+          "hidden": 64,
+          "inspect_updates": true,
+          "lr": 0.003,
+          "model": "mlp",
+          "steps": 256,
+          "updates": 48,
+          "value_coef": 0.5
+        }
+      }
+    },
+    {
+      "id": "36563cf1-54fb-461f-acc0-faa58b0a537f",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 796,
+        "y": 22
+      },
+      "data": {
+        "params": {
+          "checkpoint": "examples/Breakout_RL.pt",
+          "eval_one_episode": true,
+          "eval_steps": 45000,
+          "mode": "eval",
+          "output": "runs",
+          "eval_score_goal": 864
+        }
+      }
+    },
+    {
+      "id": "644af8a9-5c9b-467e-831b-701b0c400c06",
+      "type": "Start",
+      "position": {
+        "x": 0,
+        "y": 83
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "1e4333ad-74d7-4464-832e-d669ca84f8c2",
+      "type": "PythonScript",
+      "position": {
+        "x": 160,
+        "y": 556
+      },
+      "data": {
+        "params": {
+          "code": "import numpy as np\n\ndef run(inputs, params):\n    # Breakout RGB, in pixels. Use only the playfield below the wall.\n    def locate(frame):\n        paddle = np.flatnonzero(frame[191,8:152,0] == 200)\n        x = (float(paddle[0]) + float(paddle[-1])) / 2 if len(paddle) else 72.\n        rows, cols = np.nonzero(frame[93:189,8:152,0] == 200)\n        if len(cols) < 1:\n            return x, None, None\n        return x, float(cols.mean()), 93. + float(rows.min())\n\n    def features(frame, previous):\n        x, ball, y = locate(frame)\n        old_x, old_ball, old_y = locate(previous)\n        if ball is None:\n            return [0., 0., 0., 1.]\n        vx = 0. if old_ball is None else np.clip(ball-old_ball, -3., 3.)\n        speed = np.clip(x-old_x, -6., 6.)\n        # Compensate for input delay and controller inertia.\n        target = np.clip(ball + 2.0*vx, 1., 142.)\n        error = target - x - 1.2*speed\n        return [np.clip(error / 8., -3., 3.), abs(error) / 50., abs(ball-x) / 50., 0.]\n    return {\"out1\": features}",
+          "input_ports": 1,
+          "input_types": "TENSOR",
+          "output_ports": 1,
+          "output_types": "ANY"
+        },
+        "label": "Ball and paddle"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "49965305-ec62-40a1-9fc4-4e48cb4c5c62",
+      "source": "644af8a9-5c9b-467e-831b-701b0c400c06",
+      "target": "8fd68fbc-d537-4886-8280-bb13ca3b515c",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "7346f370-b177-4b4d-a153-0b17f19a71cf",
+      "source": "8fd68fbc-d537-4886-8280-bb13ca3b515c",
+      "target": "36563cf1-54fb-461f-acc0-faa58b0a537f",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "f0d3cf80-6ec5-4101-89a6-18adeda2fcd7",
+      "source": "e87da6fe-2c8f-4458-8245-daa6ad2f9228",
+      "target": "36563cf1-54fb-461f-acc0-faa58b0a537f",
+      "sourceHandle": "ppo",
+      "targetHandle": "ppo"
+    },
+    {
+      "id": "9a6a5de8-1e6b-4d3d-ad77-ec101d4642a8",
+      "source": "1e4333ad-74d7-4464-832e-d669ca84f8c2",
+      "target": "36563cf1-54fb-461f-acc0-faa58b0a537f",
+      "sourceHandle": "out1",
+      "targetHandle": "observation_fn"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": [],
+  "settings": {
+    "seed": 8
+  }
+}

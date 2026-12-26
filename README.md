@@ -1,8 +1,12 @@
 # FlowRL · 在 CodefyUI 里搭建 TorchRL 实验
 
+**P0–P4 可视化算法版**　解压 `FlowRL-P0-P4-CUDA.zip`，进入 `FlowRL-cu128/`。新安装用 `bash install.sh`，已有环境用 `MUJOCO_GL=egl PORT=8112 bash start.sh`。按[空画布教程](examples/p0p4/README.md)连接第一个共享网络，或导入 `examples/p0p4/P4_SAC_Eval.json`。本轮[验收表与证据](evidence/p0p4/ACCEPTANCE.md)独立于下方历史实验。新版包省略早期大体积验收附件和 MNIST 下载缓存，旧记录中的相关链接仅在原工作副本可用。
+
 打开画布，选任务和输入，展开网络或奖励子图，先看真实样本，再训练。这是一个本地研究工具。默认要求第一张可见的 NVIDIA 显卡，前端已编译，首次安装需要联网下载 Python 和依赖。无需 API 密钥。
 
 **第一次使用**　先按下面的步骤安装。没有 ROM 时可以直接试 MuJoCo。要从空画布连接独立模拟器，按 [图解操作指南](examples/README.md) 逐步搭建。查看 [本次验收](ACCEPTANCE_REPORT.md)、[可交互的离线记录](evidence/index.html)、[已知限制](KNOWN_ISSUES.md) 和 [开发日志](DEVELOPMENT_LOG.md)。
+
+**Breakout 打砖块**　使用 `FlowRL-Breakout-CUDA.zip` 时，把下方 unzip 命令中的文件名换成这个包名。[从界面训练或加载策略](examples/Breakout.md)，查看 [864 分实测画面](evidence/breakout/38-score-864.png)。这是 Gymnasium 的 ALE 原生环境，使用每步一帧的设置。
 
 ## 固定 CUDA 12.8 的训练环境
 

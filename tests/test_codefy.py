@@ -26,6 +26,18 @@ class CodefyIntegration(unittest.TestCase):
         from app.core.runtime import initialize_runtime
         initialize_runtime()
 
+    def test_canvas_controls_follow_operation(self):
+        from app.core.node_base import is_param_visible
+        from codefy.nodes.canvas_nodes import RLLayer, RLDetach, RLMath
+        for cls, key, field, visible, hidden in (
+            (RLLayer, "width", "kind", "linear", "actor"),
+            (RLDetach, "factor", "mode", "scale", "detach"),
+            (RLMath, "k", "op", "clip", "mean"),
+        ):
+            spec = next(p for p in cls.define_params() if p.name == key)
+            self.assertTrue(is_param_visible(spec, {field: visible}))
+            self.assertFalse(is_param_visible(spec, {field: hidden}))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

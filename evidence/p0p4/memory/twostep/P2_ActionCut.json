@@ -1,0 +1,210 @@
+{
+  "name": "P2_ActionCut",
+  "description": "",
+  "nodes": [
+    {
+      "id": "36e8d93f-6e14-4c9c-9e19-550568ab249d",
+      "type": "Start",
+      "position": {
+        "x": 0,
+        "y": 62
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "b22dd981-e50c-45dc-bcb4-9bff35a6c6ca",
+      "type": "TensorCreate",
+      "position": {
+        "x": 160,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "shape": "2",
+          "fill": "arange",
+          "value": 0,
+          "requires_grad": true
+        },
+        "label": "T01"
+      }
+    },
+    {
+      "id": "f9a68586-462c-4884-ab5c-8b483bd99f1a",
+      "type": "TensorCreate",
+      "position": {
+        "x": 160,
+        "y": 196
+      },
+      "data": {
+        "params": {
+          "shape": "1",
+          "fill": "ones",
+          "value": 0,
+          "requires_grad": false
+        },
+        "label": "Offset"
+      }
+    },
+    {
+      "id": "a498c346-a529-457e-8095-c1bb0c49b3df",
+      "type": "Add",
+      "position": {
+        "x": 400,
+        "y": 94
+      },
+      "data": {
+        "params": {
+          "alpha": 1
+        },
+        "label": "Actions"
+      }
+    },
+    {
+      "id": "68b404fc-e64c-4f34-9f64-2411fc81220c",
+      "type": "Split",
+      "position": {
+        "x": 640,
+        "y": 85
+      },
+      "data": {
+        "params": {
+          "chunks": 2,
+          "dim": 0
+        }
+      }
+    },
+    {
+      "id": "1ca65f21-7a0d-4999-8355-26fbed69091d",
+      "type": "PythonScript",
+      "position": {
+        "x": 880,
+        "y": 131
+      },
+      "data": {
+        "params": {
+          "code": "def run(inputs, params):\n    x1 = inputs['in1'] + 0.\n    return x1.detach()",
+          "input_ports": 1,
+          "output_ports": 1,
+          "input_types": "TENSOR",
+          "output_types": "ANY"
+        },
+        "label": "State1"
+      }
+    },
+    {
+      "id": "0b477e0f-1c83-4cef-ad13-cdcbc01d140f",
+      "type": "Add",
+      "position": {
+        "x": 1220,
+        "y": 94
+      },
+      "data": {
+        "params": {
+          "alpha": 1
+        },
+        "label": "State2"
+      }
+    },
+    {
+      "id": "76409bf7-2322-4c32-985f-a051f27a9d9f",
+      "type": "Multiply",
+      "position": {
+        "x": 1460,
+        "y": 109
+      },
+      "data": {
+        "params": {},
+        "label": "Loss"
+      }
+    },
+    {
+      "id": "055ede66-498b-4953-8e93-d78895f5fb49",
+      "type": "BackwardOnce",
+      "position": {
+        "x": 1700,
+        "y": 123
+      },
+      "data": {
+        "params": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "fa919c30-7c0b-4311-b220-f4900b781f5c",
+      "source": "36e8d93f-6e14-4c9c-9e19-550568ab249d",
+      "target": "b22dd981-e50c-45dc-bcb4-9bff35a6c6ca",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "5b2fcdaf-3d56-4d3a-80bc-995e45bdf97c",
+      "source": "b22dd981-e50c-45dc-bcb4-9bff35a6c6ca",
+      "target": "a498c346-a529-457e-8095-c1bb0c49b3df",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor_a"
+    },
+    {
+      "id": "5d23b611-fa24-4148-9577-8b4738e52cf7",
+      "source": "f9a68586-462c-4884-ab5c-8b483bd99f1a",
+      "target": "a498c346-a529-457e-8095-c1bb0c49b3df",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor_b"
+    },
+    {
+      "id": "851ed6f2-73ba-417f-aefb-4a4d7a12e371",
+      "source": "a498c346-a529-457e-8095-c1bb0c49b3df",
+      "target": "68b404fc-e64c-4f34-9f64-2411fc81220c",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor"
+    },
+    {
+      "id": "f432e8ad-25a7-4fac-97ab-6fccec18de84",
+      "source": "68b404fc-e64c-4f34-9f64-2411fc81220c",
+      "target": "1ca65f21-7a0d-4999-8355-26fbed69091d",
+      "sourceHandle": "chunk_0",
+      "targetHandle": "in1"
+    },
+    {
+      "id": "b7b38db4-a4be-453d-b52c-b67f45718a01",
+      "source": "1ca65f21-7a0d-4999-8355-26fbed69091d",
+      "target": "0b477e0f-1c83-4cef-ad13-cdcbc01d140f",
+      "sourceHandle": "out1",
+      "targetHandle": "tensor_a"
+    },
+    {
+      "id": "f23f9aa9-736f-4b75-b2dc-7ee716a81903",
+      "source": "68b404fc-e64c-4f34-9f64-2411fc81220c",
+      "target": "0b477e0f-1c83-4cef-ad13-cdcbc01d140f",
+      "sourceHandle": "chunk_1",
+      "targetHandle": "tensor_b"
+    },
+    {
+      "id": "8d47bcf6-352d-473e-b6d7-d2a53b333d91",
+      "source": "0b477e0f-1c83-4cef-ad13-cdcbc01d140f",
+      "target": "76409bf7-2322-4c32-985f-a051f27a9d9f",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor_a"
+    },
+    {
+      "id": "0e9571c8-571a-41d3-bd7e-8b10b697261d",
+      "source": "0b477e0f-1c83-4cef-ad13-cdcbc01d140f",
+      "target": "76409bf7-2322-4c32-985f-a051f27a9d9f",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor_b"
+    },
+    {
+      "id": "2b6c2a14-307e-4447-bd3a-c19d1b95c8a4",
+      "source": "76409bf7-2322-4c32-985f-a051f27a9d9f",
+      "target": "055ede66-498b-4953-8e93-d78895f5fb49",
+      "sourceHandle": "tensor",
+      "targetHandle": "tensor"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": []
+}

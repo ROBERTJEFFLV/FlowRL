@@ -59,10 +59,11 @@ class FlowRLEnv(_Settings):
     NODE_NAME = "FlowRLEnv"
     port = "env"
     DESCRIPTION = (
-        "环境输入 · Window Capture 外部窗口捕获、Gymnasium / MuJoCo、Isaac Lab。"
+        "环境输入 · Window Capture、Gymnasium / MuJoCo、Atari ALE、Isaac Lab。"
     )
     DETAILS = (
-        "Gymnasium 包括 MuJoCo。Isaac Lab 需单独安装并指定解释器。"
+        "Gym 可填 ALE/Breakout-v5。Atari 默认为共享 RGB 视觉策略，控制周期按每秒 60 帧估算。"
+        "Isaac Lab 需单独安装并指定解释器。"
         "时间步按每个动作对应的控制周期计算。选 window 后打开窗口与画面，检查输入和控制。"
     )
 
@@ -76,7 +77,11 @@ class FlowRLEnv(_Settings):
                 "选择本机 X11 窗口、画面与控制",
                 visible_when={"backend": "window"},
             ),
-            field("env_id", "已注册的任务 ID", visible_when=native),
+            field(
+                "env_id",
+                "任务 ID，如 ALE/Breakout-v5、CartPole-v1",
+                visible_when=native,
+            ),
             field("num_envs", "并行环境数", min_value=1, visible_when=native),
             field("obs_key", "决策时可用的向量观测键", visible_when=native),
             field(
@@ -111,6 +116,21 @@ class FlowRLEnv(_Settings):
                 min_value=0,
                 advanced=True,
                 visible_when={"backend": ["gym", "window"]},
+            ),
+            field(
+                "ale_frameskip",
+                "ALE 每次决策推进的帧数（v5 默认 4）",
+                min_value=1,
+                advanced=True,
+                visible_when={"backend": "gym"},
+            ),
+            field(
+                "ale_sticky",
+                "ALE 继续执行上一动作的概率（v5 默认 0.25）",
+                min_value=0,
+                max_value=1,
+                advanced=True,
+                visible_when={"backend": "gym"},
             ),
         ]
 
@@ -351,6 +371,7 @@ def summarize(report):
         k: report.get(k)
         for k in (
             "run_dir",
+            "canvas",
             "checkpoint",
             "mode",
             "hardware",
@@ -372,14 +393,36 @@ def summarize(report):
     }
     summary["last_update"] = history[-1] if history else None
     summary["evaluation"] = report.get("evaluation")
+    if (report.get("evaluation") or {}).get("last_frame"):
+        frame = Path(report["run_dir"]) / "evaluation.png"
+        summary["evaluation_image"] = base64.b64encode(frame.read_bytes()).decode(
+            "ascii"
+        )
     summary["transitions"] = report.get("transitions", [])[:16]
     if summary["physics"] and "resets" in summary["physics"]:
         summary["physics"] = {
             **summary["physics"],
             "resets": summary["physics"]["resets"][:16],
         }
+
+    # The native output inspector caps strings at 65536 characters. Preserve
+    # complete JSON records and leave the full trace in the run directory.
+    def encode():
+        return json.dumps(summary, ensure_ascii=False, separators=(",", ":"))
+
+    if summary.get("canvas"):
+        summary["canvas"] = dict(summary["canvas"])
+        for key in ("trace", "counts", "plan"):
+            rows = summary["canvas"][key]
+            while len(encode()) > 65000 and rows:
+                summary["canvas"]["partial"] = True
+                rows = rows[: len(rows) // 2]
+                summary["canvas"][key] = rows
+        if len(encode()) > 65000 and summary["last_update"]:
+            summary["last_update"] = dict(summary["last_update"])
+            summary["last_update"]["steps"] = summary["last_update"]["steps"][-1:]
     result = {
-        "summary": json.dumps(summary, ensure_ascii=False, indent=2),
+        "summary": encode(),
         "sample": json.dumps(report.get("sample"), ensure_ascii=False, indent=2),
         "checkpoint": report.get("checkpoint") or "",
         # CodefyUI records an empty port as 'no value this run'. Omitting it
@@ -419,6 +462,16 @@ def summarize(report):
     return result
 
 
+def selected_optimizer(parameters, kind, lr):
+    """Delegate validation and defaults to CodefyUI after lazy module binding."""
+    from torch.nn import ParameterList
+    from app.nodes.training.optimizer_node import OptimizerNode
+
+    return OptimizerNode().execute(
+        {"model": ParameterList(parameters)}, {"type": kind, "lr": lr}
+    )["optimizer"]
+
+
 class FlowRLRun(BaseNode):
     NODE_NAME = "FlowRLRun"
     CATEGORY = "FlowRL"
@@ -451,7 +504,26 @@ class FlowRLRun(BaseNode):
                 "图像 CNN 输入 [N,C,H,W]，输出 [N,F]。接 GRU 或直接并入策略。",
                 optional=True,
             ),
+            Port(
+                "rollout",
+                D.ANY,
+                "显式采样图 RLSample.batch 或 RLReplay.batch",
+                optional=True,
+            ),
+            Port(
+                "optimize",
+                D.ANY,
+                "显式目标与顺序 RLOptimize.step，替代默认 PPO",
+                optional=True,
+            ),
             Port("reward_fn", D.ANY, "函数 ctx → [B,1]，覆盖最终奖励", optional=True),
+            Port(
+                "observation_fn",
+                D.ANY,
+                "Gym 图像 → 向量。PythonScript 返回函数 (当前帧, 前帧) → 一维数组。"
+                "接入后替代默认 CNN，复位时两帧相同。需支持全零图像。",
+                optional=True,
+            ),
             Port("auxiliary", D.ANY, "FlowRLAuxLoss 特征预测", optional=True),
             Port(
                 "loss_fn", D.ANY, "函数 ctx → 可微标量，额外加入总损失", optional=True
@@ -496,13 +568,44 @@ class FlowRLRun(BaseNode):
                 min_value=0,
                 visible_when={"mode": ["train", "eval"]},
             ),
+            field(
+                "eval_one_episode",
+                "评估至第一个回合结束，eval_steps 为上限，单环境",
+                visible_when={"mode": ["train", "eval"]},
+            ),
+            field(
+                "eval_score_goal",
+                "单局原始环境奖励目标，0 关闭。达标后在本批结束时停止评估（最多 64 步）。",
+                min_value=0,
+                visible_when={"mode": ["train", "eval"]},
+            ),
             field("checkpoint", "与当前网络匹配的检查点路径"),
             field("output", "输出根目录", advanced=True),
+            Param(
+                "fixed_batch",
+                T.STRING,
+                "",
+                "显式图训练复用 batch.pt 和相邻 initial.pt，不走环境步骤",
+                advanced=True,
+            ),
+            Param(
+                "backward_only", T.BOOL, False, "仅反向检查，需要固定批", advanced=True
+            ),
+            Param(
+                "trace_graph",
+                T.BOOL,
+                True,
+                "记录显式图分项梯度和实测张量",
+                advanced=True,
+            ),
         ]
 
     def execute(self, inputs, params, progress_callback=None, *, context=None):
         opts = values(type(self), params)
         mode = opts.pop("mode")
+        fixed = opts.pop("fixed_batch")
+        backward = opts.pop("backward_only")
+        inspect = opts.pop("trace_graph")
         if inputs.get("load_from") is not None:
             if not inputs["load_from"]:
                 raise ValueError("load_from 路径为空，预览不产生检查点。")
@@ -527,7 +630,9 @@ class FlowRLRun(BaseNode):
                     f"FlowRLRun.{cls.port} 配置项有误，请检查 {cls.NODE_NAME}"
                 )
             opts.update(v[cls.port])
-        if opts["shared_visual"] and inputs.get("reference") is None:
+        if (
+            opts["shared_visual"] or inputs.get("observation_fn") is not None
+        ) and inputs.get("reference") is None:
             opts["include_target"] = False
         # CodefyUI can substitute CPU or the current GPU before a node is called.
         # Check that the editor selected the card requested at launch.
@@ -555,6 +660,10 @@ class FlowRLRun(BaseNode):
         )
         cfg.validate()
         callbacks = {k: inputs.get(k) for k in ("reward_fn", "loss_fn")}
+        if inputs.get("observation_fn") is not None:
+            if cfg.backend != "gym":
+                raise ValueError("observation_fn 仅适用于 Gym 图像环境")
+            callbacks["observation_fn"] = inputs["observation_fn"]
         for key, fn in callbacks.items():
             if fn is not None and not callable(fn):
                 raise ValueError(
@@ -570,12 +679,41 @@ class FlowRLRun(BaseNode):
             if cfg.backend == "isaac":
                 raise ValueError("Isaac 跨进程接口暂不支持 FlowRLAuxLoss")
             modules["prediction"] = inputs["auxiliary"]
+        explicit = (
+            inputs.get("rollout") is not None or inputs.get("optimize") is not None
+        )
+        if explicit:
+            from flowrl.canvas import Graph
+
+            if cfg.backend == "isaac":
+                raise ValueError("显式图暂不支持 Isaac 跨进程传递")
+            for key in ("actor", "critic", "encoder", "ppo", "auxiliary", "loss_fn"):
+                if inputs.get(key) is not None:
+                    raise ValueError(
+                        f"显式图请移除旧 {key} 连线，使用 RLSample 和 RLOptimize"
+                    )
+            modules["graph"] = Graph(
+                inputs.get("rollout"),
+                inputs.get("optimize"),
+                fixed,
+                backward,
+                inspect,
+                optimizer_factory=selected_optimizer,
+            )
+        elif fixed or backward:
+            raise ValueError("固定批需要显式 rollout / optimize")
         stop = stop_checker(context)
         last = 0
         completed = 0
 
         def progress(row):
             nonlocal last, completed
+            if "eval_step" in row and progress_callback:
+                progress_callback(
+                    {
+                        "text": f"评估 {row['eval_step']}/{cfg.eval_steps} · 原始得分 {row['score']:g}"
+                    }
+                )
             if "update" not in row:
                 return
             last = int(row["update"])
@@ -589,9 +727,13 @@ class FlowRLRun(BaseNode):
                     {
                         "event": "epoch",
                         "epoch": completed,
-                        "total_epochs": cfg.updates,
+                        "total_epochs": modules["graph"].sample.params["updates"]
+                        if explicit
+                        else cfg.updates,
                         "loss": row.get("loss"),
-                        "text": f"PPO {completed}/{cfg.updates}",
+                        "text": f"采集与更新 {completed}/{modules['graph'].sample.params['updates']}"
+                        if explicit
+                        else f"PPO {completed}/{cfg.updates}",
                     }
                 )
 

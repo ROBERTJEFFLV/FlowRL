@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import importlib.metadata as md
 import json
 import os
@@ -10,9 +11,10 @@ import resource
 import shutil
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -44,6 +46,7 @@ def versions():
         "torchrl",
         "tensordict",
         "numpy",
+        "ale-py",
         "gymnasium",
         "mujoco",
         "isaaclab",
@@ -199,6 +202,117 @@ def summary(batch):
     )
 
 
+def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
+    """Keep the live state between chunks. Do not retain entire games on the GPU."""
+    parts = []
+    sample = None
+    scores = []
+    score = 0.0
+    counts = [0] * policy.head.width if policy.discrete else []
+    log = cfg.num_envs == 1 and (policy.discrete or cfg.eval_score_goal > 0)
+    goal_step = None
+    goal_score = None
+    chunk = 64 if cfg.eval_score_goal else 256
+    with (
+        open(dest / "evaluation.csv", "w", newline="") if log else nullcontext()
+    ) as stream:
+        if log:
+            writer = csv.writer(stream)
+            writer.writerow(
+                (
+                    "episode",
+                    "step",
+                    "action",
+                    "env_reward",
+                    "score",
+                    "reward",
+                    "terminated",
+                    "truncated",
+                )
+            )
+        for offset in range(0, cfg.eval_steps, chunk):
+            batch = sim.collect(
+                policy, min(chunk, cfg.eval_steps - offset), True, cancelled
+            )
+            if sample is None:
+                sample = preview(batch)
+            part = batch.select(
+                "env_reward",
+                "valid_next",
+                "return_so_far",
+                "actual",
+                "goal",
+                "tracking",
+                ("next", "reward"),
+                ("next", "done"),
+                ("next", "truncated"),
+                ("next", "terminated"),
+            ).cpu()
+            parts.append(part)
+            if log:
+                actions = batch["action"][0].tolist()
+                for i, action in enumerate(actions):
+                    if policy.discrete:
+                        counts[action] += 1
+                    score += part["env_reward"][0, i].item()
+                    if (
+                        cfg.eval_score_goal
+                        and goal_step is None
+                        and score >= cfg.eval_score_goal
+                    ):
+                        goal_step = offset + i + 1
+                        goal_score = score
+                    end = part["next"][0, i]
+                    writer.writerow(
+                        (
+                            len(scores),
+                            offset + i,
+                            action,
+                            part["env_reward"][0, i].item(),
+                            score,
+                            end["reward"].item(),
+                            int(end["terminated"]),
+                            int(end["truncated"]),
+                        )
+                    )
+                    if end["done"].item():
+                        scores.append(score)
+                        score = 0.0
+                stream.flush()
+                if progress and cfg.arcade and offset % 256 == 0:
+                    progress(dict(eval_step=offset + len(actions), score=score))
+            if goal_step:
+                break
+            if cfg.eval_one_episode and part["next", "done"].any():
+                break
+    metrics = summary(torch.cat(parts, dim=1))
+    metrics["sample"] = sample
+    if log:
+        partial = None if end["done"].item() else score
+        metrics.update(
+            best_score=max(scores, default=None),
+            partial_score=partial,
+            mean_score=sum(scores) / len(scores) if scores else None,
+            action_counts=counts,
+            trace="evaluation.csv",
+        )
+        if cfg.eval_score_goal:
+            metrics.update(
+                score_goal=cfg.eval_score_goal,
+                goal_step=goal_step,
+                goal_score=goal_score,
+                goal_reached=goal_step is not None,
+            )
+        if camera is not None:
+            from PIL import Image
+
+            frame = Image.fromarray(camera.last_step_frame)
+            frame.thumbnail((512, 512))
+            frame.save(dest / "evaluation.png")
+            metrics["last_frame"] = "evaluation.png"
+    return metrics
+
+
 def preview(batch, i=0, b=0):
     row = batch[b, i]
 
@@ -235,6 +349,18 @@ def preview(batch, i=0, b=0):
     }
 
 
+@contextmanager
+def _comparison_rng():
+    """A backward-only diagnostic must not consume the next training draw."""
+    py_state, np_state = random.getstate(), np.random.get_state()
+    try:
+        with torch.random.fork_rng(devices=list(range(torch.cuda.device_count()))):
+            yield
+    finally:
+        random.setstate(py_state)
+        np.random.set_state(np_state)
+
+
 def run(
     cfg: Config,
     mode="train",
@@ -247,7 +373,32 @@ def run(
     env_factory=None,
     encoder_net=None,
     prediction=None,
+    observation_fn=None,
+    graph=None,
 ):
+    if graph:
+        cfg = replace(
+            cfg,
+            steps=graph.sample.params.get("steps", cfg.steps),
+            updates=graph.sample.params.get("updates", cfg.updates),
+            include_target=False,
+        )
+        if cfg.backend == "isaac":
+            raise ValueError("显式图暂不支持 Isaac 跨进程传递")
+        if graph.fixed and cfg.checkpoint:
+            raise ValueError("固定批使用配套 initial.pt，请清空 checkpoint")
+        if graph.fixed and cfg.updates != 1:
+            raise ValueError("固定批仅可读取一次，请将 RLSample.updates 设置为 1")
+        if graph.fixed and mode != "train":
+            raise ValueError("固定批仅供 train 或仅反向检查")
+    if observation_fn is not None:
+        if cfg.backend != "gym" or cfg.image_key or cfg.shared_visual or env_factory:
+            raise ValueError(
+                "observation_fn 需要 Gym 画面。请清空 image_key 并关闭 shared_visual"
+            )
+        env_factory = partial(make_env, observation_fn=observation_fn)
+    elif cfg.arcade and not cfg.image_key:
+        cfg = replace(cfg, image_key="pixels", shared_visual=True, include_target=False)
     cfg.validate()
     if isinstance(loss_fn, torch.nn.modules.loss._Loss):
         raise ValueError(
@@ -277,7 +428,8 @@ def run(
         if cfg.device.startswith("cuda") and cfg.image_key
         else nullcontext()
     )
-    with scope, precision as conv_fp32:
+    preserve = _comparison_rng() if graph and graph.backward else nullcontext()
+    with preserve, scope, precision as conv_fp32:
         if conv_fp32 is not None:
             hardware["cudnn_conv_fp32"] = conv_fp32
         return _run(
@@ -293,6 +445,7 @@ def run(
             env_factory,
             encoder_net,
             prediction,
+            graph,
         )
 
 
@@ -309,6 +462,7 @@ def _run(
     env_factory,
     encoder_net,
     prediction,
+    graph,
 ):
     base = Path(cfg.output).expanduser().resolve()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -372,36 +526,54 @@ def _run(
         )
         if cfg.backend == "window":
             report["transitions"] = sim.transitions
-        policy = Learner(
-            cfg,
-            sim.actor_dim,
-            sim.critic_dim,
-            env.action_spec,
-            actor_net,
-            critic_net,
-            sim.channels,
-            encoder_net,
-            sim.image,
-            prediction,
-        )
-        if cfg.backend == "window":
+        if graph:
+            from .canvas import CanvasLearner
+
+            write(dest / "plan.json", graph.plan)
+            policy = CanvasLearner(graph, cfg, sim, dest)
+        else:
+            policy = Learner(
+                cfg,
+                sim.actor_dim,
+                sim.critic_dim,
+                env.action_spec,
+                actor_net,
+                critic_net,
+                sim.channels,
+                encoder_net,
+                sim.image,
+                prediction,
+            )
+        if cfg.backend == "window" and not graph:
             policy.check_visual_heads(sim)
         offset = (
-            restore(cfg.checkpoint, policy, cfg, mode == "train")
+            (
+                policy.restore(cfg.checkpoint, mode == "train")
+                if graph
+                else restore(cfg.checkpoint, policy, cfg, mode == "train")
+            )
             if cfg.checkpoint
             else 0
         )
         report["restored_update"] = offset
-        if cfg.backend == "window":
+        if cfg.backend == "window" and not (graph and graph.fixed):
             sim.reset(cfg.seed + 10000 if mode == "eval" else cfg.seed)
-        modules = [m for m in (policy.actor, policy.value, policy.aux) if m is not None]
+        modules = (
+            list(policy.nets.values())
+            if graph
+            else [m for m in (policy.actor, policy.value, policy.aux) if m is not None]
+        )
         hardware["parameter_devices"] = verify_placement(
             (p for m in modules for p in m.parameters()),
             cfg.device,
             "network parameters",
         )
         hardware["loss_buffer_devices"] = verify_placement(
-            policy.loss.buffers(), cfg.device, "PPO buffers"
+            (b for clip in policy.clips.values() for b in clip.buffers())
+            if graph
+            else policy.loss.buffers(),
+            cfg.device,
+            "PPO buffers",
         )
         hardware["observation_device"] = str(sim.obs.device)
         if sim.image is not None:
@@ -452,15 +624,49 @@ def _run(
             "custom_loss": loss_fn is not None,
             "feature_prediction": prediction is not None,
         }
-        report["trainable_groups"] = {
-            k: sum(p.numel() for p in net.parameters() if p.requires_grad)
-            for k, net in [
-                ("actor", policy.actor),
-                ("critic", policy.value),
-                ("aux", policy.aux),
-            ]
-            if net is not None
-        }
+        if graph:
+            for role in ("actor", "critic"):
+                ref = graph.sample.inputs.get(role)
+                report[role + "_inputs"] = policy.widths.get(ref.node) if ref else None
+            for binding, port in (
+                ("image", "pixels"),
+                ("observation", "vector"),
+                ("critic", "critic"),
+            ):
+                if report["bindings"][binding] is not None:
+                    report["bindings"][binding]["consumer"] = "RLInput." + port
+            report["bindings"]["target"]["policy_input"] = any(
+                getattr(ref, "port", None) == "goal"
+                for node in graph.online
+                for ref in node.inputs.values()
+            )
+        report["trainable_groups"] = (
+            policy.groups()
+            if graph
+            else {
+                k: sum(p.numel() for p in net.parameters() if p.requires_grad)
+                for k, net in [
+                    ("actor", policy.actor),
+                    ("critic", policy.value),
+                    ("aux", policy.aux),
+                ]
+                if net is not None
+            }
+        )
+        camera = vars(env).get("flowrl_camera")
+        if camera is not None:
+            from PIL import Image
+
+            raw = camera.previous
+            report["bindings"]["image"] = dict(
+                key="observation_fn",
+                shape=list(raw.shape),
+                dtype=str(raw.dtype),
+                consumer="observation_fn → actor + critic",
+                features=sim.obs.size(-1),
+            )
+            Image.fromarray(raw).save(dest / "first_frame.png")
+            report["first_frame"] = "first_frame.png"
         if sim.image is not None and (
             sim.image.dtype == torch.uint8 or cfg.backend == "window"
         ):
@@ -481,7 +687,32 @@ def _run(
                 start = time.perf_counter()
                 if sim.realtime and i > 1:
                     sim.reset(cfg.seed, new_series=False)
-                data = sim.collect(policy, cfg.steps, False, cancelled)
+                if graph and graph.fixed:
+                    from tensordict import TensorDict
+
+                    fixed = torch.load(
+                        graph.fixed, weights_only=True, map_location=cfg.device
+                    )
+                    data = TensorDict(
+                        fixed["data"], batch_size=fixed["shape"], device=cfg.device
+                    )
+                    if fixed["shape"] != [cfg.num_envs, cfg.steps]:
+                        raise ValueError(
+                            f"固定批形状 {fixed['shape']} 和环境数、采样步数不匹配"
+                        )
+                    offset = policy.restore(
+                        Path(graph.fixed).with_name("initial.pt"), True, comparison=True
+                    )
+                    report["restored_update"] = offset
+                else:
+                    data = sim.collect(policy, cfg.steps, False, cancelled)
+                    if graph and i == 1 and graph.inspect:
+                        policy.save(dest / "initial.pt", offset)
+                        torch.save(
+                            dict(data=data.to_dict(), shape=list(data.batch_size)),
+                            dest / "batch.pt",
+                        )
+
                 if i == 1:
                     report["sample"] = preview(data)
                 metrics = summary(data)
@@ -506,8 +737,13 @@ def _run(
                     sample_fps=metrics["frames"] / (sampled - start),
                 )
                 report["history"].append(stats)
-                snapshot(dest / "latest.pt", policy, cfg, offset + i)
-                report["checkpoint"] = str(dest / "latest.pt")
+                if graph:
+                    if not graph.backward:
+                        policy.save(dest / "latest.pt", offset + i)
+                        report["checkpoint"] = str(dest / "latest.pt")
+                else:
+                    snapshot(dest / "latest.pt", policy, cfg, offset + i)
+                    report["checkpoint"] = str(dest / "latest.pt")
                 with (dest / "metrics.jsonl").open("a", encoding="utf8") as f:
                     print(json.dumps(stats, allow_nan=False), file=f)
                 if i == 1 or i == cfg.updates:
@@ -518,14 +754,14 @@ def _run(
                 if progress:
                     progress(dict(stats))
                 del data
-            if cfg.eval_steps:
+            if cfg.eval_steps and not (graph and graph.fixed):
                 sim.reset(cfg.seed + 10000)
-        if mode != "preview" and cfg.eval_steps:
-            ev = sim.collect(policy, cfg.eval_steps, True, cancelled)
-            report["evaluation"] = summary(ev)
-            report["evaluation"]["sample"] = preview(ev)
+        if mode != "preview" and cfg.eval_steps and not (graph and graph.fixed):
+            report["evaluation"] = evaluate(
+                sim, policy, cfg, dest, cancelled, camera, progress
+            )
             if mode == "eval":
-                report["sample"] = preview(ev)
+                report["sample"] = report["evaluation"]["sample"]
                 report["checkpoint"] = (
                     str(Path(cfg.checkpoint).expanduser().resolve())
                     if cfg.checkpoint
@@ -538,6 +774,9 @@ def _run(
             report["process_peak_cuda_mib"] = (
                 torch.cuda.max_memory_allocated(cfg.device) / 2**20
             )
+        if graph:
+            report["canvas"] = policy.evidence()
+            write(dest / "execution.json", report["canvas"])
         report["status"] = "completed"
         write(dest / "report.json", report)
         return report

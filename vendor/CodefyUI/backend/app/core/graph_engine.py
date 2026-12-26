@@ -3841,6 +3841,9 @@ async def execute_graph(
             and getattr(context, "backward_mode", False)
             and run_id
             and output_store is not None
+            # FlowRL has already used the explicit objective and updated its
+            # parameters. Never select an arbitrary residual tensor here.
+            and not any(n["type"] == "FlowRLRun" and n["id"] in outputs for n in expanded_nodes)
         ):
             target = select_backward_target(
                 expanded_nodes,

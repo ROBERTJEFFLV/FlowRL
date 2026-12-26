@@ -345,18 +345,14 @@ export function SettingsPopover({ open, onClose, triggerRef }: Props) {
   // name wherever a reader meets it.
   const packName = (packId: string): string => localizedPackTitle(t, packsById, packId);
 
-  // A GPU this machine has and this server is not using: it recommends a
-  // build, that build is not the CPU one, and the wheel actually loaded is a
-  // different one. `installed_variant: null` means "cannot tell which wheel is
-  // here", which is not a disagreement, and without a `detected_label` there
-  // is no GPU to name -- so either way the row says nothing rather than guess.
+  // A different CUDA wheel can already be using the detected GPU.
   const idleGpu =
     gpu !== null
     && gpu.detected_label !== null
     && gpu.recommended_variant !== null
     && gpu.recommended_variant !== 'cpu'
-    && gpu.installed_variant !== null
-    && gpu.installed_variant !== gpu.recommended_variant
+    && gpu.installed_variant === 'cpu'
+    && !devices.some((d) => d.available && d.value.startsWith('cuda'))
       ? { label: gpu.detected_label, command: gpu.install_command }
       : null;
 

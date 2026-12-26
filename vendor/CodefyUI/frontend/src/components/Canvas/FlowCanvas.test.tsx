@@ -851,6 +851,36 @@ describe('click handlers', () => {
 // ── Context menus ───────────────────────────────────────────────────────────
 
 describe('context menus', () => {
+  it('inserts RLDetach on just one branch and undoes the edit in one step', () => {
+    const nodes = ['source', 'value', 'policy'].map((id) =>
+      node(id, { data: { label: id, type: 'RLLayer', params: {} } }),
+    );
+    const edge = { id: 'value-edge', source: 'source', target: 'value', sourceHandle: 'out', targetHandle: 'x' };
+    const other = { ...edge, id: 'policy-edge', target: 'policy' };
+    useNodeDefStore.setState({ definitions: [makeDef({ node_name: 'RLDetach' })] });
+    setTab({ nodes, edges: [edge, other] });
+    renderCanvas();
+    const event = { preventDefault: vi.fn(), clientX: 120, clientY: 240 };
+    act(() => captured.rf.onEdgeContextMenu(event, { ...edge, sourceHandle: 'model' }));
+    expect(screen.queryByText(/RLDetach/)).toBeNull();
+    act(() => captured.rf.onEdgeContextMenu(event, edge));
+    fireEvent.click(screen.getByText(/RLDetach/));
+    const inserted = activeTab().nodes.find((n) => n.data.type === 'RLDetach')!;
+    expect(activeTab().edges).toHaveLength(3);
+    expect(activeTab().edges).toContainEqual(other);
+    expect(activeTab().edges).toContainEqual(expect.objectContaining({
+      source: 'source', sourceHandle: 'out', target: inserted.id, targetHandle: 'x',
+    }));
+    expect(activeTab().edges).toContainEqual(expect.objectContaining({
+      source: inserted.id, sourceHandle: 'out', target: 'value', targetHandle: 'x',
+    }));
+    act(() => useTabStore.getState().undo());
+    expect(activeTab().nodes).toHaveLength(3);
+    expect(activeTab().edges).toEqual([edge, other]);
+    act(() => useTabStore.getState().redo());
+    expect(activeTab().nodes).toContainEqual(inserted);
+  });
+
   it('opens a node context menu and selects the node', () => {
     setTab({ nodes: [node('a')] });
     renderCanvas();

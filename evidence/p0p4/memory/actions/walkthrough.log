@@ -1,0 +1,26 @@
+P2_ActionPaths-blank
+add 開始
+add T01
+add Offset
+add Actions
+add Split
+wire 開始.trigger T01.__trigger
+wire T01.tensor Actions.tensor_a
+wire Offset.tensor Actions.tensor_b
+wire Actions.tensor Split.tensor
+add State1
+add State2
+add Loss
+add BackwardOnce
+wire Split.chunk_0 State1.in1
+wire State1.out1 State2.tensor_a
+wire Split.chunk_1 State2.tensor_b
+wire State2.tensor Loss.tensor_a
+wire State2.tensor Loss.tensor_b
+wire Loss.tensor BackwardOnce.tensor
+P2_ActionPaths-reopened
+P2_ActionPaths-Actions
+P2_ActionPaths-Loss
+P2_ActionCut-reopened
+P2_ActionCut-Actions
+P2_ActionCut-Loss

@@ -22,6 +22,8 @@ interface Run {
   bindings: { image?: RecordValue; observation: RecordValue };
   transitions: RecordValue[];
   evaluation: RecordValue;
+  evaluation_image?: string;
+  canvas?: { partial?: boolean; plan: RecordValue[]; trace: RecordValue[]; counts: RecordValue[]; environment_steps: number; version: number };
   last_update?: {
     update: number;
     loss: number;
@@ -31,6 +33,8 @@ interface Run {
     optimizer_unique: boolean;
     sample_seconds: number;
     update_seconds: number;
+    sequence_check?: Stats;
+    steps?: {id: string; order?: string[]; version: number; loss: number; paths?: Record<string,Stats>; delta: Stats; terms: Stats; action_grad: number; real_steps: number}[];
     gradients?: Record<
       string,
       { trainable: number; frozen: number; unused: number; paths: Stats; norm: number; change: number }
@@ -67,9 +71,9 @@ function Grid({ entries }: { entries: RecordValue }) {
   );
 }
 
-function Rows({ cols, rows }: { cols: Record<string, string>; rows: RecordValue[] }) {
+function Rows({ cols, rows, className }: { cols: Record<string, string>; rows: RecordValue[]; className?: string }) {
   return (
-    <div className={ui.table}>
+    <div className={[ui.table, className].join(' ')}>
       <table>
         <thead>
           <tr>
@@ -89,6 +93,49 @@ function Rows({ cols, rows }: { cols: Record<string, string>; rows: RecordValue[
         </tbody>
       </table>
     </div>
+  );
+}
+
+function RewardTrial({ terms }: { terms: Record<string, Stats> }) {
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const rows = Object.entries(terms).map(([name, term]) => {
+    const weight = edits[name] ?? String(term.weight ?? '');
+    // WeightedReward multiplies and accumulates in float32 on this transition.
+    const value = weight !== '' && Number.isFinite(term.raw)
+      ? Math.fround(term.raw * Math.fround(Number(weight)))
+      : NaN;
+    return { name, term, weight, value };
+  });
+  const total = rows.reduce((sum, row) => Math.fround(sum + row.value), 0);
+  return (
+    <>
+      <div className={ui.table}>
+        <table>
+          <thead>
+            <tr><th>奖励项</th><th>原始输入</th><th>原权重</th><th>原加权值</th><th>试算权重</th><th>试算加权值</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ name, term, weight, value }) => (
+              <tr key={name}>
+                <td>{name}</td><td>{show(term.raw)}</td><td>{show(term.weight)}</td><td>{show(term.value)}</td>
+                <td>
+                  <input type="number" step="any" className={ui.weight} value={weight}
+                    aria-label={name + ' 试算权重'} aria-invalid={!Number.isFinite(value)}
+                    onChange={(event) => setEdits({ ...edits, [name]: event.target.value })} />
+                </td>
+                <td>{Number.isFinite(value) ? show(value) : '不可计算'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className={styles.bar}>
+        <strong>试算奖励 <output aria-label="试算奖励">{Number.isFinite(total) ? show(total) : '不可计算'}</output></strong>
+        <button type="button" onClick={() => setEdits({})}>恢复原权重</button>
+        <small>仅在当前样本上试算，不发送动作，未写回画布。</small>
+      </div>
+      <p>{rows.map(({ term, weight }) => '(' + show(term.raw) + ') × (' + (weight || '缺失') + ')').join(' + ')}</p>
+    </>
   );
 }
 
@@ -125,6 +172,13 @@ export function RunResults({ id, label = '运行结果与梯度' }: { id: string
 
 function Panel({ id, run, close }: { id: string; run: string; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const nodes = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.nodes);
+  const display = (source: string) => {
+    const [key, ...ports] = source.split('.');
+    const node = nodes?.find((item) => item.id === key);
+    const label = node?.data.label || node?.type;
+    return [label ? String(label) + ' · ' + key.slice(0, 6) : key, ...ports].join('.');
+  };
   const failure = useTabStore((s) => {
     const node = s.tabs.find((t) => t.id === s.activeTabId)?.nodes.find((n) => n.id === id);
     return node?.data.executionStatus === 'error' ? node.data.error : undefined;
@@ -156,6 +210,8 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
     last = report?.last_update,
     seq = last?.sequence;
   const terms = data?.sample.terms as Record<string, Stats> | undefined;
+  const scores = report?.evaluation;
+  const labels = report?.physics?.actions;
   const reuse = (mode: string) => {
     update(id, { mode, checkpoint: report?.checkpoint, ...(mode === 'eval' ? { eval_steps: 8 } : {}) });
     close();
@@ -194,6 +250,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
           <div className={styles.bar}>
             {[
               ...(last ? ['训练与梯度'] : []),
+              ...(report.canvas ? ['执行图'] : []),
               ...(seq ? ['GRU 序列'] : []),
               '样本与奖励',
               ...(report.transitions?.length ? ['动作与时序'] : []),
@@ -204,6 +261,21 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               </button>
             ))}
           </div>
+          {page === '执行图' && report.canvas && (
+            <>
+              {report.canvas.partial && <p>此处只展示部分记录。完整数据请查看结果目录的 execution.json。</p>}
+              <h3>计算计划 · 只读，重新执行时采用最新连线</h3>
+              <Grid entries={{环境步数:report.canvas.environment_steps, 参数版本:report.canvas.version}} />
+              <Rows cols={{op:'节点', id:'实例', inputs:'输入端口与来源', params:'参数'}} rows={report.canvas.plan} />
+              <h3>实际执行 · 各阶段首次输出</h3>
+              <small>environment 为环境轴，time 为时间轴。t 表示动作前，before_reset 表示动作后、复位前。</small>
+              <Rows className={ui.trace} cols={{
+                phase: '阶段', node: '实例', port: '端口', key: '数据字段', batch_axes: '批次轴',
+                position: '采样位置', shape: '形状', device: '设备', dtype: '类型', min: '最小', max: '最大', grad: '可微',
+              }} rows={report.canvas.trace} />
+              <Rows cols={{phase:'阶段',node:'实例',calls:'调用次数'}} rows={report.canvas.counts} />
+            </>
+          )}
           {page === '训练与梯度' && last && (
             <>
               <Grid
@@ -218,7 +290,23 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
                   时间截断: last.truncated,
                 }}
               />
-              {last.gradients ? (
+              {last.sequence_check && Object.keys(last.sequence_check).length > 0 && (
+                <><h3>逐步与序列重放 · 最大绝对误差</h3>
+                  <Grid entries={Object.fromEntries(Object.entries(last.sequence_check).map(([key, value]) => [display(key), value]))} />
+                </>
+              )}
+              {last.steps ? last.steps.map((step, index) => (
+                <section key={index}>
+                  <h3>{step.order ? step.order.join(' → ') : '目标网络软更新'} · {display(step.id)}</h3>
+                  {step.order ? <>
+                    <Grid entries={{参数版本:step.version, 总目标:step.loss, 累积真实步数:step.real_steps, 想象动作梯度:step.action_grad}} />
+                    <Rows cols={{name:'分项', value:'原始值'}} rows={Object.entries(step.terms).map(([name,value])=>({name:display(name),value}))}/>
+                    <Rows cols={{group:'参数模块',change:'变化 L₂',paths:'分项到该模块的原始梯度 L₂'}} rows={Object.entries(step.delta).map(([id,change])=>({
+                      group:display(id),change,paths:Object.entries(step.paths ?? {}).map(([term,grads])=>display(term)+' → '+(grads[id]==null?'无梯度':show(grads[id])))
+                    }))}/>
+                  </> : <Grid entries={step}/>}
+                </section>
+              )) : last.gradients ? (
                 <>
                   <h3>
                     末次优化 · Adam {last.optimizer_unique ? '无重复参数' : '重复参数'} · 裁剪上限{' '}
@@ -290,12 +378,43 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
           )}
           {page === '样本与奖励' && (
             <>
+              {scores && Array.isArray(scores.action_counts) && (
+                <>
+                  <h3>
+                    {scores.goal_reached === true ? '已达标' : scores.goal_reached === false ? '未达标' : '策略评估'}
+                    {' · 原始得分只累计环境奖励'}
+                  </h3>
+                  <div className={ui.input}>
+                    {report.evaluation_image && (
+                      <figure>
+                        <img src={'data:image/png;base64,' + report.evaluation_image} alt="评估末帧" />
+                        <figcaption>评估末帧 · 复位前</figcaption>
+                      </figure>
+                    )}
+                    <Grid entries={{
+                      ...(scores.score_goal != null ? {
+                        目标分数: scores.score_goal, 首次达标步数: scores.goal_step, 达标时得分: scores.goal_score,
+                      } : {}),
+                      ...(scores.episodes ? {
+                        单局最高原始得分: scores.best_score,
+                        平均原始得分: scores.mean_score,
+                        平均训练回报: scores.mean_return,
+                      } : {}),
+                      自然结束局数: scores.terminated,
+                      截断局数: scores.truncated,
+                      ...(scores.partial_score != null ? { 未结束局得分: scores.partial_score } : {}),
+                      评估步数: scores.frames,
+                      动作次数: scores.action_counts.map((n, i) =>
+                        (Array.isArray(labels) ? labels[i] : i) + ' × ' + n),
+                    }} />
+                  </div>
+                  {scores.episodes === 0 && !scores.goal_reached && <p>尚无完整回合。请核对启动动作，或增加评估步数。</p>}
+                  {scores.goal_reached === true && <p>以首次达标步数为准。评估在当前批次结束时停止，保留环境的结束标记。</p>}
+                </>
+              )}
               <h3>首个实际样本 · 动作后、复位前 · 最终奖励 {show(data.sample.reward)}</h3>
               {terms && Object.keys(terms).length > 0 && (
-                <Rows
-                  cols={{ name: '奖励项', raw: '原始输入', weight: '权重', value: '加权值' }}
-                  rows={Object.entries(terms).map(([name, row]) => ({ name, ...row }))}
-                />
+                <RewardTrial terms={terms} />
               )}
               <Grid
                 entries={Object.fromEntries(Object.entries(data.sample).filter(([k]) => k !== 'terms'))}
@@ -310,7 +429,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
                   }}
                 />
               )}
-              {Object.keys(report.evaluation || {}).length > 0 && (
+              {Object.keys(report.evaluation || {}).length > 0 && !Array.isArray(scores?.action_counts) && (
                 <>
                   <h3>确定性评估</h3>
                   <Grid

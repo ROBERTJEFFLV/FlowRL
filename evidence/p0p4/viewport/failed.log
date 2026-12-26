@@ -1,0 +1,50 @@
+
+ RUN  v4.1.12 /home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/frontend
+
+ ❯ src/components/Canvas/FlowCanvas.viewport.test.tsx (41 tests | 4 failed) 586ms
+     × keeps a selected output port in view when only the result drawer opens 8ms
+     × moves the minimap off a lower-right node at zoom 0.75 8ms
+     × moves the minimap off a lower-right node at zoom 1 5ms
+     × moves the minimap off a lower-right node at zoom 1.25 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/Canvas/FlowCanvas.viewport.test.tsx > a selected node when the canvas gets narrower (#687) > keeps a selected output port in view when only the result drawer opens
+AssertionError: expected 545 to be close to 426, received difference is 119, but expected 0.0005
+ ❯ src/components/Canvas/FlowCanvas.viewport.test.tsx:798:36
+    796|     setViewport({ x: 0, y: 320, zoom: 1.25 });
+    797|     resizeCanvas(900, 450);
+    798|     expect(screenBox('a1').bottom).toBeCloseTo(426, 3);
+       |                                    ^
+    799|     expect(flow!.getViewport().zoom).toBe(1.25);
+    800|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/components/Canvas/FlowCanvas.viewport.test.tsx > a selected node when the canvas gets narrower (#687) > moves the minimap off a lower-right node at zoom 0.75
+ FAIL  src/components/Canvas/FlowCanvas.viewport.test.tsx > a selected node when the canvas gets narrower (#687) > moves the minimap off a lower-right node at zoom 1
+ FAIL  src/components/Canvas/FlowCanvas.viewport.test.tsx > a selected node when the canvas gets narrower (#687) > moves the minimap off a lower-right node at zoom 1.25
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/components/Canvas/FlowCanvas.viewport.test.tsx:808:50
+    806|     setViewport(view);
+    807|     const minimap = () => document.querySelector('.react-flow__minimap…
+    808|     expect(minimap()?.classList.contains('top')).toBe(true);
+       |                                                  ^
+    809|     expectViewportCloseTo(view);
+    810|     setViewport({ ...view, x: view.x - 260 });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 37 passed (41)
+   Start at  20:37:39
+   Duration  1.71s (transform 634ms, setup 83ms, import 765ms, tests 586ms, environment 194ms)
+

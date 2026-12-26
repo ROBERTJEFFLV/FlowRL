@@ -163,6 +163,18 @@ describe('autoLayout', () => {
     expect(draft2.position).toEqual({ x: 700, y: 500 });
   });
 
+  it('keeps a disconnected replacement accessible while arranging live experiments', () => {
+    const start = makeStartNode('s');
+    const live = makeNode('live');
+    const draft = makeMeasuredNode('replacement', 160, 0);
+    const edges = [makeEdge('t', 's', 'live', 'trigger')];
+    const nodes = [start, live, draft];
+    const result = autoLayout(nodes, edges, 'experiments');
+    expect(result[2].position).toEqual(draft.position);
+    expect(result[1].position.y).toBeGreaterThan(draft.measured!.height!);
+    expect(autoLayout(result, edges, 'experiments')).toEqual(result);
+  });
+
   it('mode=selected only moves selected nodes and preserves centroid', () => {
     const nodes = [
       makeNode('A', 100, 100),

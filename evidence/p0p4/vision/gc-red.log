@@ -1,0 +1,44 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_disposing_stale_camera_does_not_destroy_live_framebuffer _________
+
+    @pytest.mark.skipif(os.environ.get("MUJOCO_GL") != "egl", reason="requires EGL")
+    def test_disposing_stale_camera_does_not_destroy_live_framebuffer():
+        import gc
+    
+        with make_camera() as old:
+            old.reset(seed=4)
+        with make_camera() as live:
+            before = live.reset(seed=7)[0]["camera"]
+            del old
+            gc.collect()
+>           after = live.reset(seed=7)[0]["camera"]
+                    ^^^^^^^^^^^^^^^^^^
+
+tests/test_vision_camera.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.12/site-packages/gymnasium/core.py:554: in reset
+    return self.observation(obs), info
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <CameraObservation<InvertedPendulumEnv instance>>
+obs = array([ 0.00250191,  0.00794428,  0.00551371, -0.00549586])
+
+    def observation(self, obs):
+        # Gym switches contexts between views of one renderer, but a second
+        # environment on this thread may also have replaced or released ours.
+        viewer = getattr(self.env.unwrapped.mujoco_renderer, "viewer", None)
+        if viewer is not None:
+            viewer.make_context_current()
+        camera = self.env.render()
+        if not camera.any():
+>           raise RuntimeError(
+                "CameraPendulum 相机返回全黑帧。请检查 OpenGL 上下文，无桌面时用 MUJOCO_GL=egl 启动。"
+            )
+E           RuntimeError: CameraPendulum 相机返回全黑帧。请检查 OpenGL 上下文，无桌面时用 MUJOCO_GL=egl 启动。
+
+flowrl/vision.py:80: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_vision_camera.py::test_disposing_stale_camera_does_not_destroy_live_framebuffer
+1 failed, 2 deselected in 1.57s

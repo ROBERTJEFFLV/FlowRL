@@ -1,0 +1,100 @@
+P1_Camera-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+01-inputs
+add SequentialModel
+02-cnn-A
+add CropA
+add ModelA
+add EncodeA
+wire RLInput.pixels CropA.x
+wire CropA.out EncodeA.x
+wire CNN A.model ModelA.network
+wire ModelA.model EncodeA.model
+add SequentialModel
+02-cnn-B
+add CropB
+add ModelB
+add EncodeB
+wire RLInput.pixels CropB.x
+wire CropB.out EncodeB.x
+wire CNN B.model ModelB.network
+wire ModelB.model EncodeB.model
+03-branches
+add Pair
+04-function
+add Mix
+add Vision
+add Features
+wire Pair.out1 Mix.fn
+wire EncodeA.out Mix.a
+wire EncodeB.out Mix.b
+wire Mix.out Vision.a
+wire Mix.second Vision.b
+wire Vision.out Features.a
+wire RLInput.vector Features.b
+add Actor
+add Critic
+add Predict
+add Error
+add Cut
+wire Features.out Actor.x
+wire Features.out Critic.x
+wire Features.out Cut.x
+wire Cut.out Predict.x
+wire Predict.out Error.a
+wire RLInput.next Error.b
+add RLSample
+add RLClip
+add RLSum
+add RLOptimize
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch RLClip.batch
+wire RLSample.batch FlowRLRun.rollout
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLClip.entropy RLSum.c
+wire Error.out RLSum.d
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+05-train-graph
+preview-graph
+preview
+preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125445Z-1b658ca5
+train-graph
+train
+train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125450Z-643c07fa
+P1_Camera-reopened
+eval-graph
+eval
+eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125458Z-eb49a04f
+09-reference-graph
+09-reference
+09-reference-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125502Z-732ab84f
+10-A-graph
+10-A
+10-A-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125507Z-85908ad6
+11-B-graph
+11-B
+11-B-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125512Z-5867943c
+12-swapped-graph
+12-swapped
+12-swapped-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125519Z-c15f1767
+13-copy
+wire ModelA.model RLOptimize.parameters
+13-only-A-graph
+13-only-A
+13-only-A-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125534Z-9f71eaab

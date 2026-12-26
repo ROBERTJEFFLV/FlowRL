@@ -45,6 +45,8 @@ class Config:
     output: str = "runs"
     checkpoint: str = ""
     eval_steps: int = 32
+    eval_one_episode: bool = False
+    eval_score_goal: float = 0.0
     # Optional image branch, actor only. Accepts HWC or CHW.
     image_key: str = ""
     # Per-episode step limit for Gym. Zero uses the task default.
@@ -54,6 +56,12 @@ class Config:
     window: str = ""
     shared_visual: bool = False
     inspect_updates: bool = False
+    ale_frameskip: int = 4
+    ale_sticky: float = 0.25
+
+    @property
+    def arcade(self):
+        return self.backend == "gym" and self.env_id.startswith("ALE/")
 
     def validate(self):
         for k, default in asdict(Config()).items():
@@ -89,6 +97,7 @@ class Config:
         for k in [
             "index",
             "eval_steps",
+            "eval_score_goal",
             "dt",
             "weight",
             "entropy",
@@ -99,6 +108,14 @@ class Config:
         ]:
             if getattr(self, k) < 0:
                 raise ValueError(f"{k} must be nonnegative")
+        if self.arcade and (self.ale_frameskip < 1 or not 0 <= self.ale_sticky <= 1):
+            raise ValueError("ALE 每步帧数至少为 1，动作重复概率须在 [0, 1] 内")
+        if (
+            self.eval_steps
+            and (self.eval_one_episode or self.eval_score_goal)
+            and self.num_envs != 1
+        ):
+            raise ValueError("单回合或目标分数评估需要 num_envs=1")
         if not (
             0 <= self.gamma <= 1 and 0 <= self.gae_lambda <= 1 and 0 < self.clip < 1
         ):

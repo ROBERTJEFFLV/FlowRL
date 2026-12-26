@@ -745,6 +745,7 @@ describe('SettingsPopover', () => {
   });
 
   const SILENT_GPU: [string, Partial<PackGpuInfo>][] = [
+    ['CUDA works with another supported wheel', { installed_variant: 'cu128', recommended_variant: 'cu130' }],
     ['the installed build cannot be read', { installed_variant: null }],
     ['the installed build is already the recommended one', { installed_variant: 'cu128' }],
     ['this machine has no GPU build to recommend', { recommended_variant: null }],

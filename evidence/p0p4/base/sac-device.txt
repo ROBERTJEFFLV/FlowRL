@@ -1,0 +1,42 @@
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 678, in execute
+    "epoch": completed,
+     ^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 411, in run
+    return _run(
+           ^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 650, in _run
+    if graph and i==1 and graph.inspect:
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/canvas.py", line 497, in update
+    if self.buffer is not None:
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/data/replay_buffers/replay_buffers/base.py", line 106, in wrapper
+    return func(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/data/replay_buffers/replay_buffers/base.py", line 2240, in extend
+    return self._extend(data, update_priority=update_priority)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/data/replay_buffers/replay_buffers/base.py", line 2197, in _extend
+    index = self._writer.extend(data)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/data/replay_buffers/writers/round_robin.py", line 321, in extend
+    self._storage.set(index, data)
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/pyvers/implement_for.py", line 78, in __call__
+    return self._fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/data/replay_buffers/storages/tensor.py", line 677, in set
+    self._storage[cursor] = data
+    ~~~~~~~~~~~~~^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/_td.py", line 961, in __setitem__
+    self._set_at_str(
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/_td.py", line 2772, in _set_at_str
+    tensor_out = _set_item(
+                 ^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/utils.py", line 617, in _set_item
+    tensor[index] = value
+    ~~~~~~^^^^^^^
+RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!

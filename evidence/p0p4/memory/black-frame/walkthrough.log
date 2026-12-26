@@ -1,0 +1,76 @@
+P2_GRU-blank
+add 開始
+add FlowRLEnv
+add RLInput
+add CNN
+add RLGRU
+wire 開始.trigger FlowRLEnv.__trigger
+wire RLInput.pixels CNN.x
+wire CNN.out RLGRU.x
+first-wires
+add Actor
+add Critic
+add RLSample
+wire RLGRU.y Actor.x
+wire RLGRU.y Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+add RLClip
+add RLSum
+add RLOptimize
+add FlowRLRun
+wire FlowRLEnv.env FlowRLRun.env
+wire RLSample.batch FlowRLRun.rollout
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+P2_GRU-preview-graph
+P2_GRU-preview
+P2_GRU-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125143Z-a3a0b8cc
+P2_GRU-train-graph
+P2_GRU-train
+P2_GRU-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125148Z-ce12eee0
+P2_GRU-reopened
+P2_GRU-eval-graph
+P2_GRU-eval
+P2_GRU-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125155Z-ec9c66c3
+add RLLSTM
+add RLState
+replacement-clear
+wire CNN.out RLLSTM.x
+wire RLState.state RLLSTM.c_in
+wire RLLSTM.y Actor.x
+wire RLLSTM.y Critic.x
+P2_LSTM-preview-graph
+P2_LSTM-preview
+P2_LSTM-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125210Z-72036e82
+P2_LSTM-train-graph
+P2_LSTM-train
+blocked
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_memory.py", line 289, in <module>
+    s.arrange()
+    ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_memory.py", line 151, in main
+    s.links("""Split.chunk_0 State1.in1
+                ^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_memory.py", line 92, in check
+    trained = run(s, "train", name + "-train", eval_steps=0)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_memory.py", line 55, in run
+    root = s.execute(mode, label, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_canvas.py", line 98, in execute
+    if not match: raise RuntimeError(txt[:720])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: 运行结果与梯度
+节点执行失败
+关闭结果
+
+CameraPendulum 相机返回全黑帧。请检查 OpenGL 上下文，无桌面时用 MUJOCO_GL=egl 启动。

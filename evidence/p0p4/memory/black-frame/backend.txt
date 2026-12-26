@@ -1,0 +1,62 @@
+[20:52:14] WARNING app.core.executors: run 150a2dafafe24547ae03478a642dbb9d failed: CameraPendulum 相机返回全黑帧。请检查 OpenGL 上下文，无桌面时用 MUJOCO_GL=egl 启动。
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/executors.py", line 338, in _execute
+    await execute_graph(
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3798, in execute_graph
+    await _execute_single_node(level[0])
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3668, in _execute_single_node
+    raise last_error
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3557, in _execute_single_node
+    result = await _await_node_call(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2833, in _await_node_call
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 693, in execute
+    report = run(
+             ^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 411, in run
+    return _run(
+           ^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 649, in _run
+    data = sim.collect(policy, cfg.steps, False, cancelled)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 320, in collect
+    trans, nxt = self.env.step_and_maybe_reset(self.td)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/common.py", line 4100, in step_and_maybe_reset
+    return self._step_and_maybe_reset(tensordict)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/common.py", line 4146, in _step_and_maybe_reset
+    tensordict = self.step(tensordict)
+                 ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/common.py", line 2390, in step
+    next_tensordict = self._step(tensordict)
+                      ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/gym_like.py", line 458, in _step
+    step_result = self._env.step(action)
+                  ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/gymnasium/wrappers/common.py", line 125, in step
+    observation, reward, terminated, truncated, info = self.env.step(action)
+                                                       ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/gymnasium/wrappers/common.py", line 393, in step
+    return super().step(action)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/gymnasium/core.py", line 327, in step
+    return self.env.step(action)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/gymnasium/core.py", line 561, in step
+    return self.observation(observation), reward, terminated, truncated, info
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/vision.py", line 80, in observation
+    raise RuntimeError(
+RuntimeError: CameraPendulum 相机返回全黑帧。请检查 OpenGL 上下文，无桌面时用 MUJOCO_GL=egl 启动。

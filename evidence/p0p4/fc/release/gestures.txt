@@ -1,0 +1,130 @@
+FC_Expanded-blank
+01-lower-right
+03-live
+06-Crop
+07-Resize
+08-Grayscale
+09-Normalize
+10-Tensor
+11-Window
+12-calibrated
+13-UP_A
+14-NOOP
+15-DOWN_A
+16-UP
+17-DOWN
+18-A
+19-B
+20-reset
+21-configured
+add 開始
+add FlowRLRun
+add FlowRLReward
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+wire FlowRLReward.reward_fn FlowRLRun.reward_fn
+22-from-window
+add RLInput
+add Visual
+add Memory
+wire RLInput.pixels Visual.x
+wire Visual.out Memory.x
+wire RLInput.reset Memory.reset
+add ActionHead
+add ValueHead
+add RLSample
+wire Memory.y ActionHead.x
+wire Memory.y ValueHead.x
+wire ActionHead.out RLSample.actor
+wire ValueHead.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+11-shared
+add RLProbability
+add RLGAE
+add Advantage
+add LogRatio
+add Ratio
+wire RLSample.batch RLProbability.batch
+wire RLSample.batch RLGAE.batch
+wire RLGAE.advantage Advantage.a
+wire RLProbability.logp LogRatio.a
+wire RLProbability.old LogRatio.b
+wire LogRatio.out Ratio.a
+add Clip
+add Plain
+add Clipped
+add Surrogate
+wire Ratio.out Clip.a
+wire Ratio.out Plain.a
+wire Advantage.out Plain.b
+wire Clip.out Clipped.a
+wire Advantage.out Clipped.b
+wire Plain.out Surrogate.a
+wire Clipped.out Surrogate.b
+add Objective
+add ValueLoss
+add Entropy
+add Loss
+add Update
+wire Surrogate.out Objective.a
+wire RLProbability.value ValueLoss.a
+wire RLGAE.target ValueLoss.b
+wire RLProbability.entropy Entropy.a
+wire Objective.out Loss.a
+wire ValueLoss.out Loss.b
+wire Entropy.out Loss.c
+wire Loss.out Update.loss
+wire Update.step FlowRLRun.optimize
+23-expanded
+add NextImage
+add TargetCut
+add Condition
+add Predictor
+add NextMSE
+wire RLInput.next_pixels NextImage.x
+wire Visual.model NextImage.model
+wire NextImage.out TargetCut.x
+wire Visual.out Condition.a
+wire RLInput.action Condition.b
+wire Condition.out Predictor.x
+wire Predictor.out NextMSE.a
+wire TargetCut.out NextMSE.b
+wire NextMSE.out Loss.d
+13-aux
+24-expanded-preview-graph
+24-expanded-preview
+24-expanded-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130253Z-b4654ac4
+25-expanded-train-graph
+25-expanded-train
+25-expanded-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130259Z-418d38e8
+FC_Expanded-reopened
+31-eval-graph
+31-eval
+31-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130315Z-7b90c24b
+17-critic-edge
+34-detach
+35-cut-graph
+35-cut
+35-cut-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130327Z-263fcedb
+wire Memory.y ValueHead.x
+36-restore-graph
+36-restore
+36-restore-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130335Z-7f338ddd
+camera-preview-graph
+camera-preview
+camera-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130345Z-3a51cd30
+camera-train-graph
+camera-train
+camera-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130349Z-e75017f7
+MuJoCo_Expanded-reopened
+camera-eval-graph
+camera-eval
+camera-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T130356Z-5ce3f679

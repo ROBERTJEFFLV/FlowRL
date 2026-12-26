@@ -59,7 +59,17 @@ def test_actions_and_shortcuts():
 
     assert keys("") == []
     assert keys("Up+f") == ["Up", "f"]
-    for bad in ("Up+Up", "Alt+Tab", "f++x", "BadKey", "a+b+c+d+e"):
+    assert keys("equal") == ["equal"]
+    assert keys("minus") == ["minus"]
+    for bad in (
+        "Up+Up",
+        "Alt+Tab",
+        "f++x",
+        "BadKey",
+        "a+b+c+d+e",
+        "Alt+equal",
+        "minus+minus",
+    ):
         with pytest.raises(ValueError):
             keys(bad)
 

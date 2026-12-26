@@ -1,0 +1,149 @@
+P2_GRU-blank
+add 開始
+add FlowRLEnv
+add RLInput
+add CNN
+add RLGRU
+wire 開始.trigger FlowRLEnv.__trigger
+wire RLInput.pixels CNN.x
+wire CNN.out RLGRU.x
+first-wires
+add Actor
+add Critic
+add RLSample
+wire RLGRU.y Actor.x
+wire RLGRU.y Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+add RLClip
+add RLSum
+add RLOptimize
+add FlowRLRun
+wire FlowRLEnv.env FlowRLRun.env
+wire RLSample.batch FlowRLRun.rollout
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+P2_GRU-preview-graph
+P2_GRU-preview
+P2_GRU-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125417Z-ba8da0b2
+P2_GRU-train-graph
+P2_GRU-train
+P2_GRU-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125422Z-39a0c53e
+P2_GRU-reopened
+P2_GRU-eval-graph
+P2_GRU-eval
+P2_GRU-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125429Z-781edd2d
+add RLLSTM
+add RLState
+replacement-clear
+wire CNN.out RLLSTM.x
+wire RLState.state RLLSTM.c_in
+wire RLLSTM.y Actor.x
+wire RLLSTM.y Critic.x
+P2_LSTM-preview-graph
+P2_LSTM-preview
+P2_LSTM-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125443Z-ae2be490
+P2_LSTM-train-graph
+P2_LSTM-train
+P2_LSTM-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125448Z-fc515644
+P2_LSTM-reopened
+P2_LSTM-eval-graph
+P2_LSTM-eval
+P2_LSTM-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125455Z-198d8727
+add RLGRU
+add RLJoin
+add Actor
+add Critic
+wire RLInput.vector RLGRU.x
+wire RLGRU.y RLJoin.a
+wire RLLSTM.y RLJoin.b
+wire RLJoin.out Actor.x
+wire RLJoin.out Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+P2_Fusion-preview-graph
+P2_Fusion-preview
+P2_Fusion-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125513Z-4ef5156b
+P2_Fusion-train-graph
+P2_Fusion-train
+P2_Fusion-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125518Z-3e9449f8
+P2_Fusion-reopened
+P2_Fusion-eval-graph
+P2_Fusion-eval
+P2_Fusion-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125525Z-4c66da4a
+add RLGRUFields
+add ResetIn
+add Reset
+wire RLGRUFields.ir ResetIn.a
+wire RLGRUFields.hr ResetIn.b
+wire ResetIn.out Reset.a
+add UpdateIn
+add Update
+wire RLGRUFields.iz UpdateIn.a
+wire RLGRUFields.hz UpdateIn.b
+wire UpdateIn.out Update.a
+add ResetHidden
+add CandidateIn
+add Candidate
+wire Reset.out ResetHidden.a
+wire RLGRUFields.hn ResetHidden.b
+wire RLGRUFields.inn CandidateIn.a
+wire ResetHidden.out CandidateIn.b
+wire CandidateIn.out Candidate.a
+add Difference
+add Correction
+add NextHidden
+wire RLGRUFields.prev Difference.a
+wire Candidate.out Difference.b
+wire Update.out Correction.a
+wire Difference.out Correction.b
+wire Candidate.out NextHidden.a
+wire Correction.out NextHidden.b
+wire NextHidden.out RLGRU.cell
+cell-math
+GRU Gates-collapsed
+GRU Cell-collapsed
+GRU Cell-opened
+GRU Gates-opened
+P2_Cell-preview-graph
+P2_Cell-preview
+P2_Cell-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125620Z-13776df8
+P2_Cell-train-graph
+P2_Cell-train
+P2_Cell-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125625Z-50031472
+P2_Cell-reopened
+P2_Cell-eval-graph
+P2_Cell-eval
+P2_Cell-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125632Z-15ddfb80
+GRU Cell-opened
+GRU Gates-opened
+wire RLGRUFields.ir UpdateIn.a
+edit-update
+P2_GateEdit-preview-graph
+P2_GateEdit-preview
+P2_GateEdit-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125648Z-1b53cf34
+P2_GateEdit-train-graph
+P2_GateEdit-train
+P2_GateEdit-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125653Z-b7eb7784
+P2_GateEdit-reopened
+P2_GateEdit-eval-graph
+P2_GateEdit-eval
+P2_GateEdit-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T125700Z-e791a303

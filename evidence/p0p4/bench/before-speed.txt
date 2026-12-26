@@ -1,0 +1,36 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________________ test_actions_and_shortcuts __________________________
+
+    def test_actions_and_shortcuts():
+        from adapters.controls import keys
+    
+        assert keys("") == []
+        assert keys("Up+f") == ["Up", "f"]
+>       assert keys("equal") == ["equal"]
+               ^^^^^^^^^^^^^
+
+tests/test_window.py:62: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+text = 'equal'
+
+    def keys(text: str):
+        if not text:
+            return []
+        names = [s.strip() for s in text.split("+")]
+        allowed = r"[a-z0-9]|Left|Right|Up|Down|space|Return|backslash|period|comma|Pause|F(?:[1-9]|1[0-2])"
+        if (
+            len(set(names)) != len(names)
+            or len(names) > 4
+            or any(not re.fullmatch(allowed, n) for n in names)
+        ):
+>           raise ValueError(
+                f"无效按键 {text!r}。用 Up、Down、Left、Right、小写字母、数字、Return、space、F1–F12；组合用 +"
+            )
+E           ValueError: 无效按键 'equal'。用 Up、Down、Left、Right、小写字母、数字、Return、space、F1–F12；组合用 +
+
+adapters/controls.py:26: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_window.py::test_actions_and_shortcuts - ValueError: 无效按...
+1 failed, 9 deselected in 0.12s

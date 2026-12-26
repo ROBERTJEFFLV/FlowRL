@@ -1,0 +1,2876 @@
+{
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T124542Z-fd03874a",
+  "mode": "train",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "ale-py": "0.12.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "hardware": {
+    "requested_device": "cuda:0",
+    "device": "cuda:0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti",
+    "cuda_smoke": true,
+    "compute_capability": [
+      8,
+      9
+    ],
+    "cudnn_conv_fp32": "ieee",
+    "parameter_devices": [
+      "cuda:0"
+    ],
+    "loss_buffer_devices": [
+      "cuda:0"
+    ],
+    "observation_device": "cuda:0",
+    "image_device": "cuda:0",
+    "gradient_devices": [
+      "cuda:0"
+    ],
+    "loss_device": "cuda:0"
+  },
+  "status": "completed",
+  "checkpoint": "/home/rob/RL_platform/FlowRL-cu128/runs/p0p4/fc/20261226T124542Z-fd03874a/latest.pt",
+  "config": {
+    "backend": "window",
+    "env_id": "X11",
+    "num_envs": 1,
+    "device": "cuda:0",
+    "obs_key": "signals",
+    "critic_key": "",
+    "dt": 0.0,
+    "seed": 7,
+    "steps": 8,
+    "updates": 1,
+    "epochs": 3,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "entropy": 0.0,
+    "value_coef": 0.5,
+    "grad_clip": 1.0,
+    "hidden": 64,
+    "model": "mlp",
+    "include_target": false,
+    "source": "constant",
+    "target": 0.0,
+    "csv_path": "",
+    "udp_port": 9876,
+    "timeout": 2.0,
+    "index": 0,
+    "weight": 0.0,
+    "scale": 1.0,
+    "reward_mode": "add",
+    "aux_weight": 0.0,
+    "output": "runs/p0p4/fc",
+    "checkpoint": "",
+    "eval_steps": 0,
+    "eval_one_episode": false,
+    "eval_score_goal": 0,
+    "image_key": "pixels",
+    "max_steps": 0,
+    "freeze_actor": false,
+    "freeze_critic": false,
+    "window": "{\"target\":\"400006/37898/945789\",\"crop\":[16,30,480,376],\"measure\":[24,264,16,16],\"end_region\":[432,38,16,18],\"end_threshold\":0.05,\"width\":84,\"height\":84,\"gray\":true,\"divisor\":255,\"actions\":{\"NOOP\":\"\",\"UP\":\"Up\",\"DOWN\":\"Down\",\"A\":\"f\",\"B\":\"d\",\"UP_A\":\"Up+f\",\"DOWN_A\":\"Down+f\"},\"frames_per_action\":30,\"timing\":\"sync\",\"hold_ms\":50,\"reset_delay_ms\":150,\"fps\":60,\"step_key\":\"backslash\",\"reset_key\":\"p\",\"counter\":[6,412,48,14],\"initial\":4522}",
+    "shared_visual": true,
+    "inspect_updates": false,
+    "ale_frameskip": 4,
+    "ale_sticky": 0.25
+  },
+  "history": [
+    {
+      "loss": 0.04836367815732956,
+      "grad_norm": 0.4186294972896576,
+      "grad_clip": 1,
+      "steps": [
+        {
+          "id": "9506192e-eb35-4989-8c83-b161696dc7bf",
+          "version": 1,
+          "order": [
+            "zero_grad",
+            "backward",
+            "clip",
+            "step"
+          ],
+          "loss": 0.04836367815732956,
+          "norm": 0.4186294972896576,
+          "clip": 1,
+          "clipped": 0.4186294972896576,
+          "paths": {
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.policy": {
+              "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 0.03322012722492218,
+              "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": 0.14339913427829742,
+              "9129454b-d2df-4a1e-8743-e58cd5382d69": 0.31508052349090576,
+              "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": null,
+              "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": null
+            },
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.value": {
+              "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 0.020174415782094002,
+              "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": 0.0915643721818924,
+              "9129454b-d2df-4a1e-8743-e58cd5382d69": null,
+              "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": 0.22731474041938782,
+              "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": null
+            },
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.entropy": {
+              "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 0.015952426940202713,
+              "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": 0.04967224597930908,
+              "9129454b-d2df-4a1e-8743-e58cd5382d69": 0.07892822474241257,
+              "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": null,
+              "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": null
+            },
+            "a989cd64-ef95-42a3-9605-4c2bda1b4e32.out": {
+              "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 0.10085969418287277,
+              "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": null,
+              "9129454b-d2df-4a1e-8743-e58cd5382d69": null,
+              "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": null,
+              "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": 0.9672750234603882
+            }
+          },
+          "delta": {
+            "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 0.0032844352535903454,
+            "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": 0.011319880373775959,
+            "9129454b-d2df-4a1e-8743-e58cd5382d69": 0.003272619564086199,
+            "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": 0.0012369273463264108,
+            "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": 0.004483801778405905
+          },
+          "terms": {
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.policy": -5.960464477539063e-08,
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.value": 0.028111916035413742,
+            "6def0a3f-7d10-4a87-a67d-c013d4b971ac.entropy": -1.9274808168411255,
+            "a989cd64-ef95-42a3-9605-4c2bda1b4e32.out": 0.26791292428970337
+          },
+          "action_grad": null,
+          "real_steps": 8,
+          "parameters": 12
+        }
+      ],
+      "ratio_error": 2.384185791015625e-07,
+      "sequence_check": {
+        "value": 7.450580596923828e-09,
+        "7ddc5ad6-84d9-4ff6-8a28-f6667d928827.h": 0.0
+      },
+      "optimizer_unique": true,
+      "frames": 8,
+      "episodes": 0,
+      "mean_return": null,
+      "env_reward": 0.004089457914233208,
+      "reward": 0.06567524373531342,
+      "mae": 0.004089457914233208,
+      "tracking": 0.0,
+      "truncated": 0,
+      "terminated": 0,
+      "update": 1,
+      "sample_seconds": 4.040029866999248,
+      "update_seconds": 0.09732497700133536,
+      "sample_fps": 1.9801833806595195
+    }
+  ],
+  "evaluation": {},
+  "sample": {
+    "env_index": 0,
+    "step": 0,
+    "episode": 0,
+    "time_s": 0.0,
+    "observation": [
+      0.0,
+      0.051848605275154114,
+      0.0,
+      0.565604567527771
+    ],
+    "target": 0.0,
+    "action": [
+      0
+    ],
+    "value": 0.08601025491952896,
+    "log_prob": -1.8090755939483643,
+    "next_observation": [
+      0.0010286004981026053,
+      0.051848605275154114,
+      0.5,
+      0.565604567527771
+    ],
+    "actual": 0.0010286004981026053,
+    "env_reward": 0.0010286004981026053,
+    "reward": 0.17019566893577576,
+    "terms": {
+      "base": {
+        "raw": 0.0010286004981026053,
+        "weight": 0.5,
+        "value": 0.0005143002490513027
+      },
+      "next[3]": {
+        "raw": 0.565604567527771,
+        "weight": 0.30000001192092896,
+        "value": 0.1696813702583313
+      },
+      "terminated": {
+        "raw": 0.0,
+        "weight": -1.0,
+        "value": -0.0
+      }
+    },
+    "tracking": 0.0,
+    "terminated": false,
+    "truncated": false
+  },
+  "resume": "new_episode",
+  "physics": {
+    "backend": "X11",
+    "device": "external",
+    "mode": "visible-counter",
+    "actions": [
+      "NOOP",
+      "UP",
+      "DOWN",
+      "A",
+      "B",
+      "UP_A",
+      "DOWN_A"
+    ],
+    "frame_rate": 60.0,
+    "signals": [
+      "mean_abs_pixel_delta",
+      "brightness",
+      "elapsed_s",
+      "region_brightness"
+    ],
+    "end_threshold": 0.05,
+    "score": null,
+    "progress": null,
+    "death": null,
+    "resets": [
+      {
+        "after": 4522,
+        "released": true
+      }
+    ]
+  },
+  "transitions": [
+    {
+      "action": 0,
+      "name": "NOOP",
+      "keys": [],
+      "released": true,
+      "before": 4522,
+      "after": 4552,
+      "observed": [
+        4523,
+        4524,
+        4525,
+        4526,
+        4527,
+        4528,
+        4529,
+        4530,
+        4531,
+        4532,
+        4533,
+        4534,
+        4535,
+        4536,
+        4537,
+        4538,
+        4539,
+        4540,
+        4541,
+        4542,
+        4543,
+        4544,
+        4545,
+        4546,
+        4547,
+        4548,
+        4549,
+        4550,
+        4551,
+        4552
+      ],
+      "sent_ns": 9549662511460,
+      "release_ns": 9550161576622,
+      "duration_ms": 499.065162,
+      "next_capture_ns": 9550160719933,
+      "capture_ns": 9549652063857,
+      "step_ms": 500.535172,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.558026,
+      "capture_ms": 0.319501,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.206588,
+      "evaluation": false,
+      "inference_start_ns": 9549658071411,
+      "inference_end_ns": 9549661012358,
+      "inference_ms": 2.940947,
+      "data_age_ms": 10.447603,
+      "reward": 0.17019566893577576,
+      "episode": 0,
+      "step": 0,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0010286004981026053,
+          "weight": 0.5,
+          "value": 0.0005143002490513027
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.0
+    },
+    {
+      "action": 2,
+      "name": "DOWN",
+      "keys": [
+        "Down"
+      ],
+      "released": true,
+      "before": 4552,
+      "after": 4582,
+      "observed": [
+        4553,
+        4554,
+        4555,
+        4556,
+        4557,
+        4558,
+        4559,
+        4560,
+        4561,
+        4562,
+        4563,
+        4564,
+        4565,
+        4566,
+        4567,
+        4568,
+        4569,
+        4570,
+        4571,
+        4572,
+        4573,
+        4574,
+        4575,
+        4576,
+        4577,
+        4578,
+        4579,
+        4580,
+        4581,
+        4582
+      ],
+      "sent_ns": 9550168376027,
+      "release_ns": 9550659482598,
+      "duration_ms": 491.106571,
+      "next_capture_ns": 9550658611101,
+      "capture_ns": 9550160719933,
+      "step_ms": 492.302651,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.876846,
+      "capture_ms": 0.237298,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.20837,
+      "evaluation": false,
+      "inference_start_ns": 9550166614285,
+      "inference_end_ns": 9550167161996,
+      "inference_ms": 0.547711,
+      "data_age_ms": 7.656094,
+      "reward": 0.0029211281798779964,
+      "episode": 0,
+      "step": 1,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.005842256359755993,
+          "weight": 0.5,
+          "value": 0.0029211281798779964
+        },
+        "next[3]": {
+          "raw": 0.0,
+          "weight": 0.30000001192092896,
+          "value": 0.0
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.5
+    },
+    {
+      "action": 5,
+      "name": "UP_A",
+      "keys": [
+        "Up",
+        "f"
+      ],
+      "released": true,
+      "before": 4582,
+      "after": 4612,
+      "observed": [
+        4583,
+        4584,
+        4585,
+        4586,
+        4587,
+        4588,
+        4589,
+        4590,
+        4591,
+        4592,
+        4593,
+        4594,
+        4595,
+        4596,
+        4597,
+        4598,
+        4599,
+        4600,
+        4601,
+        4602,
+        4603,
+        4604,
+        4605,
+        4606,
+        4607,
+        4608,
+        4609,
+        4610,
+        4611,
+        4612
+      ],
+      "sent_ns": 9550666098232,
+      "release_ns": 9551161724674,
+      "duration_ms": 495.626442,
+      "next_capture_ns": 9551160430699,
+      "capture_ns": 9550658611101,
+      "step_ms": 496.805352,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.514728,
+      "capture_ms": 0.362275,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.208243,
+      "evaluation": false,
+      "inference_start_ns": 9550664360766,
+      "inference_end_ns": 9550664900643,
+      "inference_ms": 0.539877,
+      "data_age_ms": 7.487131,
+      "reward": 0.17260250449180603,
+      "episode": 0,
+      "step": 2,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.005842256359755993,
+          "weight": 0.5,
+          "value": 0.0029211281798779964
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 1.0
+    },
+    {
+      "action": 5,
+      "name": "UP_A",
+      "keys": [
+        "Up",
+        "f"
+      ],
+      "released": true,
+      "before": 4612,
+      "after": 4642,
+      "observed": [
+        4613,
+        4614,
+        4615,
+        4616,
+        4617,
+        4618,
+        4619,
+        4620,
+        4621,
+        4622,
+        4623,
+        4624,
+        4625,
+        4626,
+        4627,
+        4628,
+        4629,
+        4630,
+        4631,
+        4632,
+        4633,
+        4634,
+        4635,
+        4636,
+        4637,
+        4638,
+        4639,
+        4640,
+        4641,
+        4642
+      ],
+      "sent_ns": 9551168200964,
+      "release_ns": 9551662210160,
+      "duration_ms": 494.009196,
+      "next_capture_ns": 9551660453274,
+      "capture_ns": 9551160430699,
+      "step_ms": 495.209369,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 3.200384,
+      "capture_ms": 0.413457,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.208137,
+      "evaluation": false,
+      "inference_start_ns": 9551166165241,
+      "inference_end_ns": 9551166975809,
+      "inference_ms": 0.810568,
+      "data_age_ms": 7.770265,
+      "reward": 0.0029211281798779964,
+      "episode": 0,
+      "step": 3,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.005842256359755993,
+          "weight": 0.5,
+          "value": 0.0029211281798779964
+        },
+        "next[3]": {
+          "raw": 0.0,
+          "weight": 0.30000001192092896,
+          "value": 0.0
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 1.5
+    },
+    {
+      "action": 3,
+      "name": "A",
+      "keys": [
+        "f"
+      ],
+      "released": true,
+      "before": 4642,
+      "after": 4672,
+      "observed": [
+        4643,
+        4644,
+        4645,
+        4646,
+        4647,
+        4648,
+        4649,
+        4650,
+        4651,
+        4652,
+        4653,
+        4654,
+        4655,
+        4656,
+        4657,
+        4658,
+        4659,
+        4660,
+        4661,
+        4662,
+        4663,
+        4664,
+        4665,
+        4666,
+        4667,
+        4668,
+        4669,
+        4670,
+        4671,
+        4672
+      ],
+      "sent_ns": 9551670801054,
+      "release_ns": 9552173881827,
+      "duration_ms": 503.080773,
+      "next_capture_ns": 9552172854905,
+      "capture_ns": 9551660453274,
+      "step_ms": 504.3816,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.577115,
+      "capture_ms": 0.440549,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.216243,
+      "evaluation": false,
+      "inference_start_ns": 9551668741797,
+      "inference_end_ns": 9551669475789,
+      "inference_ms": 0.733992,
+      "data_age_ms": 10.34778,
+      "reward": 0.0007235896773636341,
+      "episode": 0,
+      "step": 4,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0014471793547272682,
+          "weight": 0.5,
+          "value": 0.0007235896773636341
+        },
+        "next[3]": {
+          "raw": 0.0,
+          "weight": 0.30000001192092896,
+          "value": 0.0
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 2.0
+    },
+    {
+      "action": 4,
+      "name": "B",
+      "keys": [
+        "d"
+      ],
+      "released": true,
+      "before": 4672,
+      "after": 4702,
+      "observed": [
+        4673,
+        4674,
+        4675,
+        4676,
+        4677,
+        4678,
+        4679,
+        4680,
+        4681,
+        4682,
+        4683,
+        4684,
+        4685,
+        4686,
+        4687,
+        4688,
+        4689,
+        4690,
+        4691,
+        4692,
+        4693,
+        4694,
+        4695,
+        4696,
+        4697,
+        4698,
+        4699,
+        4700,
+        4701,
+        4702
+      ],
+      "sent_ns": 9552179921298,
+      "release_ns": 9552673163810,
+      "duration_ms": 493.242512,
+      "next_capture_ns": 9552672257868,
+      "capture_ns": 9552172854905,
+      "step_ms": 494.374329,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.562449,
+      "capture_ms": 0.273062,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.210858,
+      "evaluation": false,
+      "inference_start_ns": 9552178217023,
+      "inference_end_ns": 9552178770956,
+      "inference_ms": 0.553933,
+      "data_age_ms": 7.066393,
+      "reward": 0.0005143002490513027,
+      "episode": 0,
+      "step": 5,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0010286004981026053,
+          "weight": 0.5,
+          "value": 0.0005143002490513027
+        },
+        "next[3]": {
+          "raw": 0.0,
+          "weight": 0.30000001192092896,
+          "value": 0.0
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 2.5
+    },
+    {
+      "action": 2,
+      "name": "DOWN",
+      "keys": [
+        "Down"
+      ],
+      "released": true,
+      "before": 4702,
+      "after": 4732,
+      "observed": [
+        4703,
+        4704,
+        4705,
+        4706,
+        4707,
+        4708,
+        4709,
+        4710,
+        4711,
+        4712,
+        4713,
+        4714,
+        4715,
+        4716,
+        4717,
+        4718,
+        4719,
+        4720,
+        4721,
+        4722,
+        4723,
+        4724,
+        4725,
+        4726,
+        4727,
+        4728,
+        4729,
+        4730,
+        4731,
+        4732
+      ],
+      "sent_ns": 9552679320477,
+      "release_ns": 9553174996056,
+      "duration_ms": 495.675579,
+      "next_capture_ns": 9553174112716,
+      "capture_ns": 9552672257868,
+      "step_ms": 496.818109,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.567846,
+      "capture_ms": 0.193142,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.211066,
+      "evaluation": false,
+      "inference_start_ns": 9552677622938,
+      "inference_end_ns": 9552678162998,
+      "inference_ms": 0.54006,
+      "data_age_ms": 7.062609,
+      "reward": 0.17260250449180603,
+      "episode": 0,
+      "step": 6,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.005842256359755993,
+          "weight": 0.5,
+          "value": 0.0029211281798779964
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 3.0
+    },
+    {
+      "action": 5,
+      "name": "UP_A",
+      "keys": [
+        "Up",
+        "f"
+      ],
+      "released": true,
+      "before": 4732,
+      "after": 4762,
+      "observed": [
+        4733,
+        4734,
+        4735,
+        4736,
+        4737,
+        4738,
+        4739,
+        4740,
+        4741,
+        4742,
+        4743,
+        4744,
+        4745,
+        4746,
+        4747,
+        4748,
+        4749,
+        4750,
+        4751,
+        4752,
+        4753,
+        4754,
+        4755,
+        4756,
+        4757,
+        4758,
+        4759,
+        4760,
+        4761,
+        4762
+      ],
+      "sent_ns": 9553181523490,
+      "release_ns": 9553671662132,
+      "duration_ms": 490.138642,
+      "next_capture_ns": 9553670583532,
+      "capture_ns": 9553174112716,
+      "step_ms": 491.374924,
+      "region_delta": 0.0,
+      "elapsed_s": 0.5,
+      "preprocess_ms": 1.826918,
+      "capture_ms": 0.339199,
+      "h2d_bytes": 28240,
+      "transfer_ms": 0.215627,
+      "evaluation": false,
+      "inference_start_ns": 9553179596331,
+      "inference_end_ns": 9553180266601,
+      "inference_ms": 0.67027,
+      "data_age_ms": 7.410774,
+      "reward": 0.0029211281798779964,
+      "episode": 0,
+      "step": 7,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.005842256359755993,
+          "weight": 0.5,
+          "value": 0.0029211281798779964
+        },
+        "next[3]": {
+          "raw": 0.0,
+          "weight": 0.30000001192092896,
+          "value": 0.0
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 3.5
+    }
+  ],
+  "restored_update": 0,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "control_dt": 0.5,
+  "eval_seed": 10007,
+  "actor_inputs": 0,
+  "critic_inputs": 0,
+  "distribution": "Categorical",
+  "raw_actor_outputs": 7,
+  "trainable": 2216,
+  "action_spec": "Categorical(\n    shape=torch.Size([]),\n    space=CategoricalBox(n=7),\n    device=cuda:0,\n    dtype=torch.int64,\n    domain=discrete)",
+  "image_channels": 1,
+  "sample_limit": "first 64 values per vector",
+  "bindings": {
+    "observation": {
+      "key": "signals",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "reward",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "signals",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "reward"
+    },
+    "image": {
+      "key": "pixels",
+      "shape": [
+        1,
+        1,
+        84,
+        84
+      ],
+      "dtype": "torch.float32",
+      "minimum": 0.0,
+      "maximum": 0.9882352948188782,
+      "mean": 0.05209917202591896,
+      "consumer": "actor+critic",
+      "encoder_transform": "preserve range",
+      "encoder_dtype": "torch.float32",
+      "encoder_minimum": 0.0,
+      "encoder_maximum": 0.9882352948188782,
+      "encoder_mean": 0.05209917202591896
+    },
+    "target": {
+      "shape": [
+        1,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": false,
+      "reward_mode": "add"
+    },
+    "actual": {
+      "key": "signals",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": true,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "eff8ae11-1ef6-4fbc-ab29-9505923656b1": 160,
+    "7ddc5ad6-84d9-4ff6-8a28-f6667d928827": 1632,
+    "9129454b-d2df-4a1e-8743-e58cd5382d69": 119,
+    "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17": 17,
+    "1f4fe065-880f-46ae-bf0e-c31d4ddf7284": 288
+  },
+  "first_frame": "first_frame.png",
+  "process_peak_rss_mib": 1863.37109375,
+  "process_peak_cuda_mib": 47.2109375,
+  "canvas": {
+    "plan": [
+      {
+        "id": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "params": {},
+        "inputs": {}
+      },
+      {
+        "id": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "op": "RLLayer",
+        "params": {
+          "kind": "cnn",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca.pixels"
+        }
+      },
+      {
+        "id": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "params": {
+          "hidden": 16,
+          "layers": 1,
+          "initial": 0,
+          "bptt": 4,
+          "sequence": 0
+        },
+        "inputs": {
+          "x": "eff8ae11-1ef6-4fbc-ab29-9505923656b1.out",
+          "reset": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca.reset"
+        }
+      },
+      {
+        "id": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "op": "RLLayer",
+        "params": {
+          "kind": "actor",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827.y"
+        }
+      },
+      {
+        "id": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "op": "RLLayer",
+        "params": {
+          "kind": "critic",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827.y"
+        }
+      },
+      {
+        "id": "67556d88-6051-47d5-90e9-6df8fa64d24f",
+        "op": "RLSample",
+        "params": {
+          "steps": 8,
+          "updates": 1
+        },
+        "inputs": {
+          "actor": "9129454b-d2df-4a1e-8743-e58cd5382d69.out",
+          "critic": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17.out"
+        }
+      },
+      {
+        "id": "6def0a3f-7d10-4a87-a67d-c013d4b971ac",
+        "op": "RLClip",
+        "params": {
+          "clip": 0.2,
+          "gamma": 0.99,
+          "lam": 0.95
+        },
+        "inputs": {
+          "batch": "67556d88-6051-47d5-90e9-6df8fa64d24f.batch"
+        }
+      },
+      {
+        "id": "4916eadb-f132-44a1-81f5-6cba5861a131",
+        "op": "RLJoin",
+        "params": {},
+        "inputs": {
+          "a": "eff8ae11-1ef6-4fbc-ab29-9505923656b1.out",
+          "b": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca.action"
+        }
+      },
+      {
+        "id": "1f4fe065-880f-46ae-bf0e-c31d4ddf7284",
+        "op": "RLLayer",
+        "params": {
+          "kind": "linear",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "4916eadb-f132-44a1-81f5-6cba5861a131.out"
+        }
+      },
+      {
+        "id": "6fdce49e-a154-44c9-bc2c-7a02edf6b7fd",
+        "op": "RLCall",
+        "params": {},
+        "inputs": {
+          "x": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca.next_pixels",
+          "model": "eff8ae11-1ef6-4fbc-ab29-9505923656b1.model"
+        }
+      },
+      {
+        "id": "ca0e0ce0-ec8c-4b90-afd0-5c71ca58a140",
+        "op": "RLDetach",
+        "params": {
+          "mode": "detach",
+          "factor": 0.5
+        },
+        "inputs": {
+          "x": "6fdce49e-a154-44c9-bc2c-7a02edf6b7fd.out"
+        }
+      },
+      {
+        "id": "a989cd64-ef95-42a3-9605-4c2bda1b4e32",
+        "op": "RLMath",
+        "params": {
+          "op": "mse",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "1f4fe065-880f-46ae-bf0e-c31d4ddf7284.out",
+          "b": "ca0e0ce0-ec8c-4b90-afd0-5c71ca58a140.out"
+        }
+      },
+      {
+        "id": "7968f46f-d95e-47e6-9eac-f32315c5918e",
+        "op": "RLSum",
+        "params": {
+          "a": 1,
+          "b": 0.5,
+          "c": 0.01,
+          "d": 0.2
+        },
+        "inputs": {
+          "a": "6def0a3f-7d10-4a87-a67d-c013d4b971ac.policy",
+          "b": "6def0a3f-7d10-4a87-a67d-c013d4b971ac.value",
+          "c": "6def0a3f-7d10-4a87-a67d-c013d4b971ac.entropy",
+          "d": "a989cd64-ef95-42a3-9605-4c2bda1b4e32.out"
+        }
+      },
+      {
+        "id": "9506192e-eb35-4989-8c83-b161696dc7bf",
+        "op": "RLOptimize",
+        "params": {
+          "repeats": 1,
+          "lr": 0.0003,
+          "clip": 1,
+          "optimizer": "Adam"
+        },
+        "inputs": {
+          "loss": "7968f46f-d95e-47e6-9eac-f32315c5918e.out"
+        }
+      }
+    ],
+    "trace": [
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.15436328947544098,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.15436328947544098,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 1.0,
+        "max": 1.0,
+        "mean": 1.0,
+        "values": [
+          1.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.05209917202591896,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.2794976234436035,
+        "mean": 0.07558916509151459,
+        "values": [
+          0.0,
+          0.0,
+          0.06257105618715286,
+          0.0473293699324131,
+          0.2729818820953369,
+          0.02392391301691532
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.12667569518089294,
+        "max": 0.13034455478191376,
+        "mean": -0.01163317821919918,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.12667569518089294,
+        "max": 0.13034455478191376,
+        "mean": -0.01163317821919918,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          7
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.2255314588546753,
+        "max": 0.16946326196193695,
+        "mean": 0.000605915323831141,
+        "values": [
+          0.15289181470870972,
+          0.12683294713497162,
+          -0.16799084842205048,
+          0.16492746770381927,
+          -0.2255314588546753,
+          0.16946326196193695
+        ]
+      },
+      {
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.08601025491952896,
+        "max": 0.08601025491952896,
+        "mean": 0.08601025491952896,
+        "values": [
+          0.08601025491952896
+        ]
+      },
+      {
+        "node": "67556d88-6051-47d5-90e9-6df8fa64d24f",
+        "op": "RLSample",
+        "port": "action",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1
+        ],
+        "dtype": "torch.int64",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "node": "67556d88-6051-47d5-90e9-6df8fa64d24f",
+        "op": "RLSample",
+        "port": "logp",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -1.8090755939483643,
+        "max": -1.8090755939483643,
+        "mean": -1.8090755939483643,
+        "values": [
+          -1.8090755939483643
+        ]
+      },
+      {
+        "node": "67556d88-6051-47d5-90e9-6df8fa64d24f",
+        "op": "RLSample",
+        "port": "value",
+        "phase": "collect",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.08601025491952896,
+        "max": 0.08601025491952896,
+        "mean": 0.08601025491952896,
+        "values": [
+          0.08601025491952896
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0010286004981026053,
+        "max": 0.565604567527771,
+        "mean": 0.2796204388141632,
+        "values": [
+          0.0010286004981026053,
+          0.051848605275154114,
+          0.5,
+          0.565604567527771
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0010286004981026053,
+        "max": 0.565604567527771,
+        "mean": 0.2796204388141632,
+        "values": [
+          0.0010286004981026053,
+          0.051848605275154114,
+          0.5,
+          0.565604567527771
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.0521002821624279,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.27950286865234375,
+        "mean": 0.0755893662571907,
+        "values": [
+          0.0,
+          0.0,
+          0.0625295639038086,
+          0.04733927175402641,
+          0.27300846576690674,
+          0.02391691505908966
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.20148645341396332,
+        "max": 0.21179912984371185,
+        "mean": -0.019121414050459862,
+        "values": [
+          0.029966067522764206,
+          -0.093011274933815,
+          -0.13550397753715515,
+          0.14760924875736237,
+          0.04709220677614212,
+          -0.09002088755369186
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.20148645341396332,
+        "max": 0.21179912984371185,
+        "mean": -0.019121414050459862,
+        "values": [
+          0.029966067522764206,
+          -0.093011274933815,
+          -0.13550397753715515,
+          0.14760924875736237,
+          0.04709220677614212,
+          -0.09002088755369186
+        ]
+      },
+      {
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.08807169646024704,
+        "max": 0.08807169646024704,
+        "mean": 0.08807169646024704,
+        "values": [
+          0.08807169646024704
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19387751817703247,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771,
+          0.0010286004981026053,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19387751817703247,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771,
+          0.0010286004981026053,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.125,
+        "values": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.0521002896130085,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "action",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 5.0,
+        "mean": 3.25,
+        "values": [
+          0.0,
+          2.0,
+          5.0,
+          5.0,
+          3.0,
+          4.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "next",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19200995564460754,
+        "values": [
+          0.0010286004981026053,
+          0.051848605275154114,
+          0.5,
+          0.565604567527771,
+          0.005842256359755993,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reward",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0005143002490513027,
+        "max": 0.17260250449180603,
+        "mean": 0.06567524373531342,
+        "values": [
+          0.17019566893577576,
+          0.0029211281798779964,
+          0.17260250449180603,
+          0.0029211281798779964,
+          0.0007235896773636341,
+          0.0005143002490513027
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "terminated",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "done",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "next_pixels",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.05210035666823387,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.2795058786869049,
+        "mean": 0.07558099925518036,
+        "values": [
+          0.0,
+          0.0,
+          0.06257105618715286,
+          0.0473293699324131,
+          0.2729818820953369,
+          0.02392391301691532
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.30998581647872925,
+        "max": 0.33151525259017944,
+        "mean": -0.024077020585536957,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.30998581647872925,
+        "max": 0.33151525259017944,
+        "mean": -0.024077020585536957,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          7
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.29095888137817383,
+        "max": 0.2699243724346161,
+        "mean": 0.006675833370536566,
+        "values": [
+          0.15289181470870972,
+          0.12683294713497162,
+          -0.16799084842205048,
+          0.16492746770381927,
+          -0.2255314588546753,
+          0.16946326196193695
+        ]
+      },
+      {
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "check",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.07311376929283142,
+        "max": 0.08807168900966644,
+        "mean": 0.08083508908748627,
+        "values": [
+          0.08601025491952896,
+          0.08807168900966644,
+          0.08605214953422546,
+          0.082705058157444,
+          0.079415462911129,
+          0.07669343054294586
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19387751817703247,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771,
+          0.0010286004981026053,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19387751817703247,
+        "values": [
+          0.0,
+          0.051848605275154114,
+          0.0,
+          0.565604567527771,
+          0.0010286004981026053,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.125,
+        "values": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.0521002896130085,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "action",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 5.0,
+        "mean": 3.25,
+        "values": [
+          0.0,
+          2.0,
+          5.0,
+          5.0,
+          3.0,
+          4.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "next",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          4
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.565604567527771,
+        "mean": 0.19200995564460754,
+        "values": [
+          0.0010286004981026053,
+          0.051848605275154114,
+          0.5,
+          0.565604567527771,
+          0.005842256359755993,
+          0.051848605275154114
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "reward",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0005143002490513027,
+        "max": 0.17260250449180603,
+        "mean": 0.06567524373531342,
+        "values": [
+          0.17019566893577576,
+          0.0029211281798779964,
+          0.17260250449180603,
+          0.0029211281798779964,
+          0.0007235896773636341,
+          0.0005143002490513027
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "terminated",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "done",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "op": "RLInput",
+        "port": "next_pixels",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1,
+          84,
+          84
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.9882352948188782,
+        "mean": 0.05210035666823387,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.0,
+        "max": 0.2795058786869049,
+        "mean": 0.07558099925518036,
+        "values": [
+          0.0,
+          0.0,
+          0.06257105618715286,
+          0.0473293699324131,
+          0.2729818820953369,
+          0.02392391301691532
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -0.30998581647872925,
+        "max": 0.33151525259017944,
+        "mean": -0.024077020585536957,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -0.30998581647872925,
+        "max": 0.33151525259017944,
+        "mean": -0.024077020585536957,
+        "values": [
+          0.018931258469820023,
+          -0.057480908930301666,
+          -0.07730409502983093,
+          0.09014365077018738,
+          0.03736957535147667,
+          -0.06234636530280113
+        ]
+      },
+      {
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          7
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -0.29095888137817383,
+        "max": 0.2699243724346161,
+        "mean": 0.006675833370536566,
+        "values": [
+          0.15289181470870972,
+          0.12683294713497162,
+          -0.16799084842205048,
+          0.16492746770381927,
+          -0.2255314588546753,
+          0.16946326196193695
+        ]
+      },
+      {
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.07311376929283142,
+        "max": 0.08807168900966644,
+        "mean": 0.08083508908748627,
+        "values": [
+          0.08601025491952896,
+          0.08807168900966644,
+          0.08605214953422546,
+          0.082705058157444,
+          0.079415462911129,
+          0.07669343054294586
+        ]
+      },
+      {
+        "node": "6def0a3f-7d10-4a87-a67d-c013d4b971ac",
+        "op": "RLClip",
+        "port": "policy",
+        "phase": "learn",
+        "version": 0,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -5.960464477539063e-08,
+        "max": -5.960464477539063e-08,
+        "mean": -5.960464477539063e-08,
+        "values": [
+          -5.960464477539063e-08
+        ]
+      },
+      {
+        "node": "6def0a3f-7d10-4a87-a67d-c013d4b971ac",
+        "op": "RLClip",
+        "port": "value",
+        "phase": "learn",
+        "version": 0,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.028111916035413742,
+        "max": 0.028111916035413742,
+        "mean": 0.028111916035413742,
+        "values": [
+          0.028111916035413742
+        ]
+      },
+      {
+        "node": "6def0a3f-7d10-4a87-a67d-c013d4b971ac",
+        "op": "RLClip",
+        "port": "entropy",
+        "phase": "learn",
+        "version": 0,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -1.9274808168411255,
+        "max": -1.9274808168411255,
+        "mean": -1.9274808168411255,
+        "values": [
+          -1.9274808168411255
+        ]
+      },
+      {
+        "node": "4916eadb-f132-44a1-81f5-6cba5861a131",
+        "op": "RLJoin",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          17
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.0,
+        "max": 5.0,
+        "mean": 0.26231154799461365,
+        "values": [
+          0.0,
+          0.0,
+          0.06257105618715286,
+          0.0473293699324131,
+          0.2729818820953369,
+          0.02392391301691532
+        ]
+      },
+      {
+        "node": "1f4fe065-880f-46ae-bf0e-c31d4ddf7284",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": -0.9974572658538818,
+        "max": 1.0340502262115479,
+        "mean": 0.009856950491666794,
+        "values": [
+          -0.13033385574817657,
+          0.11470016837120056,
+          -0.16007712483406067,
+          0.0349084734916687,
+          -0.04194115847349167,
+          -0.18162702023983002
+        ]
+      },
+      {
+        "node": "6fdce49e-a154-44c9-bc2c-7a02edf6b7fd",
+        "op": "RLCall",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.0,
+        "max": 0.2795058786869049,
+        "mean": 0.07557867467403412,
+        "values": [
+          0.0,
+          0.0,
+          0.0625295639038086,
+          0.04733927175402641,
+          0.27300846576690674,
+          0.02391691505908966
+        ]
+      },
+      {
+        "node": "ca0e0ce0-ec8c-4b90-afd0-5c71ca58a140",
+        "op": "RLDetach",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [
+          1,
+          8,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.2795058786869049,
+        "mean": 0.07557867467403412,
+        "values": [
+          0.0,
+          0.0,
+          0.0625295639038086,
+          0.04733927175402641,
+          0.27300846576690674,
+          0.02391691505908966
+        ]
+      },
+      {
+        "node": "a989cd64-ef95-42a3-9605-4c2bda1b4e32",
+        "op": "RLMath",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.26791292428970337,
+        "max": 0.26791292428970337,
+        "mean": 0.26791292428970337,
+        "values": [
+          0.26791292428970337
+        ]
+      },
+      {
+        "node": "7968f46f-d95e-47e6-9eac-f32315c5918e",
+        "op": "RLSum",
+        "port": "out",
+        "phase": "learn",
+        "version": 0,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.04836367815732956,
+        "max": 0.04836367815732956,
+        "mean": 0.04836367815732956,
+        "values": [
+          0.04836367815732956
+        ]
+      },
+      {
+        "node": "9506192e-eb35-4989-8c83-b161696dc7bf",
+        "op": "RLOptimize",
+        "port": "loss",
+        "phase": "update",
+        "version": 1,
+        "shape": [],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": true,
+        "min": 0.04836367815732956,
+        "max": 0.04836367815732956,
+        "mean": 0.04836367815732956,
+        "values": [
+          0.04836367815732956
+        ]
+      }
+    ],
+    "counts": [
+      {
+        "phase": "collect",
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "calls": 8
+      },
+      {
+        "phase": "collect",
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "calls": 8
+      },
+      {
+        "phase": "collect",
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "calls": 8
+      },
+      {
+        "phase": "collect",
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "calls": 8
+      },
+      {
+        "phase": "collect",
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "calls": 8
+      },
+      {
+        "phase": "collect",
+        "node": "67556d88-6051-47d5-90e9-6df8fa64d24f",
+        "calls": 8
+      },
+      {
+        "phase": "bootstrap",
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "calls": 8
+      },
+      {
+        "phase": "bootstrap",
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "calls": 8
+      },
+      {
+        "phase": "bootstrap",
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "calls": 8
+      },
+      {
+        "phase": "bootstrap",
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "calls": 8
+      },
+      {
+        "phase": "check",
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "calls": 1
+      },
+      {
+        "phase": "check",
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "calls": 1
+      },
+      {
+        "phase": "check",
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "calls": 1
+      },
+      {
+        "phase": "check",
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "calls": 1
+      },
+      {
+        "phase": "check",
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "28c2f36e-5592-4c3d-a7fc-d0572c7d4bca",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "eff8ae11-1ef6-4fbc-ab29-9505923656b1",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "7ddc5ad6-84d9-4ff6-8a28-f6667d928827",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "9129454b-d2df-4a1e-8743-e58cd5382d69",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "8a2a1ef2-8bee-4ac4-a5a6-d2362b04ae17",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "6def0a3f-7d10-4a87-a67d-c013d4b971ac",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "4916eadb-f132-44a1-81f5-6cba5861a131",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "1f4fe065-880f-46ae-bf0e-c31d4ddf7284",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "6fdce49e-a154-44c9-bc2c-7a02edf6b7fd",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "ca0e0ce0-ec8c-4b90-afd0-5c71ca58a140",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "a989cd64-ef95-42a3-9605-4c2bda1b4e32",
+        "calls": 1
+      },
+      {
+        "phase": "learn",
+        "node": "7968f46f-d95e-47e6-9eac-f32315c5918e",
+        "calls": 1
+      },
+      {
+        "phase": "update",
+        "node": "9506192e-eb35-4989-8c83-b161696dc7bf",
+        "calls": 1
+      }
+    ],
+    "environment_steps": 8,
+    "version": 1
+  }
+}

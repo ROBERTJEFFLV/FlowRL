@@ -1,0 +1,327 @@
+{
+  "name": "P2_LSTM",
+  "description": "",
+  "nodes": [
+    {
+      "id": "bc575536-751a-4fde-bde4-c946def6dea9",
+      "type": "Start",
+      "position": {
+        "x": 1480,
+        "y": 827
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "c313b68f-f1fe-451a-ba5d-f1a6d4a867e7",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 1680,
+        "y": 734
+      },
+      "data": {
+        "params": {
+          "ale_frameskip": 4,
+          "ale_sticky": 0.25,
+          "backend": "gym",
+          "critic_key": "",
+          "dt": 0,
+          "env_id": "FlowRL-CameraPendulum-v0",
+          "image_key": "camera",
+          "max_steps": 5,
+          "num_envs": 1,
+          "obs_key": "cart",
+          "shared_visual": false,
+          "window": ""
+        }
+      }
+    },
+    {
+      "id": "6ddc39a7-3d4b-4640-b2cc-6b038e8791af",
+      "type": "RLInput",
+      "position": {
+        "x": 0,
+        "y": 146
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "8a70d6cc-b55e-435b-820a-b9266a219d87",
+      "type": "RLLayer",
+      "position": {
+        "x": 240,
+        "y": 222
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "cnn",
+          "width": 16
+        },
+        "label": "CNN"
+      }
+    },
+    {
+      "id": "2dafaa66-7244-474c-86b4-0046706ce114",
+      "type": "RLLayer",
+      "position": {
+        "x": 720,
+        "y": 469
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "actor",
+          "width": 16
+        },
+        "label": "Actor"
+      }
+    },
+    {
+      "id": "6bba9a60-037f-4262-878c-42f3ea2b982a",
+      "type": "RLLayer",
+      "position": {
+        "x": 720,
+        "y": 201
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "critic",
+          "width": 16
+        },
+        "label": "Critic"
+      }
+    },
+    {
+      "id": "d6b336a0-86a8-4f4d-8673-b388cdfcfa6d",
+      "type": "RLSample",
+      "position": {
+        "x": 960,
+        "y": 344
+      },
+      "data": {
+        "params": {
+          "steps": 7,
+          "updates": 2
+        }
+      }
+    },
+    {
+      "id": "2c1d0144-7cd8-41f7-8af8-72cb549747e9",
+      "type": "RLClip",
+      "position": {
+        "x": 1200,
+        "y": 1003
+      },
+      "data": {
+        "params": {
+          "clip": 0.2,
+          "gamma": 0.99,
+          "lam": 0.95
+        }
+      }
+    },
+    {
+      "id": "d9007b4a-b007-464b-9538-fd76e0899c93",
+      "type": "RLSum",
+      "position": {
+        "x": 1440,
+        "y": 978
+      },
+      "data": {
+        "params": {
+          "a": 1,
+          "b": 0.5,
+          "c": 0.01,
+          "d": 1
+        }
+      }
+    },
+    {
+      "id": "3a0169af-b73d-4946-984d-4e2586f4792c",
+      "type": "RLOptimize",
+      "position": {
+        "x": 1691,
+        "y": 993
+      },
+      "data": {
+        "params": {
+          "clip": 1,
+          "lr": 0.001,
+          "optimizer": "Adam",
+          "repeats": 1
+        }
+      }
+    },
+    {
+      "id": "ec0078e2-fb55-4249-a485-24dec231a2b4",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 1954,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "backward_only": false,
+          "checkpoint": "",
+          "eval_one_episode": false,
+          "eval_score_goal": 0,
+          "eval_steps": 0,
+          "fixed_batch": "",
+          "mode": "train",
+          "output": "runs",
+          "trace_graph": true
+        }
+      }
+    },
+    {
+      "id": "d8bfcf6f-4d6e-4eeb-aa7d-c7676baf0af4",
+      "type": "RLLSTM",
+      "position": {
+        "x": 480,
+        "y": 257
+      },
+      "data": {
+        "params": {
+          "hidden": 12,
+          "layers": 1,
+          "initial": 0,
+          "bptt": 3,
+          "sequence": 0
+        }
+      }
+    },
+    {
+      "id": "a88212fa-73b3-4162-ba8e-5f4df327caba",
+      "type": "RLState",
+      "position": {
+        "x": 240,
+        "y": 490
+      },
+      "data": {
+        "params": {
+          "initial": 0.125,
+          "carry": false
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "677dc4d6-29f5-4b80-be8f-ccbdfb2f06e1",
+      "source": "bc575536-751a-4fde-bde4-c946def6dea9",
+      "target": "c313b68f-f1fe-451a-ba5d-f1a6d4a867e7",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "13392a60-65aa-4945-9e02-1690cffc3f01",
+      "source": "6ddc39a7-3d4b-4640-b2cc-6b038e8791af",
+      "target": "8a70d6cc-b55e-435b-820a-b9266a219d87",
+      "sourceHandle": "pixels",
+      "targetHandle": "x"
+    },
+    {
+      "id": "f656ac8e-b441-4dc4-bbab-d66f1da76124",
+      "source": "2dafaa66-7244-474c-86b4-0046706ce114",
+      "target": "d6b336a0-86a8-4f4d-8673-b388cdfcfa6d",
+      "sourceHandle": "out",
+      "targetHandle": "actor"
+    },
+    {
+      "id": "5d19ac4c-4f26-48a7-b686-de698a34ff95",
+      "source": "6bba9a60-037f-4262-878c-42f3ea2b982a",
+      "target": "d6b336a0-86a8-4f4d-8673-b388cdfcfa6d",
+      "sourceHandle": "out",
+      "targetHandle": "critic"
+    },
+    {
+      "id": "ecd38b2c-d6f3-4e9e-8a7b-909e871d8237",
+      "source": "c313b68f-f1fe-451a-ba5d-f1a6d4a867e7",
+      "target": "ec0078e2-fb55-4249-a485-24dec231a2b4",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "04e62fc5-a5a5-4d18-b6ff-24e8c43ae7cb",
+      "source": "d6b336a0-86a8-4f4d-8673-b388cdfcfa6d",
+      "target": "ec0078e2-fb55-4249-a485-24dec231a2b4",
+      "sourceHandle": "batch",
+      "targetHandle": "rollout"
+    },
+    {
+      "id": "4ffa4260-8fa5-44f7-ae9e-3ef8423e6602",
+      "source": "d6b336a0-86a8-4f4d-8673-b388cdfcfa6d",
+      "target": "2c1d0144-7cd8-41f7-8af8-72cb549747e9",
+      "sourceHandle": "batch",
+      "targetHandle": "batch"
+    },
+    {
+      "id": "9922dc46-2f51-4ba2-b53a-0d81b24a8e14",
+      "source": "2c1d0144-7cd8-41f7-8af8-72cb549747e9",
+      "target": "d9007b4a-b007-464b-9538-fd76e0899c93",
+      "sourceHandle": "policy",
+      "targetHandle": "a"
+    },
+    {
+      "id": "96f64b4c-44af-4941-8da4-509e93fc280f",
+      "source": "2c1d0144-7cd8-41f7-8af8-72cb549747e9",
+      "target": "d9007b4a-b007-464b-9538-fd76e0899c93",
+      "sourceHandle": "value",
+      "targetHandle": "b"
+    },
+    {
+      "id": "b9f7e61f-6b6b-4bea-bf11-64ce05e3b9ab",
+      "source": "d9007b4a-b007-464b-9538-fd76e0899c93",
+      "target": "3a0169af-b73d-4946-984d-4e2586f4792c",
+      "sourceHandle": "out",
+      "targetHandle": "loss"
+    },
+    {
+      "id": "86ca616e-65b8-46af-964e-496f9dec464b",
+      "source": "3a0169af-b73d-4946-984d-4e2586f4792c",
+      "target": "ec0078e2-fb55-4249-a485-24dec231a2b4",
+      "sourceHandle": "step",
+      "targetHandle": "optimize"
+    },
+    {
+      "id": "26d193be-8993-4b28-b0b9-25791d781331",
+      "source": "8a70d6cc-b55e-435b-820a-b9266a219d87",
+      "target": "d8bfcf6f-4d6e-4eeb-aa7d-c7676baf0af4",
+      "sourceHandle": "out",
+      "targetHandle": "x"
+    },
+    {
+      "id": "1a6b9e41-8878-467a-aa64-efdeb821d5fc",
+      "source": "a88212fa-73b3-4162-ba8e-5f4df327caba",
+      "target": "d8bfcf6f-4d6e-4eeb-aa7d-c7676baf0af4",
+      "sourceHandle": "state",
+      "targetHandle": "c_in"
+    },
+    {
+      "id": "1174f0c8-1a45-4b46-afaa-c2930a1b2c4e",
+      "source": "d8bfcf6f-4d6e-4eeb-aa7d-c7676baf0af4",
+      "target": "2dafaa66-7244-474c-86b4-0046706ce114",
+      "sourceHandle": "y",
+      "targetHandle": "x"
+    },
+    {
+      "id": "d5c78c79-9c8b-4fde-8c56-0401f0db919a",
+      "source": "d8bfcf6f-4d6e-4eeb-aa7d-c7676baf0af4",
+      "target": "6bba9a60-037f-4262-878c-42f3ea2b982a",
+      "sourceHandle": "y",
+      "targetHandle": "x"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": [],
+  "settings": {
+    "seed": 7
+  }
+}

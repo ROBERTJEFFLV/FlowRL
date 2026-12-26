@@ -1,0 +1,270 @@
+"""Deferred expressions on CodefyUI's own expanded node instances."""
+
+from app.core.node_base import (
+    BaseNode,
+    DataType as D,
+    ParamDefinition as Param,
+    ParamType as T,
+    PortDefinition as Port,
+)
+from flowrl.canvas import Op
+
+
+class _Expression(BaseNode):
+    CATEGORY = "FlowRL"
+    cacheable = False
+
+    @classmethod
+    def define_inputs(cls):
+        return [
+            Port(
+                k.rstrip("?"),
+                D.MODEL if k == "network" else D.ANY,
+                k.rstrip("?"),
+                optional=k.endswith("?"),
+            )
+            for k in cls.sources
+        ]
+
+    @classmethod
+    def define_outputs(cls):
+        return [Port(k, D.ANY, k) for k in cls.outputs]
+
+    @classmethod
+    def define_params(cls):
+        return cls.options
+
+    def execute(self, inputs, params, *, context=None):
+        ref = Op(
+            context.current_node_id,
+            self.NODE_NAME,
+            {k: v for k, v in inputs.items() if v is not None},
+            {p.name: params.get(p.name, p.default) for p in self.options},
+        )
+        return {k: ref[k] for k in self.outputs}
+
+
+_VISIBLE = {
+    ("RLMath", "k"): {"op": ["scale", "clip"]},
+    ("RLLayer", "width"): {"kind": ["dense", "cnn", "linear"]},
+    ("RLDetach", "factor"): {"mode": "scale"},
+}
+
+
+def expression(name, sources, outputs, description, **params):
+    options = []
+    for key, val in params.items():
+        choices = val.split("|") if isinstance(val, str) and "|" in val else []
+        kind = (
+            T.SELECT
+            if choices
+            else {bool: T.BOOL, int: T.INT, float: T.FLOAT, str: T.STRING}[type(val)]
+        )
+        options.append(
+            Param(
+                key,
+                kind,
+                choices[0] if choices else val,
+                description,
+                options=choices,
+                visible_when=_VISIBLE.get((name, key)),
+            )
+        )
+    globals()[name] = type(
+        name,
+        (_Expression,),
+        dict(
+            NODE_NAME=name,
+            DESCRIPTION=description,
+            sources=sources.split(),
+            outputs=outputs.split(),
+            options=options,
+        ),
+    )
+
+
+expression(
+    "RLInput",
+    "",
+    "vector pixels critic reset goal action next next_pixels reward terminated done",
+    "决策时的向量、CHW 图像（仅字节图除以 255）、目标和重置标记。action 起为采样后字段，next 是复位前观测。",
+)
+expression(
+    "RLLayer",
+    "x",
+    "out model",
+    "按实际输入推断宽度。actor 按动作空间输出，critic 输出一列。model 接 RLCall 可共享。",
+    kind="dense|actor|critic|cnn|linear",
+    width=16,
+    freeze=False,
+)
+expression(
+    "RLCall",
+    "x model",
+    "out",
+    "调用 RLLayer.model 或 RLNetwork.model，权重共享，输入独立。",
+)
+expression(
+    "RLNetwork",
+    "network",
+    "model",
+    "连接可编辑 SequentialModel，输出可重复调用的模型引用。",
+    freeze=False,
+)
+expression(
+    "RLCrop",
+    "x",
+    "out",
+    "CHW 画面裁剪，宽高为 0 时取到边界。",
+    left=0,
+    top=0,
+    width=32,
+    height=0,
+)
+expression("RLJoin", "a b", "out", "依次拼接最后一维，保留环境和时间轴。")
+expression(
+    "RLDetach",
+    "x",
+    "out",
+    "保持前向值，detach 切断反传，scale 只调本条分支梯度。",
+    mode="detach|scale",
+    factor=0.5,
+)
+expression(
+    "RLFunction",
+    "fn a b?",
+    "out second",
+    "PythonScript 返回局部函数 fn(a[, b])，返回一个或两个同设备张量。",
+)
+expression(
+    "RLState",
+    "",
+    "state",
+    "给单个 h_in 或 c_in 提供初始值，状态按调用隔离。",
+    initial=0.0,
+    carry=True,
+)
+expression(
+    "RLGRUFields",
+    "",
+    "ir iz inn hr hz hn prev",
+    "仅用于 RLGRU.cell 子图。输入和隐藏投影各分为 r、z、n 三段，prev 为本层上一步的 h。用 RLMath 连接门公式，返回新 h。",
+)
+for cell in ("RLGRU", "RLLSTM"):
+    expression(
+        cell,
+        "x h_in? reset? " + ("c_in?" if cell == "RLLSTM" else "cell?"),
+        "y h_out" + (" c_out" if cell == "RLLSTM" else ""),
+        "独立记忆。默认按回合重置。h_in / c_in 接 RLState。bptt 与 sequence 为 0 时使用整个采样段。",
+        hidden=16,
+        layers=1,
+        initial=0.0,
+        bptt=0,
+        sequence=0,
+    )
+expression(
+    "RLSample",
+    "actor critic?",
+    "batch",
+    "连接动作分布参数和可选价值，连续采集每环境 steps 步，执行 updates 批。接运行节点 rollout。",
+    steps=8,
+    updates=1,
+)
+expression(
+    "RLClip",
+    "batch",
+    "policy value entropy",
+    "TorchRL ClipPPOLoss 原始三项，均为最小化目标，系数统一为 1。请通过 RLSum 加权。",
+    clip=0.2,
+    gamma=0.99,
+    lam=0.95,
+)
+expression(
+    "RLGAE",
+    "batch",
+    "advantage target",
+    "由采样时价值和复位前自举计算，双结束标志隔离回合。",
+    gamma=0.99,
+    lam=0.95,
+)
+expression(
+    "RLProbability",
+    "batch",
+    "logp old value entropy",
+    "当前策略重算原动作的 log_prob、旧概率对数、当前价值和熵。",
+)
+expression(
+    "RLMath",
+    "a b?",
+    "out",
+    "按元素运算，mean 为全批归约，clip 截至 1±k，归一化按总体标准差。",
+    op="mean|normalize|add|subtract|multiply|minimum|square|exp|clip|negative|smooth_l1|mse|scale|tanh|sigmoid",
+    k=0.2,
+)
+expression(
+    "RLSum",
+    "a b? c? d?",
+    "out",
+    "标量目标加权和，空端口不计算。系数只在这里应用一次。",
+    a=1.0,
+    b=0.5,
+    c=0.01,
+    d=1.0,
+)
+expression(
+    "RLOptimize",
+    "loss previous? parameters?",
+    "step",
+    "唯一优化目标。previous 接前序 step，parameters 接模型，默认全部可训练模块。",
+    repeats=1,
+    lr=0.001,
+    clip=1.0,
+    optimizer="Adam|SGD",
+)
+expression(
+    "RLReplay",
+    "batch",
+    "batch",
+    "把本批写入回放，按相同索引读取各字段，供本轮所有更新共享。",
+    capacity=1024,
+    size=8,
+)
+expression(
+    "RLAction",
+    "x",
+    "action logp",
+    "连续重参数化动作和含边界变换修正的对数概率。",
+    deterministic=False,
+)
+expression(
+    "RLTarget", "model", "model", "独立目标权重，由 RLSoftUpdate 在显式优化步骤后插值。"
+)
+expression(
+    "RLSoftUpdate",
+    "previous target second?",
+    "step",
+    "目标模型接 RLTarget.model。每次按 tau 向来源插值。",
+    tau=0.005,
+)
+expression(
+    "RLReturn",
+    "reward next terminated",
+    "out",
+    "单步 TD 目标，截断时保留复位前自举，输出停止梯度。",
+    gamma=0.99,
+)
+expression(
+    "RLImagine",
+    "state actor world",
+    "states actions",
+    "从给定状态开始，经 Actor 和预测模型可微展开。模型输入为状态拼动作。",
+    horizon=3,
+    bptt=0,
+)
+
+expression(
+    "RLParameters",
+    "first second third?",
+    "group",
+    "选择不重复的参数模块，接 RLOptimize.parameters。",
+)

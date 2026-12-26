@@ -17,14 +17,14 @@ def keys(text: str):
     if not text:
         return []
     names = [s.strip() for s in text.split("+")]
-    allowed = r"[a-z0-9]|Left|Right|Up|Down|space|Return|backslash|period|comma|Pause|F(?:[1-9]|1[0-2])"
+    allowed = r"[a-z0-9]|Left|Right|Up|Down|space|Return|backslash|period|comma|equal|minus|Pause|F(?:[1-9]|1[0-2])"
     if (
         len(set(names)) != len(names)
         or len(names) > 4
         or any(not re.fullmatch(allowed, n) for n in names)
     ):
         raise ValueError(
-            f"无效按键 {text!r}。用 Up、Down、Left、Right、小写字母、数字、Return、space、F1–F12；组合用 +"
+            f"无效按键 {text!r}。用方向键、小写字母、数字、Return、space、F1–F12、equal、minus 等。组合用 +"
         )
     return names
 

@@ -284,6 +284,7 @@ export function applyValleyPass(
 
 function packIntoSwimLanes(
   components: LaidOutComponent[],
+  drafts: Node[],
 ): Map<string, { x: number; y: number }> {
   // Sort: entry-pointed first, then drafts; within each group, larger first
   components.sort((a, b) => {
@@ -293,6 +294,24 @@ function packIntoSwimLanes(
 
   const finalPositions = new Map<string, { x: number; y: number }>();
   let currentY = 0;
+  // Experiments mode keeps disconnected drafts fixed. Find a free strip
+  // before laying out the live lanes, so a card cannot hide a draft's ports.
+  if (drafts.length) {
+    const height = components.reduce(
+      (sum, { bounds }) => sum + bounds.maxY - bounds.minY + LANE_GAP,
+      -LANE_GAP,
+    );
+    let width = 0;
+    for (const { positions } of components) {
+      for (const p of positions.values()) width = Math.max(width, p.x + p.width);
+    }
+    for (const draft of drafts.sort((a, b) => a.position.y - b.position.y)) {
+      const { x, y } = draft.position;
+      if (y >= currentY + height + LANE_GAP) break;
+      if (x >= width + NODESEP || x + (draft.measured?.width ?? draft.width ?? NODE_W) <= -NODESEP) continue;
+      currentY = Math.max(currentY, y + (draft.measured?.height ?? draft.height ?? NODE_H) + LANE_GAP);
+    }
+  }
   for (const comp of components) {
     const yOffset = currentY - comp.bounds.minY;
     let laneMaxY = -Infinity;
@@ -473,7 +492,10 @@ export function autoLayoutWithTargets(
     };
   });
 
-  let finalPositions = packIntoSwimLanes(laidOut);
+  const drafts = mode === 'experiments'
+    ? nodes.filter((n) => !targetIds.has(n.id) && !isNoteNode(n))
+    : [];
+  let finalPositions = packIntoSwimLanes(laidOut, drafts);
 
   // Selected mode: shift result so the centroid matches the original
   if (mode === 'selected' && originalCentroid) {

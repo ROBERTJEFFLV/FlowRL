@@ -1,0 +1,33 @@
+RewardCheck-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add FlowRLReward
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+wire FlowRLReward.reward_fn FlowRLRun.reward_fn
+add RLInput
+add Actor
+add Critic
+add RLSample
+wire RLInput.vector Actor.x
+wire RLInput.vector Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+add RLClip
+add RLSum
+add RLOptimize
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+train-graph
+train
+train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T130126Z-8fe0c18f
+sample
+trial
+axes
+{'before': 1.00875, 'after': 2.00875, 'reverted': 1.00875, 'network_events': [], 'graph_unchanged': True, 'execution_unchanged': True}

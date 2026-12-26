@@ -1,0 +1,83 @@
+[
+  {
+    "id": "cb9cab76-792d-483d-b572-8352c9c7e6cb",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "b99120c7-1a83-4017-a03c-f366a4c33008",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "cb9cab76-792d-483d-b572-8352c9c7e6cb.vector"
+    }
+  },
+  {
+    "id": "d7cc2030-2ffc-4f2c-8966-eaba159f82b9",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "cb9cab76-792d-483d-b572-8352c9c7e6cb.vector"
+    }
+  },
+  {
+    "id": "8297e374-1992-422d-bc64-7ba48d45a3bb",
+    "op": "RLSample",
+    "params": {
+      "steps": 8,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "b99120c7-1a83-4017-a03c-f366a4c33008.out",
+      "critic": "d7cc2030-2ffc-4f2c-8966-eaba159f82b9.out"
+    }
+  },
+  {
+    "id": "e757a5f5-2117-45ed-90da-f52d5e05f138",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "8297e374-1992-422d-bc64-7ba48d45a3bb.batch"
+    }
+  },
+  {
+    "id": "f730a2b8-b599-4f61-89cc-0cc909158d3e",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "e757a5f5-2117-45ed-90da-f52d5e05f138.policy",
+      "b": "e757a5f5-2117-45ed-90da-f52d5e05f138.value"
+    }
+  },
+  {
+    "id": "32152f8c-97c8-4581-9b32-d06cf9a85ef0",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 1,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "f730a2b8-b599-4f61-89cc-0cc909158d3e.out"
+    }
+  }
+]

@@ -20,11 +20,23 @@ vi.mock('../../api/executionOutputs', () => ({
       port === 'summary'
         ? {
             mode: 'eval',
+            canvas: { plan: [], counts: [], trace: [{
+              node: 'model-id', phase: 'learn', port: 'z', shape: [4,2],
+              key: 'next.observation', batch_axes: ['environment', 'time'], position: 'before_reset',
+            }], environment_steps: 5, version: 1 },
             hardware: { device: 'cpu' },
             run_dir: 'demo',
             bindings: { image: { key: 'pixels' } },
+            evaluation: {
+              best_score: 849, mean_return: 3407.45, episodes: 1,
+              action_counts: [0, 30, 20, 9], truncated: 0, terminated: 1,
+            },
+            physics: { actions: ['NOOP', 'FIRE', 'RIGHT', 'LEFT'] },
           }
-        : { reward: 0 },
+        : { reward: 2, terms: {
+            base: { raw: 3, weight: 1, value: 3 },
+            'delta[0]': { raw: 2, weight: -0.5, value: -1 },
+          } },
     ),
   })),
 }));
@@ -34,6 +46,16 @@ vi.mock('../InspectorPanel/portCaptures', () => ({
     'a::camera': { kind: 'image', image: { data: 'cGl4ZWxz' } },
   }),
 }));
+
+it('separates the score earned in the environment from the training objective', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+  expect(await screen.findByText('单局最高原始得分')).toBeInTheDocument();
+  expect(screen.getByText('849')).toBeInTheDocument();
+  expect(screen.getByText('平均训练回报')).toBeInTheDocument();
+  expect(screen.getByText('FIRE × 30', { exact: false })).toBeInTheDocument();
+});
 
 it('shows the selected node’s recorded policy input next to its device without recapturing', async () => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -51,5 +73,36 @@ it('shows the node failure without requesting missing outputs', async () => {
   render(<RunResults id="bad" />);
   fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('FlowRL 要求 cuda:0，画布实际选择 cpu');
+  expect(fetchOutput).not.toHaveBeenCalled();
+});
+
+it('shows the runtime observation independently of the static plan', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+  fireEvent.click(await screen.findByText('执行图'));
+  expect(screen.getByText('model-id')).toBeInTheDocument();
+  expect(screen.getByText('4 · 2')).toBeInTheDocument();
+  expect(screen.getByText('next.observation')).toBeInTheDocument();
+  expect(screen.getByText('environment · time')).toBeInTheDocument();
+  expect(screen.getByText('before_reset')).toBeInTheDocument();
+});
+
+it('tries weights on the same recorded sample without another fetch or a graph edit', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+  const field = await screen.findByRole('spinbutton', { name: 'delta[0] 试算权重' });
+  const sum = screen.getByRole('status', { name: '试算奖励' });
+  vi.mocked(fetchOutput).mockClear();
+  expect(sum).toHaveTextContent('2');
+  fireEvent.change(field, { target: { value: '1.5' } });
+  expect(sum).toHaveTextContent('6');
+  expect(screen.getByText(/最终奖励 2/)).toBeInTheDocument();
+  fireEvent.change(field, { target: { value: '' } });
+  expect(sum).toHaveTextContent('不可计算');
+  fireEvent.click(screen.getByRole('button', { name: '恢复原权重' }));
+  expect(field).toHaveValue(-0.5);
+  expect(sum).toHaveTextContent('2');
   expect(fetchOutput).not.toHaveBeenCalled();
 });

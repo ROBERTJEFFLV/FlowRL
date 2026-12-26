@@ -791,6 +791,30 @@ describe('a selected node when the canvas gets narrower (#687)', () => {
     expect(box.top).toBeGreaterThanOrEqual(0);
   });
 
+  it('keeps a selected output port in view when only the result drawer opens', () => {
+    onCanvasOf900(300, true);
+    setViewport({ x: 0, y: 320, zoom: 1.25 });
+    resizeCanvas(900, 450);
+    expect(screenBox('a1').bottom).toBeCloseTo(426, 3);
+    expect(flow!.getViewport().zoom).toBe(1.25);
+  });
+
+  it.each([0.75, 1, 1.25])('moves the minimap off a lower-right node at zoom %s', (zoom) => {
+    onCanvasOf900(600, true);
+    act(() => flowStore!.setState({ width: 900, height: 600 }));
+    const view = { x: 876 - 800 * zoom, y: 576 - 180 * zoom, zoom };
+    setViewport(view);
+    const minimap = () => document.querySelector('.react-flow__minimap');
+    expect(minimap()?.classList.contains('top')).toBe(true);
+    expectViewportCloseTo(view);
+    setViewport({ ...view, x: view.x - 260 });
+    expect(minimap()?.classList.contains('bottom')).toBe(true);
+    act(() => flowStore!.setState({ height: 399 }));
+    expect(minimap()).toBeNull();
+    act(() => flowStore!.setState({ height: 400, width: 600 }));
+    expect(minimap()).toBeTruthy();
+  });
+
   it('pans right for a selected node past the left edge', () => {
     onCanvasOf900(-100, true);
     resizeCanvas(450);

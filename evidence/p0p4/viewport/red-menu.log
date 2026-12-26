@@ -1,0 +1,30 @@
+
+ RUN  v4.1.12 /home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/frontend
+
+ ❯ src/components/Canvas/FlowCanvas.test.tsx (113 tests | 1 failed) 395ms
+     × inserts RLDetach on just one branch and undoes the edit in one step 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/Canvas/FlowCanvas.test.tsx > context menus > inserts RLDetach on just one branch and undoes the edit in one step
+TypeError: captured.rf.onEdgeContextMenu is not a function
+ ❯ src/components/Canvas/FlowCanvas.test.tsx:864:27
+    862|     renderCanvas();
+    863|     const event = { preventDefault: vi.fn(), clientX: 120, clientY: 24…
+    864|     act(() => captured.rf.onEdgeContextMenu(event, { ...edge, sourceHa…
+       |                           ^
+    865|     expect(screen.queryByText(/RLDetach/)).toBeNull();
+    866|     act(() => captured.rf.onEdgeContextMenu(event, edge));
+ ❯ node_modules/.pnpm/@testing-library+react@16.3.2_@testing-library+dom@10.4.1_@types+react-dom@19.2.3_@types+reac_wvpllyx4jgscxgicowrn35t4fe/node_modules/@testing-library/react/dist/act-compat.js:47:24
+ ❯ process.env.NODE_ENV.exports.act node_modules/.pnpm/react@19.2.4/node_modules/react/cjs/react.development.js:814:22
+ ❯ Proxy.<anonymous> node_modules/.pnpm/@testing-library+react@16.3.2_@testing-library+dom@10.4.1_@types+react-dom@19.2.3_@types+reac_wvpllyx4jgscxgicowrn35t4fe/node_modules/@testing-library/react/dist/act-compat.js:46:25
+ ❯ src/components/Canvas/FlowCanvas.test.tsx:864:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 112 passed (113)
+   Start at  20:39:11
+   Duration  1.53s (transform 672ms, setup 84ms, import 798ms, tests 395ms, environment 185ms)
+

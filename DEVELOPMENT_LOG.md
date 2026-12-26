@@ -1,5 +1,36 @@
 # FlowRL 开发记录
 
+## 2026-12-26　P0–P4 空画布迭代
+
+| 用户操作和故障 | 原因与最小改动 | 复验 |
+|---|---|---|
+| 在空图寻找共享网络、单项梯度与优化顺序 | 旧入口在 Learner 内固定目标，CodefyUI 还有自动反传。用 `codefy/nodes/canvas_nodes.py` 传来源引用，`flowrl/canvas.py` 绑定真实采样和分阶段更新，`graph_engine.py` 避免 FlowRLRun 二次反传。保留旧入口。 | [空白起点](evidence/p0p4/base/02-blank.png)、[单边反例](evidence/p0p4/numeric.json)、[自定义标量及断开错误](evidence/p0p4/final/) |
+| 右栏展开挡住环境端口、复制后布局重叠 | `FlowCanvas.tsx` 按可见区域避让小地图，右键插入真实截断节点。`autoLayout.ts` 处理断开的卡片。 | [36 组测量](evidence/p0p4/viewport/README.md)、[布局复测](evidence/p0p4/memory/layout-after.txt) |
+| 双路输入、记忆与门公式无独立连接方式 | 复用 SequentialModel、子图实例、TensorDict 和 torch.nn 的 Cell。在 `flowrl/memory.py` 隔离 h/c、复位与截断。采样记录终止前观测及旧策略。 | [视觉换线](evidence/p0p4/vision/README.md)、[门输入单线变化与独立重放](evidence/p0p4/memory/README.md) |
+| 关闭旧相机后新相机间歇黑帧 | EGL 上下文和帧缓冲释放先后不匹配。`flowrl/vision.py` 绑定所属上下文后释放资源，拒绝异常空帧。 | 3 项回归和 12 轮压力检查，新工作区重建 P1、P2 |
+| 调试时动作梯度重复累计、无关参数组选中后才报错 | 分项观测污染 retained grad。清空动作梯度再总反传。优化前校验选择的参数可达，真实步数在采样成功后累加，仅反向时隔离 RNG。 | [失败](evidence/p0p4/base/preflight-red.log)、[修复](evidence/p0p4/base/preflight-green.log)、P3 两种执行比例和断点恢复独立复算 |
+| SAC 恢复第二批时设备冲突 | TorchRL 存储从 CPU 快照按原设备恢复有误。只存有效槽，按采样设备还原并恢复写指针。 | [原错误](evidence/p0p4/base/sac-device.txt)、[重开续训](evidence/p0p4/ui/P4_SAC-continued.png)，回放从 16 增至 32 |
+| 三个损失同名、权重无法试算、无效宽度显示 | `RunResults.tsx` 按来源显示节点名和实例，支持固定样本试算。复用 visible_when 隐藏不适用的参数，沿用原生 OptimizerNode。 | [试算](evidence/p0p4/reward/README.md)、[最终版 SAC 逐线操作](evidence/p0p4/base/release-ui.log) |
+| 暂停的模拟器无法通过普通快捷键加速 | `adapters/controls.py` 在已有白名单增加 equal 和 minus。保留焦点、授权和逐帧计数。 | [独立速度、失联和策略复核](evidence/p0p4/bench/README.md) |
+
+运行方案、未验证项、可移植性与回退见[本轮验收表](evidence/p0p4/ACCEPTANCE.md)。历史日志保留如下。
+
+## 2026-12-26　Breakout 实际操作与修复
+
+从[空白项目](evidence/breakout/02-blank.png)开始，经浏览器拖入 Start、FlowRLEnv、FlowRLPPO、FlowRLRun。所有图的编辑、运行、另存、删除连线和导出均操作 CodefyUI。后端脚本只用于开发诊断、回归和核对记录。
+
+| 操作与现象 | 根因与最小修改 | 通过界面重试 |
+| --- | --- | --- |
+| 输入 `ALE/Breakout-v5`，预览报 [Namespace ALE not found](evidence/breakout/04-ale-preview.png) | 环境未安装注册 ALE，默认观测绑定也假定有向量。`requirements.txt` 锁定 ale-py，`flowrl/config.py`、`rollout.py`、`runner.py` 用现有 GymEnv 与共享视觉分支，提供帧数和动作粘滞概率 | [看到真实 RGB 和四种动作](evidence/breakout/05-ale-rgb-设备与输入.png) |
+| 短训 CNN 后评估 768 步，原面板看不出为什么没分 | 缺少动作统计和单局原始得分。扩展 `flowrl/runner.py` 与前端 `FlowRL/RunResults.tsx`。保留跨批次的模拟器状态，输出 CSV | [重跑同一权重](evidence/breakout/09-base-retry.png)确认 768 次 NOOP，策略没发球。仅凭短训无法判断 CNN 上限 |
+| 想在图里提取球和挡板位置，[找不到观测函数入口](evidence/breakout/08-no-feature-port.png) | `flowrl/vision.py` 用 Gym Wrapper 封装两帧变换。`codefy/nodes/flowrl_nodes.py` 允许 PythonScript 向运行节点传入 `observation_fn`，检查向量长度和有限性 | [预览四维输入](evidence/breakout/12-confirm-vector.png)，再接入奖励。沿用 TorchRL PPO，48 次更新后第一局 849 分。续训到 72 次更新同种子仅 449 分，保留第 48 次权重 |
+| 设置页[误报 CPU 版](evidence/breakout/22-wrong-cuda.png)，训练详情却显示 CUDA | 前端 `Toolbar/SettingsPopover.tsx` 把推荐构建与已安装构建不同误判为 CPU。改为检查已安装 CPU 构建和设备可用性 | 重启后[显示可用的 RTX 4070 Ti](evidence/breakout/27-cuda-fixed.png)，未更换驱动或 PyTorch |
+| 清空两墙后继续跑满 45,000 步 | ALE 此时仍未结束。运行节点增加可选单局与原始得分目标，按批次停评估，记录首次达标步数。保留真实终止与截断字段 | 删除训练奖励节点，重新评估。[结果页](evidence/breakout/38-score-864.png)显示达标、末帧和 0 次自然结束 |
+
+后端回归在 `tests/test_arcade.py`，前端回归在 `RunResults.test.tsx` 和 `SettingsPopover.test.tsx`。运行 `bash verify.sh`、`.venv/bin/python -m pip check`，前端运行两项 Vitest 测试文件和 `npm run build`。[测试摘要](evidence/breakout/test-results.txt)记录通过数。更新了随包提供的前端，保留重建后新文件名的跟踪规则。
+
+## 早期外部模拟器记录
+
 本次以实际交互为准。路径从仓库根目录起算，时间用 UTC。已有 `AGENTS.md`、八张样例图和系统驱动保持原样。工作目录没有 Git 元数据，基准用文件摘要核对。
 
 ## 2026-12-26 启动和外部程序

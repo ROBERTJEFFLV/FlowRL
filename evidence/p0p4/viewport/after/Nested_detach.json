@@ -1,0 +1,139 @@
+{
+  "name": "Nested_detach",
+  "description": "",
+  "nodes": [
+    {
+      "id": "1cb3c670-5239-4f9b-acc5-37cb2c3e1667",
+      "type": "subgraph:876007ab-4a2e-4268-ac5d-6172acfe9378",
+      "position": {
+        "x": 204,
+        "y": 124
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "7106a064-d15e-4e73-8907-347ce648e221",
+      "type": "subgraph:876007ab-4a2e-4268-ac5d-6172acfe9378",
+      "position": {
+        "x": 254,
+        "y": 174
+      },
+      "data": {
+        "params": {}
+      }
+    }
+  ],
+  "edges": [],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": [
+    {
+      "id": "3e79f5fc-c77b-495f-a609-9ab572df9692",
+      "name": "Inside",
+      "description": "",
+      "nodes": [
+        {
+          "id": "5f9e83be-5526-4b90-b31a-c01fc625f334",
+          "type": "RLInput",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "params": {}
+          }
+        },
+        {
+          "id": "6418dc06-8923-454f-87fd-bc704228488c",
+          "type": "RLLayer",
+          "position": {
+            "x": 720,
+            "y": 41
+          },
+          "data": {
+            "params": {
+              "kind": "dense",
+              "width": 16,
+              "freeze": false
+            }
+          }
+        },
+        {
+          "id": "86b17b99-0e65-4782-a67d-d51560195091",
+          "type": "RLDetach",
+          "position": {
+            "x": 331,
+            "y": 203
+          },
+          "data": {
+            "params": {
+              "mode": "detach",
+              "factor": 0.5
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "72d1f2f2-78e1-4352-b92f-84419508f5fe",
+          "source": "5f9e83be-5526-4b90-b31a-c01fc625f334",
+          "target": "86b17b99-0e65-4782-a67d-d51560195091",
+          "sourceHandle": "vector",
+          "targetHandle": "x"
+        },
+        {
+          "id": "b2ad8064-24e4-4e00-8e95-134e94f6ea6a",
+          "source": "86b17b99-0e65-4782-a67d-d51560195091",
+          "target": "6418dc06-8923-454f-87fd-bc704228488c",
+          "sourceHandle": "out",
+          "targetHandle": "x"
+        }
+      ],
+      "interface": {
+        "inputs": [],
+        "outputs": [],
+        "triggerTargets": []
+      }
+    },
+    {
+      "id": "876007ab-4a2e-4268-ac5d-6172acfe9378",
+      "name": "Outside",
+      "description": "",
+      "nodes": [
+        {
+          "id": "228c8ac7-dea6-4899-a862-a8166816be6a",
+          "type": "subgraph:3e79f5fc-c77b-495f-a609-9ab572df9692",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "params": {}
+          }
+        },
+        {
+          "id": "5780d4c6-6e72-4d35-b91a-f847f29d41c6",
+          "type": "RLState",
+          "position": {
+            "x": 380,
+            "y": 478
+          },
+          "data": {
+            "params": {
+              "initial": 0,
+              "carry": true
+            }
+          }
+        }
+      ],
+      "edges": [],
+      "interface": {
+        "inputs": [],
+        "outputs": [],
+        "triggerTargets": []
+      }
+    }
+  ]
+}

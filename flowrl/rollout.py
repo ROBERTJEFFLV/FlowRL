@@ -7,14 +7,14 @@ import time
 
 import torch
 from tensordict import TensorDict
-from torchrl.envs import GymEnv, SerialEnv
+from torchrl.envs import GymEnv, GymWrapper, SerialEnv
 from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.objectives.value.functional import generalized_advantage_estimate
 
 from .rewards import WeightedReward, breakdown
 
 
-def make_env(cfg):
+def make_env(cfg, observation_fn=None):
     if cfg.backend == "window":
         from adapters.external import WindowEnv
 
@@ -27,21 +27,68 @@ def make_env(cfg):
         from .vision import register
 
         register()
+    if cfg.arcade:
+        try:
+            import ale_py
+        except ImportError as exc:
+            raise RuntimeError(
+                "Atari 环境需要 ale-py。请在 FlowRL 根目录运行 "
+                ".venv/bin/python -m pip install ale-py==0.12.1 后重启。"
+            ) from exc
+
+    actions = []
 
     def one():
         options = {"max_episode_steps": cfg.max_steps} if cfg.max_steps else {}
-        return GymEnv(
-            cfg.env_id, device=cfg.device, categorical_action_encoding=True, **options
-        )
+        if cfg.arcade:
+            options.update(repeat_action_probability=cfg.ale_sticky)
+        settings = dict(device=cfg.device, categorical_action_encoding=True)
+        if observation_fn is not None:
+            import gymnasium as gym
+            from .vision import FrameFeatures
 
-    return (
+            if cfg.arcade:
+                options["frameskip"] = cfg.ale_frameskip
+            base = gym.make(cfg.env_id, **options)
+            try:
+                features = FrameFeatures(base, observation_fn)
+                single = GymWrapper(features, **settings)
+                single.flowrl_camera = features
+            except Exception:
+                base.close()
+                raise
+        else:
+            if cfg.arcade:
+                options["frame_skip"] = cfg.ale_frameskip
+            single = GymEnv(cfg.env_id, **settings, **options)
+        if cfg.arcade and not actions:
+            actions.extend(single.unwrapped.get_action_meanings())
+        return single
+
+    env = (
         one() if cfg.num_envs == 1 else SerialEnv(cfg.num_envs, one, device=cfg.device)
     )
+    if cfg.arcade:
+        env.flowrl_physics = dict(
+            backend="Gymnasium / ALE",
+            device="cpu",
+            env_id=cfg.env_id,
+            frameskip=cfg.ale_frameskip,
+            repeat_action_probability=cfg.ale_sticky,
+            nominal_fps=60,
+            version=ale_py.__version__,
+            actions=actions,
+        )
+    elif observation_fn is not None:
+        env.flowrl_physics = dict(backend="Gymnasium", device="cpu", env_id=cfg.env_id)
+    return env
 
 
 def control_period(env, cfg):
     if cfg.dt:
         return cfg.dt
+    if cfg.arcade:
+        return cfg.ale_frameskip / 60
     if cfg.backend == "window":
         return env.dt
     if cfg.backend == "isaac":
@@ -189,6 +236,11 @@ class Sampler:
 
     def fields(self, td):
         c = self.cfg
+        if c.arcade and c.shared_visual and c.obs_key == "observation":
+            # A raw RGB-only environment has no state vector. This brightness
+            # metric stays out of the shared policy and its value function.
+            obs = td["pixels"].reshape(self.B, -1).float().mean(-1, True) / 255
+            return obs, obs
         obs = read(td, c.obs_key, c)
         return obs, read(td, c.critic_key, c) if c.critic_key else obs
 
@@ -201,6 +253,9 @@ class Sampler:
     def collect(self, learner, count, evaluation=False, cancelled=None):
         rows = []
         c = self.cfg
+        canvas = hasattr(learner, "graph")
+        if canvas and self.memory.shape[-1] != max(learner.graph.width, 1):
+            self.memory = self.memory.new_zeros(self.B, max(learner.graph.width, 1))
         before_decision = getattr(self.env, "before_decision", None)
         for index in range(count):
             if cancelled and cancelled():
@@ -244,8 +299,13 @@ class Sampler:
             with set_exploration_type(
                 ExplorationType.DETERMINISTIC if evaluation else ExplorationType.RANDOM
             ):
-                learner.actor(td)
-            learner.value(td)
+                if canvas:
+                    td["critic_features"] = self.critic
+                    td["boundary"] = torch.full_like(td["is_init"], index == 0)
+                    learner.decide(td, evaluation)
+                else:
+                    learner.actor(td)
+                    learner.value(td)
             act = td["action"]
             if not torch.isfinite(act).all():
                 raise FloatingPointError("Policy returned non-finite action")
@@ -289,7 +349,7 @@ class Sampler:
             end_image = (
                 read(end, c.image_key, c, True)
                 if c.image_key
-                and (c.shared_visual or self.reward_fn or learner.prediction)
+                and (canvas or c.shared_visual or self.reward_fn or learner.prediction)
                 else None
             )
             images = (
@@ -365,7 +425,16 @@ class Sampler:
                 # Bootstrap a time limit on the terminal frame and the live carry,
                 # before the next episode gets its own zero memory.
                 state = (td["memory_out"], torch.zeros_like(done), end_image)
-            boot = learner.value.module(boot_input, *state).masked_fill(term, 0.0)
+            if canvas:
+                boot = learner.bootstrap(
+                    td,
+                    next_obs.masked_fill(term, 0),
+                    next_critic.masked_fill(term, 0),
+                    end_image,
+                    bootstrap_goal,
+                ).masked_fill(term, 0.0)
+            else:
+                boot = learner.value.module(boot_input, *state).masked_fill(term, 0.0)
             td["next"] = TensorDict(
                 dict(
                     observation=next_obs,
@@ -379,7 +448,9 @@ class Sampler:
                 [self.B],
             )
             td["env_reward"] = base
-            if learner.prediction is not None and not evaluation:
+            if (
+                learner.prediction is not None or (canvas and end_image is not None)
+            ) and not evaluation:
                 td["next", "pixels"] = end_image
             td["tracking"] = tracking
             td["actual"] = actual
@@ -388,6 +459,8 @@ class Sampler:
             td["return_so_far"] = self.returns
             self.returns = self.returns.masked_fill(done, 0.0)
             rows.append(td)
+            if canvas:
+                learner.real_steps += self.B
             self.memory = td["memory_out"].masked_fill(done, 0.0)
             self.age = next_age
             self.episode = self.episode + done.long()
@@ -396,8 +469,10 @@ class Sampler:
             self.obs, self.critic = self.fields(nxt)
             if c.image_key:
                 self.image = read(nxt, c.image_key, c, True)
+            if evaluation and c.eval_one_episode and done.item():
+                break
         batch = torch.stack(rows, 1).contiguous()
-        if not evaluation:
+        if not evaluation and not canvas:
             adv, ret = generalized_advantage_estimate(
                 batch["discount"] if self.realtime else c.gamma,
                 batch["trace_lambda"] if self.realtime else c.gae_lambda,

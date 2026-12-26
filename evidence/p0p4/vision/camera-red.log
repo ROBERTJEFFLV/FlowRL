@@ -1,0 +1,45 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____________________ test_camera_rejects_an_empty_render ______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ebdfd21ed50>
+
+    def test_camera_rejects_an_empty_render(monkeypatch):
+        env = make_camera()
+        try:
+            monkeypatch.setattr(env.env, "render", lambda: np.zeros((64,64,3), np.uint8))
+>           with pytest.raises(RuntimeError, match="CameraPendulum"):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE RuntimeError
+
+tests/test_vision_camera.py:14: Failed
+______ test_camera_recovers_its_context_after_another_environment_closes _______
+
+    @pytest.mark.skipif(os.environ.get("MUJOCO_GL") != "egl", reason="requires EGL")
+    def test_camera_recovers_its_context_after_another_environment_closes():
+        a = make_camera()
+        try:
+            before = a.reset(seed=7)[0]["camera"]
+            assert before.max() > 0
+            with make_camera() as b:
+                assert b.reset(seed=19)[0]["camera"].max() > 0
+            after = a.reset(seed=7)[0]["camera"]
+>           np.testing.assert_array_equal(after, before)
+E           AssertionError: 
+E           Arrays are not equal
+E           
+E           Mismatched elements: 750 / 12288 (6.1%)
+E           Max absolute difference among violations: 122
+E           Max relative difference among violations: 1.
+E            ACTUAL: array([[[0, 0, 0],
+E                   [0, 0, 0],
+E                   [0, 0, 0],...
+E            DESIRED: array([[[0, 0, 0],
+E                   [0, 0, 0],
+E                   [0, 0, 0],...
+
+tests/test_vision_camera.py:29: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_vision_camera.py::test_camera_rejects_an_empty_render - Fai...
+FAILED tests/test_vision_camera.py::test_camera_recovers_its_context_after_another_environment_closes
+2 failed in 1.77s

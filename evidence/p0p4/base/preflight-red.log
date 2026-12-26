@@ -1,0 +1,60 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_______________________ test_negative_edges_and_identity _______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-31/test_negative_edges_and_identi0')
+
+    def test_negative_edges_and_identity(tmp_path):
+        g,s,critic,total=simple()
+        s.inputs["x"]=critic["out"]
+        with pytest.raises(ValueError,match="瞬时环"):
+            Graph(g.root,g.end)
+        g,s,critic,total=simple()
+        group=op("RLParameters","owners",first=s["model"],second=s["model"])
+        g.end.node.inputs["parameters"]=group["group"]
+        cfg=Config(env_id="CartPole-v1",steps=8,updates=1,output=str(tmp_path))
+        with pytest.raises(ValueError,match="参数重复"):
+            run(cfg,graph=Graph(g.root,g.end))
+        g.end.node.inputs["parameters"]=critic["model"]
+        g.end.node.inputs["loss"]=op("RLFunction","custom",fn=lambda a:a.square().mean(),a=s["out"])["out"]
+>       with pytest.raises(ValueError,match="opt.loss"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_canvas.py:146: Failed
+_______________________ test_inspection_is_observational _______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-31/test_inspection_is_observation0')
+
+    def test_inspection_is_observational(tmp_path):
+        import numpy as np
+        import random
+        from pathlib import Path
+        g,*_=simple()
+        cfg=Config(env_id="CartPole-v1",steps=8,updates=1,output=str(tmp_path),eval_steps=0)
+        a=run(cfg,graph=g)
+        b=run(cfg,graph=Graph(g.root,g.end,inspect=False))
+        assert b["canvas"]["trace"]==[]
+        assert a["history"][0]["loss"]==b["history"][0]["loss"]
+        def params(report):
+            return torch.load(report["checkpoint"],weights_only=True)["modules"]
+        torch.testing.assert_close(params(a),params(b),rtol=0,atol=0)
+        batch=str(Path(a["run_dir"])/"batch.pt")
+        random.seed(17)
+        np.random.seed(17)
+        torch.manual_seed(17)
+        previous=(random.getstate(),np.random.get_state()[1],torch.get_rng_state())
+        res=run(cfg,graph=Graph(g.root,g.end,batch,backward=True))
+        assert not res["checkpoint"] and not res["canvas"]["environment_steps"]
+>       assert previous[0]==random.getstate()
+E       AssertionError: assert (3, (21474836...5, ...), None) == (3, (21474836...3, ...), None)
+E         
+E         At index 1 diff: (2147483648, 3170634271, 2035982193, 859452641, 567914427, 1526164465, 2652430106, 3549929089, 15118359, 3474503331, 2204943320, 561448987, 3853569459, 2672065287, 1054713599, 1216758441, 120103628, 4113501092, 75122332, 3635752974, 2922626534, 3504939389, 4262355907, 2016019026, 3786930039, 3546084902, 2881831452, 3911063105, 57826278, 1556482840, 3416069416, 412658993, 579477156, 3541357095, 1351528459, 1468409607, 3336715696, 4213747970, 279014888, 4252844498, 2849747261, 3989422257, 1944182354, 275339130, 2315189997, 1571994218, 3156519093, 15347270...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_canvas.py:170: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_canvas.py::test_negative_edges_and_identity - Failed: DID N...
+FAILED tests/test_canvas.py::test_inspection_is_observational - AssertionErro...
+2 failed, 7 deselected in 1.64s

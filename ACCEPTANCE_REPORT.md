@@ -1,5 +1,20 @@
 # FlowRL 外部模拟器验收报告
 
+## 2026-12-26　P0–P4 可视化算法
+
+参见[本轮验收矩阵](evidence/p0p4/ACCEPTANCE.md)和[空画布教程](examples/p0p4/README.md)。所有主项目均由实际 UI 搭建和导出。外部 Pong 仅核实画面、动作、代理奖励和训练链路。两个配对开局未测到训练后收益增加。下文的 Breakout 与早期版本为历史记录。
+
+## 2026-12-26　Breakout 原生环境补充验收
+
+**已完成一次两墙满分并可重复运行。** 按 [Atari 说明书](https://www.digitpress.com/library/manuals/atari2600/breakout.pdf#page=2)认定 864 分为胜利。环境为 Gymnasium 1.2.3、ale-py 0.12.1，`ALE/Breakout-v5`，每步一帧，粘滞动作概率 0.25。与 [ALE 默认四帧](https://ale.farama.org/environments/breakout/)区分。训练和评估均通过 Chromium 操作 FlowRL。复现见[使用指南](examples/Breakout.md)。
+
+1. [训练图](examples/Breakout_Train.json)从空权重开始，种子 7。两段可编辑脚本从相邻画面计算四项特征并提供训练奖励。两层 64 单元 Tanh MLP，Categorical 动作，GAE、ClipPPOLoss、Adam。共 12,288 步、48 次更新。[参数、观测、损失、梯度在 RTX 4070 Ti 上](evidence/breakout/31-repeat-train-设备与输入.png)，模拟器在 CPU 上。无游戏内存输入。
+2. [评估图](examples/Breakout_RL.json)移除了训练奖励。检查点加载后从新回合开始，原始游戏分数第 12,280 步到 432，第 22,689 步到 864。共 216 次击砖，余 3 条命。[独立回放核对](evidence/breakout/score-recheck.txt)使用已记录动作，逐步比对得分。第 22,720 步停止，环境未发出结束或截断标记。[报告](evidence/breakout/eval/report.json)与 [CSV](evidence/breakout/eval/evaluation.csv)可逐步检查。
+3. 在隔离的代码副本、项目目录和浏览器会话里共用已安装的 Python 环境。从[空白图](evidence/breakout/newuser/02-blank.png)重新拖入 6 个节点、连接 5 条边，使用内置编辑器输入两个函数。[重新训练](evidence/breakout/newuser/10-trained.png)所得 Actor 的 4,740 和 Critic 的 4,545 个参数均与交付权重逐个相等。另存评估图、移除奖励、关闭浏览器、重启后端，[重新打开图](evidence/breakout/newuser/12-reopened.png)并加载新检查点。[重启后结果](evidence/breakout/newuser/15-restored.png)同样为 864，[逐步记录](evidence/breakout/newuser/eval/evaluation.csv)和末帧均与先前逐字节一致。
+4. [初始三局](evidence/breakout/trials.json)的评估种子 10007、10008、10009 分别得到 849、864、805 分。三局均用第 48 次更新的相同权重。选取已知可胜的 10008 作为复现实例。训练奖励移除前后，该种子的前 22,720 个动作和游戏原始得分完全一致。
+
+## 独立外部模拟器验收
+
 2026-12-26，UTC。Ubuntu 22.04.5，Linux x86_64。浏览器使用 Chromium 和 Playwright 1.59.0。打开 [交互证据页](evidence/index.html) 可逐次检查动作与奖励，[操作指南](examples/README.md) 说明怎样从空画布复做。
 
 ## 结论与边界
