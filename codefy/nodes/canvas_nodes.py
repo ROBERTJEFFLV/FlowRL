@@ -41,6 +41,8 @@ class _Expression(BaseNode):
             {k: v for k, v in inputs.items() if v is not None},
             {p.name: params.get(p.name, p.default) for p in self.options
              if (p.name != "train_on_update" or params.get(p.name))
+             and not (p.name in ("every", "start_at", "minibatch_envs", "precision")
+                      and params.get(p.name, p.default) == p.default)
              and not (self.NODE_NAME == "RLSample" and p.name == "padding"
                       and params.get(p.name, p.default) == "reject")
              and not (self.NODE_NAME == "RLReplay" and p.name == "sequence"
@@ -205,7 +207,8 @@ expression(
     "RLSample",
     "actor critic?",
     "batch",
-    "连接动作分布参数和可选价值，连续采集每环境 steps 步，执行 updates 批。接运行节点 rollout。固定批标准 PPO 可选 right，忽略每行末尾补齐的无效帧。",
+    "连接动作分布参数和可选价值，连续采集每环境 steps 步，执行 updates 批。接运行节点 rollout。固定批标准 PPO 可选 right，忽略每行末尾补齐的无效帧。bf16 限 CUDA，采集和学习均对内置 dense、linear、cnn 使用混合精度。",
+    precision="fp32|bf16",
     padding="reject|right",
     steps=8,
     updates=1,
@@ -255,7 +258,11 @@ expression(
     "RLOptimize",
     "loss previous? parameters?",
     "step",
-    "唯一优化目标。previous 接前序 step，parameters 接模型，默认全部可训练模块。",
+    "previous 接前序 step，parameters 默认全部可训练模块。从第 start_at 批起每 every 批执行，"
+    "repeats 为轮数。minibatch_envs=0 用整批，大于 0 按环境打乱分批，时间序列完整，归约在各小批内计算。",
+    start_at=1,
+    every=1,
+    minibatch_envs=0,
     repeats=1,
     lr=0.001,
     clip=1.0,
@@ -284,14 +291,16 @@ expression(
     "RLSoftUpdate",
     "previous target second?",
     "step",
-    "目标模型接 RLTarget.model。每次按 tau 向来源插值。",
+    "目标模型接 RLTarget.model。从第 start_at 批起每 every 批按 tau 插值一次。tau>0 时同步复制缓冲区。",
+    start_at=1,
+    every=1,
     tau=0.005,
 )
 expression(
     "RLReturn",
     "reward next terminated",
     "out",
-    "单步 TD 目标，截断时保留复位前自举，输出停止梯度。",
+    "单步 TD 目标，实时步按实际时长调整折扣，截断时保留复位前自举，输出停止梯度。",
     gamma=0.99,
 )
 expression(
@@ -312,4 +321,29 @@ expression(
     lr_second=-1.0,
     lr_third=-1.0,
     lr_fourth=-1.0,
+)
+
+expression(
+    "RLLoopFields",
+    "",
+    "state memory context control index",
+    "仅在 RLLoop 循环体使用。state、memory 为本步输入，context 为不变条件，control 读取 controls 的当前切片，index 从 0 开始。",
+)
+expression(
+    "RLLoop",
+    "initial next_state action? cost? initial_memory? next_memory? context? controls? reset? valid?",
+    "final states actions costs loss memory",
+    "从每个样本 initial 独立展开可微仿真。用 RLLoopFields 搭出 next_state 和逐步 cost。"
+    "可选 memory 成对接入。controls 为 [批次…,horizon,特征…]。valid 为假时保持状态，"
+    "reset 为真时下一步回到初值。loss 平均有效步的 cost。bptt=0 全段反传。",
+    horizon=3,
+    bptt=0,
+)
+
+expression(
+    "RLPendulum",
+    "state action",
+    "next_state reward",
+    "TorchRL 可微摆杆，与 TorchRL-Pendulum-v0 共用物理模型。state=[弧度,角速度]，action=[力矩]，"
+    "物理限幅 ±2，每步 0.05 秒。可在 RLLoop 内逐步求导。",
 )

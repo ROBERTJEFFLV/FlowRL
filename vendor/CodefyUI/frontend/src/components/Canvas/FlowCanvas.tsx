@@ -1,3 +1,4 @@
+import { ProbeDialog } from '../FlowRL/RunResults';
 import { GradientLegend } from '../FlowRL/GradientMap';
 import {
   useCallback,
@@ -590,6 +591,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   } | null>(null);
 
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(null);
+  const [probe,setProbe] = useState<{tab:string;run:string;id:string;source:string}>();
   const [edgeMenu, setEdgeMenu] = useState<{ edge: Edge; x: number; y: number } | null>(null);
   const [paneMenu, setPaneMenu] = useState<{
     screen: { x: number; y: number };
@@ -1293,17 +1295,31 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
         />
       )}
 
+      {probe && probe.tab===activeTab.id && probe.run===activeTab.lastRunId &&
+        <ProbeDialog id={probe.id} run={probe.run} source={probe.source} close={()=>setProbe(undefined)} />}
       {edgeMenu && (
         <NodeContextMenu
           position={{
             nodeId: edgeMenu.edge.source,
             x: Math.min(edgeMenu.x, window.innerWidth - 230),
-            y: Math.min(edgeMenu.y, window.innerHeight - 64),
+            y: Math.min(edgeMenu.y, window.innerHeight - 104),
           }}
           items={[{
             label: locale === 'en' ? 'Stop gradient · RLDetach' : '截斷梯度 · RLDetach',
             action: insertDetach,
-          }]}
+          }, ...(activeTab.lastRunId ? [{
+            label: locale==='en'?'Inspect signal':'数据示波器',
+            action: () => {
+              const tab=useTabStore.getState().getActiveTab();
+              const roots=(tab.subgraphStack?.[0]??tab).nodes.filter(n=>n.data.type==='FlowRLRun');
+              if (!tab.lastRunId || roots.length!==1 || tab.status==='running') {
+                useToastStore.getState().addToast('请在运行完成后从对应的 FlowRLRun 节点查看数据示波器。','warning');
+                return;
+              }
+              const source=runNodePrefix(tab.subgraphStack)+edgeMenu.edge.source+'.'+edgeMenu.edge.sourceHandle;
+              setProbe({tab:tab.id,run:tab.lastRunId,id:roots[0].id,source});
+            },
+          }] : [])]}
           onClose={() => setEdgeMenu(null)}
         />
       )}

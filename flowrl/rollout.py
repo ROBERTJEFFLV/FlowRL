@@ -24,6 +24,12 @@ def make_env(cfg, observation_fn=None):
         from .isaac import make_isaac
 
         return make_isaac(cfg)
+    if cfg.env_id == "TorchRL-Pendulum-v0":
+        if observation_fn is not None:
+            raise ValueError("TorchRL-Pendulum-v0 使用解析向量观测，不支持双帧变换")
+        from .pendulum import TensorPendulum
+
+        return TensorPendulum(cfg)
     processes = cfg.workers == "process"
     if processes and observation_fn is not None:
         raise ValueError("observation_fn 不能传入 Gym 子进程，请选择 workers=serial")
@@ -113,7 +119,7 @@ def control_period(env, cfg):
         return cfg.dt
     if cfg.arcade:
         return cfg.ale_frameskip / 60
-    if cfg.backend == "window":
+    if cfg.backend == "window" or (cfg.backend == "gym" and cfg.env_id == "TorchRL-Pendulum-v0"):
         return env.dt
     if cfg.backend == "isaac":
         dt = getattr(env, "step_dt", None) or getattr(

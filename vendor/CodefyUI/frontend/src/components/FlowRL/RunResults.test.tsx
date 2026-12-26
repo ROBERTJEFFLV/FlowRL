@@ -198,3 +198,76 @@ it('browses diagnostic batches from the same report while keeping all checkpoint
   expect(chooser).toHaveValue('0');
   expect(screen.queryByRole('button',{name:/从此检查点/})).not.toBeInTheDocument();
 });
+
+it('opens summary history without pretending it can verify a cross-run gradient overlay', async()=>{
+  const canvas={intent:'train',audit:'summary',version:2,plan:[],counts:[],trace:[],reads:[],graph_id:'graphA',identity:{}};
+  const history=[1,2].map(update=>({update,loss:1/update,steps:[
+    {id:'opt',version:update,order:['backward'],terms:{policy:1/update},delta:{},loss:1/update,
+      edge_gradients:[{source:'enc.out',target:'actor.x',norm:1,state:'已求导'}]},
+  ]}));
+  const summary={mode:'train',hardware:{device:'cpu'},run_dir:'local',canvas,last_update:history[1]};
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockResolvedValueOnce({type:'string',value:JSON.stringify(summary)} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+  fireEvent.click(await screen.findByRole('button',{name:'追踪与对比'}));
+  const skipped={id:'opt',skipped:true};
+  const batches=[...history,{update:3,loss:null,steps:[skipped]},
+    {update:4,loss:null,steps:[skipped,{id:'soft',target:'critic',tau:.05}]}];
+  function load(graph_id:string) {
+    const file={size:1024,text:async()=>JSON.stringify({...summary,canvas:{...canvas,graph_id},history:batches})};
+    fireEvent.change(screen.getByLabelText('载入本次完整报告'),{target:{files:[file]}});
+  }
+  load('other');
+  expect(await screen.findByRole('alert')).toHaveTextContent('运行标识不符');
+  load('graphA');
+  fireEvent.click(await screen.findByRole('button',{name:/查看已载入的 4 批/}));
+  expect(screen.getByRole('option',{name:'更新 4 · 仅软更新'})).toBeInTheDocument();
+  expect(screen.getByRole('option',{name:'更新 3 · 按调度跳过'})).toBeInTheDocument();
+  expect(screen.queryByRole('option',{name:'更新 3 · 损失 0'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'上一批'}));
+  fireEvent.click(screen.getByRole('button',{name:'上一批'}));
+  expect(screen.getByRole('combobox',{name:'查看批次'})).toHaveValue('1');
+  fireEvent.click(screen.getByRole('button',{name:'上一批'}));
+  expect(screen.getByRole('combobox',{name:'查看批次'})).toHaveValue('0');
+  expect(screen.getByRole('button',{name:'在画布显示梯度'})).toBeDisabled();
+});
+
+it('scopes recurrent gradients by layer, time, call and full instance path and separates local sums',async()=>{
+  runStep('train',{order:['backward','step'],ratio_error:.5,epoch:1,minibatch:2,edge_gradients:[
+    {source:'left/id.y',target:'left/cell.a',state:'已求导',norm:1,layer:0,time:0,call:1},
+    {source:'left/id.y',target:'left/cell.a',state:'已求导',norm:2,layer:1,time:0,call:2},
+    {source:'left/id.y',target:'left/cell.a',state:'已求导',norm:3,layer:1,time:1,call:3},
+    {source:'right/id.y',target:'right/cell.a',state:'已求导',norm:4,layer:1,time:1,call:4},
+  ],components:[
+    {source:'value.out',target:'nested.a',final:false,group:'nested',raw:4,weight:.5,contribution:2},
+    {source:'nested.out',target:'top.a',final:true,group:'top',raw:2,weight:.5,contribution:1},
+  ],conflicts:[{left:'value',right:'policy',module:'shared',cosine:-.52}]});
+  expect(await screen.findByText(/中间损失/)).toBeInTheDocument();
+  expect(screen.getByText(/1 对夹角/)).toBeInTheDocument();
+  expect(screen.getByText(/本次损失使用的概率比/)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox',{name:'网络层'}),{target:{value:'1'}});
+  fireEvent.change(screen.getByRole('combobox',{name:'时间步'}),{target:{value:'1'}});
+  expect(screen.getAllByRole('button',{name:'left/id.y'})).toHaveLength(1);
+  expect(screen.getByRole('button',{name:'right/id.y'})).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox',{name:'子图实例'}),{target:{value:'right/'}});
+  expect(screen.queryByRole('button',{name:'left/id.y'})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox',{name:'目标调用'}),{target:{value:'4'}});
+  expect(screen.getByRole('button',{name:'right/id.y'})).toBeInTheDocument();
+});
+
+it('opens the exact traced port and phase even when the default differs',async()=>{
+  const entry=(node:string,phase:string,v:number)=>({node,port:'out',phase,call:1,version:0,values:[v]});
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const summary={mode:'eval',hardware:{device:'cpu'},run_dir:'local',
+    canvas:{audit:'full',version:1,trace:[entry('enc','collect',4),entry('enc','learn',8),entry('policy','learn',12)],
+      plan:[],counts:[],reads:[]}};
+  vi.mocked(fetchOutput).mockResolvedValueOnce({type:'string',value:JSON.stringify(summary)} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+  fireEvent.click(await screen.findByRole('button',{name:'追踪与对比'}));
+  fireEvent.click(screen.getAllByRole('button',{name:'看波形'})[1]);
+  expect(screen.getByRole('combobox',{name:'输出端口'})).toHaveValue('enc.out');
+  expect(screen.getByRole('combobox',{name:'阶段'})).toHaveValue('learn');
+  expect(screen.getByText(/调用号 1 · \[0\] 8/)).toBeInTheDocument();
+});

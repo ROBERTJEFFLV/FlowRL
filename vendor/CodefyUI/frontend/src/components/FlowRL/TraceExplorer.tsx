@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { openInstance } from './GradientMap';
 import { useTabStore } from '../../store/tabStore';
 import { useUIStore } from '../../store/uiStore';
 import { useToastStore } from '../../store/toastStore';
@@ -12,7 +13,7 @@ type Sample = {
 };
 type Row = Item & {
   node:string; port:string; phase:string; version:number; version_before?:number; call?:number;
-  samples?:Sample[]; values?:number[]; batch_axes?:string[];
+  layer?:number; time?:number; samples?:Sample[]; values?:number[]; batch_axes?:string[];
 };
 type Read = {
   source:string; port:string; target:string; input:string; phase:string; version:number; call:number;
@@ -20,7 +21,7 @@ type Read = {
 };
 export type CanvasTrace = {
   intent?:'compare'|'forward'|'backward'|'sandbox'|'train'; actor_goal?:boolean; critic_goal?:boolean;
-  partial?:boolean; plan:Item[]; counts:Item[]; trace:Row[]; reads?:Read[];
+  graph_id?:string; partial?:boolean; plan:Item[]; counts:Item[]; trace:Row[]; reads?:Read[];
   environment_steps:number; version:number; audit?:string; identity?:Record<string,string>;
   dropped?:number; bytes?:number; limit?:number; offline?:boolean; trace_schema?:number;
 };
@@ -108,7 +109,7 @@ export function compareTraces(a:CanvasTrace,b:CanvasTrace) {
     const second=other.get(key);
     if (!second) {note('参考缺少此调用或输出端口',row);continue;}
     other.delete(key);
-    for (const k of ['shape','dtype','batch_axes','key','position','grad','op','version_before']) {
+    for (const k of ['shape','dtype','batch_axes','key','position','grad','op','version_before','time','layer']) {
       if (JSON.stringify(row[k])!==JSON.stringify(second[k])) note(k+' 不同 · 本次 '+String(row[k]??'—')+' / 参考 '+String(second[k]??'—'),row);
     }
     const slots=new Map(second.samples?.map(s=>[slot(b,second,s),s]));
@@ -165,10 +166,10 @@ async function loadReport(file:File) {
       !c.counts.every(x=>typeof x?.phase==='string' && typeof x.node==='string' && Number.isSafeInteger(x.calls)) ||
       (c.audit!=null && typeof c.audit!=='string') ||
       !c.trace.every((r)=>typeof r?.node==='string' && typeof r.port==='string'
-        && typeof r.phase==='string' && Number.isSafeInteger(r.version) && coordinate(r.call) && coordinate(r.version_before)
-        && Array.isArray(r.values) && r.values.every(Number.isFinite)
+        && typeof r.phase==='string' && Number.isSafeInteger(r.version) && coordinate(r.call) && coordinate(r.version_before) && coordinate(r.time) && coordinate(r.layer)
+        && Array.isArray(r.values) && r.values.length<=256 && r.values.every(Number.isFinite)
         && (!r.samples || Array.isArray(r.samples) && r.samples.every((s)=>Array.isArray(s?.values)
-          && s.values.every(Number.isFinite) && [s.env,s.time,s.step,s.episode,s.sample_index,s.replay_index,s.behavior_version].every(coordinate)))) ||
+          && s.values.length<=256 && s.values.every(Number.isFinite) && [s.env,s.time,s.step,s.episode,s.sample_index,s.replay_index,s.behavior_version].every(coordinate)))) ||
       (c.reads && (!Array.isArray(c.reads) || !c.reads.every((r)=>typeof r?.source==='string' && typeof r.target==='string'
         && typeof r.input==='string' && typeof r.port==='string' && coordinate(r.source_call) && coordinate(r.call)))))
     throw Error('请选择包含 canvas 实测记录的 report.json。');
@@ -181,11 +182,9 @@ export function revealPort(path:string,port:string,close:()=>void,evidence?:stri
   const parts=path.split('/');
   const id=parts.pop()!;
   close();
-  for (const part of parts) {
-    if (!store.enterSubgraph(part)) {
-      useToastStore.getState().addToast('未找到子图实例 '+part+'，请检查画布版本。','warning');
-      return;
-    }
+  if (!openInstance(parts)) {
+    useToastStore.getState().addToast('未找到子图实例 '+path+'，请检查画布版本。','warning');
+    return;
   }
   const {nodes,id:tabId}=store.getActiveTab();
   const node=nodes.find((n)=>n.id===id);
@@ -214,9 +213,10 @@ const text=(values?:number[])=>values?.map((v)=>Number(v.toPrecision(7))).join('
 const numberOnly=(v:number|null|undefined):v is number=>typeof v==='number';
 const pageSize=50;
 
-export function TraceExplorer({canvas,run,stale,close,display,onHistory}:{
+export function TraceExplorer({canvas,run,stale,close,display,onHistory,onExplore}:{
   canvas:CanvasTrace;run:string;stale:boolean;close:()=>void;display:(s:string)=>string;
-  onHistory?:(history:unknown)=>void;
+  onHistory?:(history:unknown,trace:CanvasTrace,trusted:boolean)=>void;
+  onExplore?:(port:string,phase:string)=>void;
 }) {
   const [loaded,setLoaded]=useState<CanvasTrace>();
   const [ref,setRef]=useState<{run:string;data:CanvasTrace}>();
@@ -266,12 +266,16 @@ export function TraceExplorer({canvas,run,stale,close,display,onHistory}:{
       try {
         const record=await loadReport(file);
         if (!current) setRef({run:record.run,data:record.data});
-        else if (record.run!==run || identityWarnings(canvas,record.data).some((x)=>x.endsWith('不一致')))
+        else if (record.run!==run || record.data.version!==canvas.version
+          || (canvas.graph_id && record.data.graph_id!==canvas.graph_id)
+          || identityWarnings(canvas,record.data).some((x)=>x.endsWith('不一致')))
           warn('运行标识不符。请用“对比另一次运行”载入另一份报告。');
         else {
           setLoaded(record.data);
           reset();
-          onHistory?.(identityWarnings(canvas,record.data).length?undefined:record.history);
+          // An in-run history is useful even for summary runs without an
+          // initial checkpoint. Keep strict identity requirements for overlays.
+          onHistory?.(record.history,record.data,!identityWarnings(canvas,record.data).length);
         }
       } catch (e) {warn(String(e));}
     }}/></label>;
@@ -333,8 +337,11 @@ export function TraceExplorer({canvas,run,stale,close,display,onHistory}:{
       <tbody>{matching.slice(start,end).map(({row,sample},i)=>{
         const reads=inputs(data,row);
         return <tr key={i}>
-          <td>{row.phase} / {row.version_before!=null?row.version_before+' → ':''}{row.version} / {row.call??'未知'}</td>
-          <td>{jump(row.node,row.port,row.phase+' · v'+row.version+' · '+(sample?describeSample(data,row,sample):'聚合')+' · 实测 '+text(sample?.values??row.values))}<div>{String(row.dtype??'')} · {String(row.device??'')}</div></td>
+          <td>{row.phase} / {row.version_before!=null?row.version_before+' → ':''}{row.version} / {row.call??'未知'}
+            {row.layer!=null&&<div>层 {row.layer}</div>}{row.time!=null&&<div>t={row.time}</div>}</td>
+          <td>{jump(row.node,row.port,row.phase+' · v'+row.version+' · '+(sample?describeSample(data,row,sample):'聚合')+' · 实测 '+text(sample?.values??row.values))}
+            {onExplore&&<button type="button" onClick={()=>onExplore(row.node+'.'+row.port,row.phase)}>看波形</button>}
+            <div>{String(row.dtype??'')} · {String(row.device??'')}</div></td>
           <td>{reads.map((r,j)=><div key={j}>{jump(r.source,r.port)}{r.source_call!=null?' #'+r.source_call:''} → {r.input}</div>)}
           {!reads.length&&'无上游读取记录'}</td>
           <td>{sample?describeSample(data,row,sample):'聚合或无样本坐标'}<div>{String(row.key??'')} {String(row.position??'')} {String(row.batch_axes??'')} [{String(row.shape??'')}]</div></td>

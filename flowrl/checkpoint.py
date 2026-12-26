@@ -192,6 +192,10 @@ def semantics(learner, reward):
                 if k not in ("freeze", "steps", "updates", "sequence", "bptt")
             }
             policy[node.id] = {**report, "params": params}
+            if node in graph.online_weights_only:
+                # RLCall supplies the online input. The owner's x may still
+                # participate in a loss and belongs in the training signature.
+                policy[node.id]["inputs"] = {}
     from .rewards import WeightedReward
 
     rule = (

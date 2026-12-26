@@ -13,6 +13,14 @@ MUJOCO_GL=egl PORT=8112 bash start.sh
 
 **看哪条连线收到了梯度**　把 FlowRLRun 的 audit 设为 full，运行后进入「运行结果与梯度」→「在画布显示梯度」。修改图后旧标记自动清除。参阅[操作说明和真实截图](docs/visual-audit.md)，了解只读对比、门控记忆、变长批和多窗口离线合批。
 
+## 可编辑循环和可微训练
+
+入口是[共享 Actor 摆杆图](docs/ActorLab.json)。导入后可直接跑一批，在「运行结果与梯度」中选择数据示波器、损失分项或连线梯度。双击 FlowRLRun 可做接线预检。已有安装更新代码后请重启后端并刷新页面。
+
+- [从空白画布搭循环](docs/differentiable.md)　复用采样 Actor，在 TorchRL 摆杆上展开多步，通过物理模型反向传播，切换完整和截断 BPTT。
+- [设计优化顺序和分批训练](docs/training.md)　拆分 Actor 与 Critic、查看损失冲突，用 `FLOWRL_DEVICE=cuda:0 bash verify.sh --tensor` 核对单卡张量采样与更新。也可将设备改为 cpu。
+- [让 Agent 排查连线](docs/agent.md)　本地静态检查、预览修改、撤销与最小上下文。可运行 `bash start.sh --agent-check docs/ActorLab.json`。
+
 ## 已有示例与历史实测
 
 - [第二轮验收表](evidence/round2/ACCEPTANCE.md)记录真实 UI、运行目录、数值对照与未覆盖范围。[独立重建项目](examples/round2/)包含 CartPole、相机、记忆、PPO、SAC、世界模型和外部模拟器。

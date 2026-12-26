@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
+import json
+from itertools import combinations
 from copy import deepcopy
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -21,6 +24,7 @@ from torchrl.objectives.value.functional import generalized_advantage_estimate
 from .models import encoder_input
 from .memory import Memory
 from . import checkpoint
+from .preflight import unavailable
 
 
 @dataclass(eq=False, repr=False)
@@ -123,6 +127,9 @@ class Graph:
             if length > min(p["capacity"], sample.params.get("steps", length)):
                 raise ValueError("RLReplay.sequence 不能超过容量或每个环境的采样步数")
         self.sample = sample
+        self.precision = sample.params.get("precision", "fp32")
+        if self.precision not in ("fp32", "bf16"):
+            raise ValueError("RLSample.precision 请选择 fp32 / bf16")
         if sample.params.get("padding", "reject") not in ("reject", "right"):
             raise ValueError("RLSample.padding 请选择 reject 或 right")
         self.steps = []
@@ -132,40 +139,43 @@ class Graph:
                 raise ValueError("优化器顺序存在环")
             if op.kind == "RLOptimize" and not op.inputs.get("loss"):
                 raise ValueError(f"{op.id}.loss 缺少标量目标")
+            for key, default in (("every", 1), ("start_at", 1), ("minibatch_envs", 0), ("repeats", 1)):
+                value = op.params.get(key, default)
+                if type(value) is not int or value < default:
+                    raise ValueError(f"{op.id}.{key} 应为不小于 {default} 的整数")
             self.steps.insert(0, op)
             end = op.inputs.get("previous")
         self.nodes = {}
         self.online = set()
         self.states = {}
         visiting = set()
+        weights_only = set()
 
         def visit(ref, online):
             op = require(ref)
+            # RLCall supplies its own x. Reading RLLayer.model registers the
+            # weights, but does not evaluate that layer's out expression.
+            model = op.kind == "RLLayer" and ref.port == "model"
             if op in visiting:
                 raise ValueError(f"{ref} 瞬时环，请使用记忆端口")
-            if online and (
-                op.kind == "RLInput"
-                and ref.port not in ("pixels", "vector", "critic", "reset", "goal")
-                or op.kind
-                in (
-                    "RLClip",
-                    "RLGAE",
-                    "RLProbability",
-                    "RLReplay",
-                    "RLImagine",
-                    "RLReturn",
-                )
-            ):
+            if online and unavailable(op.kind, ref.port):
                 raise ValueError(f"{ref} 决策时不可见，禁止使用未来信息")
             if op.kind == "RLSample" and op is not sample:
                 raise ValueError("只允许一个采样来源")
             if op.id in self.nodes:
                 if self.nodes[op.id] is not op:
                     raise ValueError("节点实例 ID 冲突 " + op.id)
-                return
-            visiting.add(op)
+                if model or op not in weights_only:
+                    return
+                # A later data use still needs a full visit in its own phase.
+                weights_only.remove(op)
             if online:
                 self.online.add(op)
+            if model:
+                weights_only.add(op)
+                self.nodes[op.id] = op
+                return
+            visiting.add(op)
             for key, v in op.inputs.items():
                 if isinstance(v, Ref):
                     visit(v, online)
@@ -175,6 +185,7 @@ class Graph:
             self.nodes[op.id] = op
 
         visit(sample["batch"], True)
+        self.online_weights_only = weights_only.copy()
 
         def goal_input(head):
             # Sharing parameters does not execute the owner's input expression.
@@ -189,7 +200,7 @@ class Graph:
                 seen.add(ref)
                 node = require(ref)
                 if node.kind == "RLInput":
-                    if head == "actor" and ref.port == "critic":
+                    if unavailable(node.kind, ref.port, head) == "privileged":
                         raise ValueError(f"不可读取 {ref}，Actor 请使用 vector，critic 仅供价值头")
                     uses_goal |= ref.port == "goal"
                 pending.extend(value for value in node.inputs.values()
@@ -201,9 +212,22 @@ class Graph:
         if self.replay:
             visit(root, False)
         visit(self.end, False)
+        # Old action probabilities and optimizer inputs must refer to the
+        # same policy. Auxiliary-only modules may still opt into train mode.
+        if any(n.kind in ("RLClip", "RLProbability") for n in self.nodes.values()):
+            for node in self.online:
+                if node.kind == "RLNetwork" and node.params.get("train_on_update") and not node.params.get("freeze"):
+                    raise ValueError(
+                        f"{node.id} 在线 PPO 请关闭 train_on_update，采样和学习必须使用相同模式。"
+                        "训练态网络可单独用于辅助损失。"
+                    )
         self.width = 0
         bindings = set()
         for op in self.nodes.values():
+            if op.kind == "RLLoop":
+                from .loops import validate_loop
+
+                validate_loop(op)
             if op.kind in ("RLGRU", "RLLSTM", "RLDelay"):
                 if op.kind == "RLLSTM" and (
                     isinstance(op.inputs.get("cell"), Ref) != ("cell_c" in op.inputs)
@@ -248,7 +272,7 @@ class Graph:
                 params=n.params,
                 inputs={
                     k: repr(v) if isinstance(v, Ref) else type(v).__name__
-                    for k, v in n.inputs.items()
+                    for k, v in n.inputs.items() if n not in weights_only
                 },
             )
             for n in self.nodes.values()
@@ -260,26 +284,33 @@ def norm(ts):
     return torch.stack(values).norm().item() if values else None
 
 
-def gae(td, p):
-    gamma, lam = p.get("gamma", 0.99), p.get("lam", 0.95)
-    if not (0 <= gamma <= 1 and 0 <= lam <= 1):
+def elapsed_discount(td, gamma):
+    """A transition of duration dt obeys gamma ** (dt / reference_dt)."""
+    if not 0 <= gamma <= 1:
         raise ValueError("gamma 和 lam 需在 [0,1]")
+    if "elapsed_ratio" not in td:
+        if "discount" in td or "trace_lambda" in td:
+            raise ValueError("缺少原始时间比 elapsed_ratio，无法重算折扣，请重新采集")
+        return gamma
+    ratio = td["elapsed_ratio"]
+    if ratio.shape != (*td.batch_size, 1):
+        raise ValueError("elapsed_ratio 应为每个样本一个时间比")
+    if "_flowrl_valid" in td:
+        ratio = ratio.masked_fill(~td["_flowrl_valid"].unsqueeze(-1), 1)
+    if not (torch.isfinite(ratio) & (ratio > 0)).all():
+        raise ValueError("实际时间与参考间隔的比值必须有限且为正")
+    return gamma**ratio
+
+
+def gae(td, p):
+    gamma = elapsed_discount(td, p.get("gamma", 0.99))
+    lam = elapsed_discount(td, p.get("lam", 0.95))
     valid = td.get("_flowrl_valid", None)
     done = td["next", "done"]
     if valid is not None:
-        # Stop the trace after the last valid transition without marking it
-        # terminated. Its own measured next value must still bootstrap.
+        # End the trace, but still bootstrap the last valid transition.
         done = done.clone()
         done[:, :-1] |= ~valid[:, 1:, None]
-    if "elapsed_ratio" in td:
-        ratio = td["elapsed_ratio"]
-        if valid is not None:
-            ratio = ratio.masked_fill(~valid.unsqueeze(-1), 1)
-        if not (torch.isfinite(ratio) & (ratio > 0)).all():
-            raise ValueError("实际时间与参考间隔的比值必须有限且为正")
-        gamma, lam = gamma**ratio, lam**ratio
-    elif "discount" in td or "trace_lambda" in td:
-        raise ValueError("缺少原始时间比 elapsed_ratio，无法重算折扣，请重新采集")
     return generalized_advantage_estimate(
         gamma,
         lam,
@@ -321,7 +352,7 @@ class _EdgeViews(list):
         super().__init__()
         self.bytes = self.dropped = 0
 
-    def capture(self, ref, consumer, key, value):
+    def capture(self, ref, consumer, key, value, meta):
         # Charge both the logical value and its retained gradient, even if the
         # input is shared. Never allocate a new autograd view past the budget.
         size = value.numel() * value.element_size() * (2 if value.requires_grad else 1)
@@ -333,7 +364,7 @@ class _EdgeViews(list):
             # Isolate fan-out instead of attributing the sum to every edge.
             value = value.view_as(value)
             value.retain_grad()
-        self.append((str(ref), f"{consumer.id}.{key}", value))
+        self.append((str(ref), f"{consumer.id}.{key}", value, meta))
         return value
 
 
@@ -348,19 +379,30 @@ class Frame:
         # A shared output may be consumed long after it was computed. Keep its
         # call number with the cached value, not the latest global counter.
         self.call_ids = {}
+        self.time = self.layer = None
         self.edge_views = None
         self.state = {}
         self.dist_cache = None
+        self.ratio_error = None
         self.parts = {}
         self.components = []
         self.actions = []
         self.gates = None
+        self.loop_fields = None
 
     def gate_formula(self, ref, cell_c=None, *, owner=None):
+        index = 0
+
         def apply(a, b, h, c=None):
+            nonlocal index
             # Each layer and time index gets its own output cache.
             frame = Frame(self.learner, self.td, self.phase)
             frame.edge_views = self.edge_views
+            if owner is not None:
+                frame.time, frame.layer = divmod(index, owner.params.get("layers", 1))
+                if self.td.ndim == 1:
+                    frame.time = self.learner.calls[self.phase, owner.id]
+                index += 1
             if c is not None:
                 frame.gates = dict(
                     zip(
@@ -394,7 +436,8 @@ class Frame:
                 with _PureDiagnostics() if guard else nullcontext():
                     outputs = self.compute(node)
                 self.call_ids[node] = self.learner.record(
-                    node, outputs, self.phase, self.td if self.gates is None else None
+                    node, outputs, self.phase, self.td if self.gates is None else None,
+                    **({"time": self.time, "layer": self.layer} if self.time is not None else {}),
                 )
                 self.cache[node] = outputs
             except (
@@ -419,7 +462,10 @@ class Frame:
             )
         result = self.cache[node][ref.port]
         if self.edge_views is not None and consumer is not None and torch.is_tensor(result):
-            return self.edge_views.capture(ref, consumer, key, result)
+            meta = dict(call=self.call_ids.get(consumer), source_call=self.call_ids[node])
+            if self.time is not None:
+                meta.update(time=self.time, layer=self.layer)
+            return self.edge_views.capture(ref, consumer, key, result, meta)
         return result
 
     def policy(self):
@@ -443,6 +489,35 @@ class Frame:
             raise ValueError(f"{ref} 价值必须是单列，收到 {v.shape}")
         return v
 
+    def probe_rng(self):
+        # Distribution samples used only to check shapes (including Monte
+        # Carlo entropy inside ClipPPOLoss) must not advance the sampler.
+        # Keep lazy parameter initialization outside this context.
+        if self.phase != "shape":
+            return nullcontext()
+        device = self.td["observation"].device
+        return torch.random.fork_rng(devices=[device] if device.type == "cuda" else [])
+
+    def measure_ratio(self, dist):
+        # Inspect the exact policy inputs in the differentiable loss frame.
+        # A second eval() pass cannot establish what the optimizer actually saw.
+        if self.phase != "learn":
+            return
+        with torch.no_grad():
+            td = self.td
+            err = dist.log_prob(td["action"]) - td["action_log_prob"]
+            if "_flowrl_valid" in td:
+                err = err[td["_flowrl_valid"]]
+            gap = err.expm1().abs().amax()
+            if not torch.isfinite(gap):
+                raise ValueError("训练前向的动作概率比非有限")
+            self.ratio_error = max(self.ratio_error or 0.0, gap.item())
+            learner = self.learner
+            if (not learner.graph.compare_policy
+                    and learner.version == getattr(learner, "rollout_version", None)
+                    and self.ratio_error > 2e-3):
+                raise ValueError(f"真实损失输入的旧动作概率比偏差 {self.ratio_error}，已阻止更新。请检查随机层或跨环境运算")
+
     def compute(self, n):
         learner, td = self.learner, self.td
         p, i, k = n.params, n.inputs, n.kind
@@ -464,6 +539,22 @@ class Frame:
         def get(key):
             return self.get(i[key], n, key)
 
+        if k == "RLPendulum":
+            from .pendulum import Dynamics
+
+            state, action = get("state"), get("action")
+            if not hasattr(learner, "pendulum"):
+                learner.pendulum = Dynamics(state.device)
+            nxt, reward = learner.pendulum(state, action)
+            return dict(next_state=nxt, reward=reward)
+        if k == "RLLoop":
+            from .loops import unroll
+
+            return unroll(self, n)
+        if k == "RLLoopFields":
+            if self.loop_fields is None:
+                raise ValueError("RLLoopFields 只能用于 RLLoop 的循环体")
+            return self.loop_fields
         if k == "RLInput":
             out = dict(
                 vector=td["observation"],
@@ -516,14 +607,24 @@ class Frame:
                 if learn_mode:
                     model.train()
                 try:
-                    if learn_mode and b == 2 and n in learner.graph.online:
+                    # eval() does not imply sample independence. BatchNorm
+                    # without running stats and custom modules may mix examples.
+                    if owner.kind == "RLNetwork" and b == 2 and n in learner.graph.online:
                         # Keep the policy causal. BatchNorm sees B, never B*T.
                         y = torch.stack([model(step.clone()) for step in x.unbind(1)], 1)
                         if y.shape[:2] != td.batch_size:
-                            raise ValueError("训练态模型必须保留批次和时间轴")
+                            raise ValueError("在线模型必须保留批次和时间轴")
                         y = y.flatten(0, 1)
                     else:
-                        y = model(x.flatten(0, b - 1).clone())
+                        # Only autocast built-in feature projections. Restore
+                        # FP32 before recurrent state, distributions and losses.
+                        xflat = x.flatten(0, b - 1).clone()
+                        if (owner.kind == "RLLayer" and kind in ("cnn", "dense", "linear")
+                                and getattr(learner, "use_bf16", False)):
+                            with torch.autocast("cuda", dtype=torch.bfloat16):
+                                y = model(xflat).float()
+                        else:
+                            y = model(xflat)
                 finally:
                     if learn_mode:
                         model.eval()
@@ -684,7 +785,10 @@ class Frame:
                 data = data[td["_flowrl_valid"]]
                 adv = data["advantage"]
             data["advantage"] = (adv - adv.mean()) / adv.std(correction=0).clamp_min(1e-6)
-            losses = learner.clip(n)(data)
+            if self.phase == "learn":
+                self.measure_ratio(learner.distribution(raw.detach()))
+            with self.probe_rng():
+                losses = learner.clip(n)(data)
             return dict(
                 policy=losses["loss_objective"],
                 value=losses["loss_critic"],
@@ -693,8 +797,10 @@ class Frame:
         if k == "RLProbability":
             learner.read_port(i["batch"], n, "batch", self.phase)
             dist = self.policy()
+            self.measure_ratio(dist)
             logp = dist.log_prob(td["action"])
-            ent = dist.entropy() if learner.discrete else -dist.log_prob(dist.rsample())
+            with self.probe_rng():
+                ent = dist.entropy() if learner.discrete else -dist.log_prob(dist.rsample())
             return dict(
                 logp=logp.unsqueeze(-1),
                 old=td["action_log_prob"].unsqueeze(-1),
@@ -751,7 +857,7 @@ class Frame:
                 )
                 self.parts[label] = term
                 self.components.append(
-                    dict(label=label, source=str(ref), target=target, weight=weight)
+                    dict(label=label, group=n.id, source=str(ref), target=target, weight=weight)
                 )
                 result = result + term * weight
             return dict(out=result)
@@ -759,7 +865,8 @@ class Frame:
             dist = learner.distribution(get("x"))
             if learner.discrete:
                 raise ValueError("重参数化需要连续动作空间")
-            a = dist.deterministic_sample if p["deterministic"] else dist.rsample()
+            with self.probe_rng():
+                a = dist.deterministic_sample if p["deterministic"] else dist.rsample()
             if self.phase == "learn" and a.requires_grad:
                 a.retain_grad()
                 self.actions.append(a)
@@ -772,7 +879,7 @@ class Frame:
                 raise ValueError(
                     f"reward、terminated 和 next 需同形，terminated 需 bool，收到 {r.shape}、{terminal.shape} {terminal.dtype}、{value.shape}"
                 )
-            return dict(out=(r + p["gamma"] * (~terminal).float() * value).detach())
+            return dict(out=(r + elapsed_discount(td, p["gamma"]) * (~terminal).float() * value).detach())
         if k == "RLImagine":
             x = get("state")
             ys, actions = [], []
@@ -816,11 +923,47 @@ def check_diagnostic_backward(loss):
         stack.extend(parent for parent, _ in node.next_functions)
 
 
+def gradient_conflicts(nets, gradients):
+    """Cosines of raw term gradients over identical parameter coordinates.
+
+    A missing branch contributes zero on its unused parameters. The direction
+    of an entirely zero gradient is undefined and must not be displayed.
+    """
+    if len(gradients) < 2:
+        return []
+    out = []
+    for name, module in nets.items():
+        params = tuple(module.parameters())
+        norms = {}
+        for key, terms in gradients.items():
+            sq = [terms[p].float().square().sum() for p in params if terms.get(p) is not None]
+            if sq:
+                norms[key] = torch.stack(sq).sum().sqrt()
+        for a, b in combinations(norms, 2):
+            denominator = norms[a] * norms[b]
+            if not denominator.isfinite() or denominator <= 0:
+                continue
+            x, y = gradients[a], gradients[b]
+            dots = [(x[p].float() * y[p].float()).sum()
+                    for p in params if x.get(p) is not None and y.get(p) is not None]
+            cosine = (torch.stack(dots).sum() / denominator).clamp(-1, 1).item() if dots else 0.
+            out.append(dict(module=name, left=a, right=b, cosine=cosine))
+    return out
+
+
 class CanvasLearner:
     """Adapter to the existing sampler, environment lifecycle and report writer."""
 
     def __init__(self, graph, cfg, sim, dest):
         self.graph, self.cfg, self.dest = graph, cfg, dest
+        self.batch_index = 0
+        self.use_bf16 = graph.precision == "bf16"
+        if self.use_bf16:
+            if not cfg.device.startswith("cuda") or not torch.cuda.is_available():
+                raise ValueError("bf16 需要原生支持 BF16 的 CUDA 设备，请改用 fp32")
+            with torch.cuda.device(cfg.device):
+                if not torch.cuda.is_bf16_supported(including_emulation=False):
+                    raise ValueError("所选 GPU 不支持原生 BF16，请选择 fp32")
         self.nets = {}
         self.names = {}
         self.clips = {}
@@ -864,7 +1007,7 @@ class CanvasLearner:
                 TanhNormal,
                 dict(low=lo[0], high=hi[0], event_dims=1),
             )
-        for node in graph.online:
+        for node in graph.online - graph.online_weights_only:
             if cfg.backend == "window" and any(
                 isinstance(ref, Ref)
                 and ref.node.kind == "RLInput"
@@ -875,6 +1018,9 @@ class CanvasLearner:
         self.build(sim)
         self.spec = checkpoint.describe(self, sim)
         self.semantics = checkpoint.semantics(self, sim.reward_fn)
+        self.graph_id = hashlib.sha256(
+            json.dumps(self.semantics, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest()
 
     def build(self, sim):
         # Resolve sizes from real reset inputs (a spec on protected windows).
@@ -922,7 +1068,6 @@ class CanvasLearner:
         )
         if sim.image is not None:
             td["next", "pixels"] = sim.image
-        dummy = torch.stack([td, td], 1)
         objectives = {}
         for op in self.graph.steps:
             if op.kind == "RLSoftUpdate":
@@ -935,7 +1080,10 @@ class CanvasLearner:
                     if key in op.inputs:
                         require(op.inputs[key], "RLTarget")
                 continue
-            f = Frame(self, dummy, "shape")
+            # Respect the actual per-objective batch bound even before the first
+            # step. In particular, do not allocate B*T*H on an imagined rollout.
+            example = td[: op.params.get("minibatch_envs") or len(td)]
+            f = Frame(self, torch.stack([example, example], 1), "shape")
             with torch.set_grad_enabled(not self.graph.forward):
                 loss = f.get(op.inputs["loss"])
             objectives[op] = loss
@@ -1075,7 +1223,7 @@ class CanvasLearner:
         )
         return call
 
-    def record(self, node, outputs, phase, td=None, *, version_before=None):
+    def record(self, node, outputs, phase, td=None, *, version_before=None, time=None, layer=None):
         if phase == "shape":
             return
         self.calls[(phase, node.id)] += 1
@@ -1096,6 +1244,8 @@ class CanvasLearner:
                 continue
             a = x.detach().float()
             metadata = {}
+            if time is not None:
+                metadata.update(time=time, layer=layer)
             if version_before is not None:
                 metadata["version_before"] = version_before
             if (
@@ -1138,7 +1288,7 @@ class CanvasLearner:
                     for j, v in enumerate(vals):
                         pos = indices[j]
                         sample = dict(
-                            env=stamp("env_id", j) if replay else pos // times,
+                            env=stamp("env_id", j) if "env_id" in stamps else pos // times,
                             time=pos % times if td.ndim == 2 else call - 1,
                             step=stamp("step_id", j),
                             episode=stamp("episode_id", j),
@@ -1508,7 +1658,48 @@ class CanvasLearner:
         ]
 
     def restore(self, path, train, *, comparison=False):
-        return checkpoint.restore(self, path, train, comparison)
+        self.batch_index = checkpoint.restore(self, path, train, comparison)
+        return self.batch_index
+
+    @torch.no_grad()
+    def _check_rollout(self, data):
+        """Check every row before the first write, keeping whole trajectories."""
+        if not any(
+            n.kind in ("RLClip", "RLProbability", "RLGAE")
+            for n in self.graph.nodes.values()
+        ):
+            return None, {}
+        width = min(
+            op.params.get("minibatch_envs") or len(data)
+            for op in self.graph.steps if op.kind == "RLOptimize"
+        )
+        maxima = {}
+        for start in range(0, len(data), width):
+            batch = data if width >= len(data) else data[start : start + width]
+            valid = batch.get("_flowrl_valid", None)
+
+            def observe(key, tensor):
+                gap = (tensor if valid is None else tensor[valid]).abs().amax()
+                maxima[key] = gap if key not in maxima else torch.maximum(maxima[key], gap)
+
+            check = Frame(self, batch, "check")
+            err = check.policy().log_prob(batch["action"]) - batch["action_log_prob"]
+            # Negative infinity would give a finite -1 after expm1.
+            observe("ratio", torch.where(err.isfinite(), err.expm1(), torch.inf))
+            if self.graph.states and self.graph.inspect and not self.graph.compare_policy:
+                observe("value", check.value() - batch["state_value"])
+                for (node, key), part in self.graph.states.items():
+                    observe(node.id + "." + key,
+                            check.state[node, key] - batch["memory_out"][..., part])
+            del check
+        errors = dict(zip(maxima, torch.stack(list(maxima.values())).tolist()))
+        ratio = errors.pop("ratio")
+        if not ratio < float("inf") or (ratio > 2e-3 and not self.graph.compare_policy):
+            raise ValueError(f"RLSample 旧动作概率比偏差 {ratio}，检查状态或随机层")
+        for port, error in errors.items():
+            if not error <= 1e-5:
+                raise ValueError(f"{port} 序列重放偏差 {error}，请检查 reset、子序列初态和非确定性算子")
+        return ratio, errors
 
     def update(self, data, _):
         if data.ndim != 2:
@@ -1516,8 +1707,6 @@ class CanvasLearner:
         data = checkpoint.prepare_padding(data, self.graph)
         valid = data.get("_flowrl_valid", None)
 
-        def real_rows(x):
-            return x if valid is None else x[valid]
         if self.buffer is not None:
             buffer = self.buffer
             if self.graph.forward or self.graph.backward or self.graph.compare_policy:
@@ -1529,43 +1718,17 @@ class CanvasLearner:
             self.read_port(self.graph.replay.inputs["batch"], self.graph.replay, "batch", "learn")
             data = self._sample_replay(buffer, data)
             self.record(self.graph.replay, {"sample": data["observation"]}, "learn", data)
-        ratio = None
-        sequence_check = {}
-        with torch.no_grad():
-            if any(
-                n.kind in ("RLClip", "RLProbability", "RLGAE")
-                for n in self.graph.nodes.values()
-            ):
-                check = Frame(self, data, "check")
-                err = real_rows(check.policy().log_prob(data["action"]) - data["action_log_prob"])
-                ratio = (err.exp() - 1).abs().max().item()
-                if not torch.isfinite(err).all() or (
-                    ratio > 2e-3 and not self.graph.compare_policy
-                ):
-                    raise ValueError(
-                        f"RLSample 旧动作概率比偏差 {ratio}，检查状态或随机层"
-                    )
-                if (
-                    self.graph.states
-                    and self.graph.inspect
-                    and not self.graph.compare_policy
-                ):
-                    sequence_check["value"] = (
-                        real_rows(check.value() - data["state_value"]).abs().max().item()
-                    )
-                    for (node, key), part in self.graph.states.items():
-                        actual = check.state[node, key]
-                        expected = data["memory_out"][..., part]
-                        sequence_check[node.id + "." + key] = (
-                            real_rows(actual - expected).abs().max().item()
-                        )
-                    for port, error in sequence_check.items():
-                        if not error <= 1e-5:
-                            raise ValueError(
-                                f"{port} 序列重放偏差 {error}，请检查 reset、子序列初态和非确定性算子"
-                            )
+        self.rollout_version = self.version
+        ratio, sequence_check = self._check_rollout(data)
         rows = []
+        trained_frames = 0
+        self.batch_index += 1
         for op in self.graph.steps:
+            every = op.params.get("every", 1)
+            start = op.params.get("start_at", 1)
+            if self.batch_index < start or (self.batch_index - start) % every:
+                rows.append(dict(id=op.id, skipped=True, start_at=start, every=every, version=self.version))
+                continue
             if op.kind == "RLSoftUpdate":
                 tau = op.params["tau"]
                 if not 0 <= tau <= 1:
@@ -1585,18 +1748,44 @@ class CanvasLearner:
                             if not self.graph.backward and not self.graph.forward:
                                 dst.lerp_(src, tau)
                             delta.append(old - dst)
+                        # Polyak average floating parameters only. Buffers
+                        # describe the latest normalization state, not parameters.
+                        if tau and not (self.graph.backward or self.graph.forward):
+                            originals = dict(source.named_buffers())
+                            for name, buffer in target.named_buffers():
+                                buffer.copy_(originals[name])
+                    if not delta:
+                        raise ValueError(f"{node.id} 软更新需要含参数的模型")
                     self.record(op, {key: delta[0]}, "soft")
                     rows.append(
                         dict(id=op.id, target=node.id, tau=tau, delta=norm(delta))
                     )
                 continue
-            for _ in range(op.params.get("repeats", 1)):
-                rows.append(self.optimize(op, data))
-        result = next(row for row in reversed(rows) if "loss" in row)
+            size = op.params.get("minibatch_envs", 0)
+            for epoch in range(1, op.params.get("repeats", 1) + 1):
+                if not (self.graph.forward or self.graph.backward):
+                    trained_frames += data.numel() if valid is None else int(valid.sum())
+                # Index environments on their own device. Never break the
+                # time axis, shuffle hidden states separately, or drop a tail.
+                if not size or size >= len(data):
+                    rows.append(self.optimize(op, data))
+                    continue
+                order = torch.randperm(len(data), device=data["observation"].device)
+                for j, indices in enumerate(order.split(size), 1):
+                    if getattr(self, "cancelled", None) and self.cancelled():
+                        raise InterruptedError("Cancelled before optimizer minibatch")
+                    mini = data[indices]
+                    row = self.optimize(op, mini)
+                    row.update(epoch=epoch, minibatch=j, environments=len(indices))
+                    rows.append(row)
+        result = next((row for row in reversed(rows) if "loss" in row), {})
         return dict(
-            loss=result["loss"],
-            grad_norm=result["norm"],
-            grad_clip=result["clip"],
+            loss=result.get("loss"),
+            grad_norm=result.get("norm"),
+            grad_clip=result.get("clip"),
+            update_frames=trained_frames,
+            optimizer_steps=sum("step" in row.get("order", ()) for row in rows),
+            precision=self.graph.precision,
             steps=rows,
             ratio_error=ratio,
             comparison_policy=self.graph.compare_policy,
@@ -1654,6 +1843,7 @@ class CanvasLearner:
             components = [
                 dict(
                     c,
+                    final=c["group"] == op.inputs["loss"].node.id,
                     raw=parts[c["label"]].item(),
                     contribution=parts[c["label"]].item() * c["weight"],
                 )
@@ -1665,6 +1855,7 @@ class CanvasLearner:
                     id=op.id,
                     version=self.version,
                     order=["forward"],
+                    ratio_error=frame.ratio_error,
                     loss=loss.item(),
                     norm=None,
                     clip=None,
@@ -1697,7 +1888,7 @@ class CanvasLearner:
                     gradients[label] = raw
             for a in frame.actions:
                 a.grad = None
-            for _, _, edge in frame.edge_views or ():
+            for _, _, edge, _meta in frame.edge_views or ():
                 if edge.requires_grad:
                     edge.grad = None
             loss.backward()
@@ -1760,12 +1951,14 @@ class CanvasLearner:
                 self.audit_bytes += file.stat().st_size
             self.record(op, {"loss": loss}, "update", version_before=version_before)
             edge_gradients = []
-            for src, dst, value in frame.edge_views or ():
+            for src, dst, value, meta in frame.edge_views or ():
                 g = norm([value.grad]) if value.requires_grad else None
                 state = ("无需梯度" if not value.requires_grad else "无路径" if g is None
                          else "零梯度" if g == 0 else "已求导")
-                edge_gradients.append(dict(source=src, target=dst, norm=g, state=state))
+                edge_gradients.append(dict(source=src, target=dst, norm=g, state=state, **meta))
             return dict(
+                conflicts=gradient_conflicts(self.nets, gradients),
+                ratio_error=frame.ratio_error,
                 edge_gradients=edge_gradients,
                 edge_gradients_partial=not detailed or bool(frame.edge_views.dropped),
                 edge_gradients_dropped=frame.edge_views.dropped if detailed else None,
@@ -1796,6 +1989,7 @@ class CanvasLearner:
         return dict(
             plan=self.graph.plan,
             trace_schema=2,
+            graph_id=self.graph_id,
             reads=self.reads,
             identity=self.identity,
             audit=self.graph.audit,

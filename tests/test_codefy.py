@@ -75,6 +75,27 @@ class CodefyIntegration(unittest.TestCase):
         self.assertIsNone(devices("cuda:0", ["cpu"]))
         self.assertIsNone(devices("cuda:0", single, editor="0"))
 
+    def test_agent_static_review(self):
+        from codefy.editor_api import agent_check_graph
+        from codefy.runner import check
+
+        doc = json.loads((ROOT / "examples/round2/P0.json").read_text())
+        run = next(n for n in doc["nodes"] if n["type"] == "FlowRLRun")
+        run["data"]["params"]["output"] = "PRIVATE-OUTPUT"
+        edge = next(e for e in doc["edges"] if e["sourceHandle"] == "vector")
+        with patch("flowrl.run") as train:
+            self.assertTrue(agent_check_graph(doc)["ok"])
+            for bad in ("next", "reward", "critic"):
+                edge["sourceHandle"] = bad
+                with self.assertRaisesRegex(ValueError, "未来信息|仅供价值头"):
+                    check(doc)
+                review = agent_check_graph(doc)
+                self.assertFalse(review["ok"])
+                self.assertNotIn("PRIVATE-OUTPUT", json.dumps(review))
+                self.assertEqual(review["issues"][0]["repair"]["sourceHandle"], "vector")
+                self.assertEqual(edge["sourceHandle"], bad)
+            train.assert_not_called()
+
     def test_graphs_and_skill(self):
         from app.core.skills.registry import active_skills
         from codefy.runner import check
@@ -119,6 +140,33 @@ class CodefyIntegration(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "load_from"):
                 FlowRLRun().execute(dict(env, load_from="other.pt"), dict(fixed_batch="batch.pt"))
             train.assert_not_called()
+
+    def test_imported_actor_lab_updates_sampling_weights(self):
+        from codefy.runner import execute
+        from codefy.agent_check import agent_check
+
+        doc = json.loads((ROOT / "docs/ActorLab.json").read_text(encoding="utf-8"))
+        self.assertFalse(agent_check(doc)["issues"])
+        run = next(n for n in doc["nodes"] if n["type"] == "FlowRLRun")
+        actor = next(n["id"] for n in doc["nodes"] if n["type"] == "RLLayer")
+        run["data"]["params"]["output"] = self.folder
+        with redirect_stdout(io.StringIO()):
+            outputs = asyncio.run(execute(doc))
+        folder = Path(outputs[run["id"]]["checkpoint"]).parent
+        result = json.loads((folder / "report.json").read_text())
+        self.assertEqual(result["canvas"]["environment_steps"], 32)
+        self.assertEqual(result["canvas"]["version"], 2)
+        for step in result["history"][0]["steps"]:
+            self.assertGreater(step["action_grad"], 0)
+            self.assertGreater(step["delta"][actor], 0)
+            self.assertEqual(set(step["delta"]), {actor})
+
+    def test_skipped_batches_have_no_fictitious_zero_loss(self):
+        from codefy.nodes.flowrl_nodes import summarize
+        rows = [{"update": 1, "reward": 1, "loss": None}]
+        result = summarize({"history": rows})
+        self.assertEqual([s["name"] for s in result["curves"]["series"]], ["reward"])
+        self.assertIsNone(json.loads(result["summary"])["last_update"]["loss"])
 
     def test_preview_uses_real_transition(self):
         graph, _ = self.document("01_preview")

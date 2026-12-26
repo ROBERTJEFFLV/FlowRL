@@ -613,6 +613,8 @@ def _run(
 
             write(dest / "plan.json", graph.plan)
             policy = CanvasLearner(graph, cfg, sim, dest)
+            policy.cancelled = cancelled
+            hardware["precision"] = graph.precision
         else:
             policy = Learner(
                 cfg,
@@ -829,26 +831,40 @@ def _run(
                 if i == 1:
                     report["sample"] = preview(data)
                 metrics = summary(data)
+                # Wall-clock rates include CPU work. Fence only at the two
+                # measurement boundaries, never inside a minibatch.
+                if cfg.device.startswith("cuda"):
+                    torch.cuda.current_stream(cfg.device).synchronize()
                 sampled = time.perf_counter()
                 if cancelled and cancelled():
                     raise InterruptedError("Cancelled before update")
                 stats = policy.update(data, loss_fn)
-                if i == 1:
+                if cfg.device.startswith("cuda"):
+                    torch.cuda.current_stream(cfg.device).synchronize()
+                    stats["cuda_peak_mib"] = torch.cuda.max_memory_allocated(cfg.device) / 2**20
+                finished = time.perf_counter()
+                if graph:
+                    stats.update(
+                        update_fps=stats["update_frames"] / max(finished - sampled, 1e-9)
+                        if stats["optimizer_steps"] else None,
+                        pipeline_fps=None if offline else metrics["frames"] / max(finished - start, 1e-9),
+                    )
+                if i == 1 or (graph and stats["optimizer_steps"] and not hardware["gradient_devices"]):
                     hardware["gradient_devices"] = verify_placement(
                         (p.grad for p in policy.params),
                         cfg.device,
                         "training gradients",
                     )
-                    hardware["loss_device"] = str(policy.loss_device)
+                    hardware["loss_device"] = str(policy.loss_device) if policy.loss_device is not None else None
                     if not hardware["gradient_devices"] and not (
-                        graph and graph.forward
+                        graph and (graph.forward or not any("loss" in s for s in stats["steps"]))
                     ):
                         raise RuntimeError("No training gradients after PPO update")
                 stats.update(
                     metrics,
                     update=offset + i,
                     sample_seconds=sampled - start,
-                    update_seconds=time.perf_counter() - sampled,
+                    update_seconds=finished - sampled,
                     sample_fps=None
                     if offline
                     else metrics["frames"] / (sampled - start),

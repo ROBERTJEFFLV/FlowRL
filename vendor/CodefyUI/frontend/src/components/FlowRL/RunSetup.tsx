@@ -1,3 +1,4 @@
+import { AgentCheck } from "./AgentCheck";
 import { useUIStore } from '../../store/uiStore';
 import { useState } from 'react';
 import ui from './RunSetup.module.css';
@@ -95,6 +96,7 @@ export function RunSetup({ scene, id }: { scene: Scene; id: string }) {
       ))}
       {!fixed && <div>{duration && '预期动作保持 ' + duration + ' · '}折扣按决策步，实时模式按经过时间折算</div>}
       {settings?.checkpoint && <div>检查点 {settings.checkpoint}</div>}
+      <AgentCheck />
     </div>
   );
 }

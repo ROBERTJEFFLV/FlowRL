@@ -33,6 +33,16 @@ def local(request: Request):
 router = APIRouter(prefix="/api/flowrl", dependencies=[Depends(local)])
 
 
+@router.post("/agent-check")
+def agent_check_graph(document: dict = Body()):
+    """Static inspection only, via the same validation path as execution."""
+    from codefy.agent_check import agent_check
+    try:
+        return agent_check(document)
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        raise HTTPException(422, "请提供完整的 Codefy 图与有效的端口定义") from exc
+
+
 @router.post("/system")
 def system():
     device = check_device(os.environ.get("FLOWRL_DEVICE", "cpu"))

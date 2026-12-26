@@ -2,6 +2,10 @@
 
 ## 当前版本
 
+- [循环和训练](docs/training.md)本轮实测限 CPU、Chromium 和 MuJoCo EGL。1,024 个并行环境的验证用 TorchRL 摆杆。单卡 CUDA 12.8、BF16、Isaac Lab、Newton 和外部窗口真机仍需各自复查。没有多卡分布式训练。历史 CUDA 用例 `--round2` 依赖 GPU 随机数和检查点，CPU 测试不能替代。
+- [RLLoop](docs/differentiable.md)支持显式状态和记忆的有限步展开。外部模拟器只提供采样。只有可微张量模型能把损失沿动力学传回动作。长展开仍受显存限制。
+- [Agent 接线预检](docs/agent.md)由本地规则实现，提供外部 Agent 可用的上下文。未内置大模型，自定义函数的行为需要实际运行核对。
+
 - 见[画布梯度和离线实验](docs/visual-audit.md)。本次使用 CPU、MuJoCo EGL 和 Chromium 回归。历史 CUDA 记录来自 Ubuntu 22.04.5 和 RTX 4070 Ti。20.04 和 24.04 未实测。Isaac 跨进程支持有限的声明式向量图，无法携带任意 Python 函数或模型。Isaac Lab 和 Newton 真实物理仍需独立验收。
 - 固定批需要采集的第一批、同目录 initial.pt、相同节点 ID 和输入规格，RLSample.updates 应为 1。旧批次缺失来源或变换信息时需重采。恢复从新回合开始，物理状态、窗口授权和脚本外部状态不会跟随恢复。
 - LSTM 支持双状态门公式，RLDelay 支持显式单步延迟。即时环仍被拒绝。连续回放要求完整的初态与来源。右侧填充仅限支持的固定批 PPO 图。自定义脚本应当无副作用，函数指纹无法核对所有外部依赖。

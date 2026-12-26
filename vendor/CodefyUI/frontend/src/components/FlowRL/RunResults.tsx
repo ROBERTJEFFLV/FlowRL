@@ -1,4 +1,5 @@
-import { paintGradients } from './GradientMap';
+import { SignalScope } from './SignalScope';
+import { instance, paintGradients } from './GradientMap';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchOutput } from '../../api/executionOutputs';
@@ -14,9 +15,11 @@ import ui from './RunResults.module.css';
 
 type RecordValue = Record<string, unknown>;
 type Stats = Record<string, number>;
-type EdgeGradient={source:string; target:string; state?:string|null; norm?:number|null};
+type EdgeGradient={source:string; target:string; layer?:number; time?:number; call?:number; source_call?:number; state?:string|null; norm?:number|null};
 interface UpdateStep extends RecordValue {
   edge_gradients?:EdgeGradient[];
+  epoch?:number; minibatch?:number; ratio_error?:number; skipped?:boolean;
+  conflicts?:{left:string;right:string;module:string;cosine:number}[];
   edge_gradients_partial?:boolean;
   id:string;
   order?:string[];
@@ -25,7 +28,7 @@ interface UpdateStep extends RecordValue {
   norm?:number;
   clipped?:number;
   paths?:Record<string,Stats>;
-  components?:{source:string;target:string;label:string;weight:number;raw:number;contribution:number}[];
+  components?:{group?:string;final?:boolean;source:string;target:string;label:string;weight:number;raw:number;contribution:number}[];
   status?:Record<string,string>;
   learning_rates?:number[];
   delta:Stats;
@@ -52,7 +55,7 @@ interface Run {
   engine?: string;
   last_update?: {
     update: number;
-    loss: number;
+    loss: number | null;
     ratio_error: number;
     grad_norm: number;
     grad_clip: number;
@@ -132,16 +135,32 @@ const statusLabel=(e:EdgeGradient)=>{
 function EdgeGradients({step,display,stale,close}:{step:UpdateStep}&LocationProps) {
   const [state,filter]=useState('');
   const [search,query]=useState('');
+  const [prefix,setPrefix]=useState('*');
+  const [layer,setLayer]=useState('');
+  const [time,setTime]=useState('');
+  const [call,setCall]=useState('');
   const edges=step.edge_gradients??[];
   if (!edges.length) return <p className={ui.note}>未采集边梯度。请使用新版 full 诊断并确认当前更新在记录上限内。</p>;
   const counts=new Map<string,number>();
   let peak=0;
   for (const edge of edges) {
+    if (statusLabel(edge)==='已求导') peak=Math.max(peak,edge.norm!);
+  }
+  const instances=[...new Set(edges.map(e=>instance(e.source)).filter(Boolean))];
+  const selected=edges.filter(e=>(prefix==='*'||(instance(e.source)===prefix && instance(e.target)===prefix))
+    && (!layer||String(e.layer)===layer) && (!time||String(e.time)===time) && (!call||String(e.call)===call));
+  for(const edge of selected) {
     const key=statusLabel(edge);
     counts.set(key,(counts.get(key)??0)+1);
-    if (key==='已求导') peak=Math.max(peak,edge.norm!);
   }
-  const visible=edges.filter(e=>(!state||state===statusLabel(e))
+  const chooser=(field:'layer'|'time'|'call',label:string,value:string,change:(v:string)=>void)=>{
+    const values=[...new Set(edges.flatMap(e=>e[field]==null?[]:[e[field]]))].sort((a,b)=>a-b);
+    return values.length>0 && <label>{label}<select value={value} onChange={e=>change(e.target.value)}>
+      <option value="">全部</option>
+      {values.map(n=><option key={n}>{n}</option>)}
+    </select></label>;
+  };
+  const visible=selected.filter(e=>(!state||state===statusLabel(e))
     && [display(e.source),display(e.target),e.source,e.target].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const locate=(path:string,edge:EdgeGradient)=>{
     const [node,port='']=path.split('.');
@@ -150,15 +169,31 @@ function EdgeGradients({step,display,stale,close}:{step:UpdateStep}&LocationProp
     return <button type="button" disabled={stale} title={path}
       onClick={()=>revealPort(node,port,close,evidence)}>{display(path)}</button>;
   };
+  const repeated=edges.some(e=>e.layer!=null||e.time!=null)
+    || new Set(edges.map(e=>JSON.stringify([e.source,e.target]))).size!==edges.length;
+  const scope=[prefix!=='*' && prefix,layer && '层 '+layer,time && 't='+time,call && '#'+call].filter(Boolean).join(' · ');
   return <details className={ui.edges} open>
     <summary>连线梯度 · 已记录 {edges.length} 条{step.edge_gradients_partial?' · 部分采样':''}</summary>
     <small>箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。</small>
+    {(instances.length>0 || repeated) && <>
+      <div className={ui.edgeTools}>
+        {!!instances.length&&<label>子图实例<select value={prefix} onChange={e=>{setPrefix(e.target.value);setCall('');setTime('');setLayer('');}}>
+          <option value="*">全部记录 · 显示主图</option>
+          <option value="">仅主图</option>
+          {instances.map(path=><option key={path} value={path}>{display(path.slice(0,-1))}</option>)}
+        </select></label>}
+        {chooser('layer','网络层',layer,setLayer)}
+        {chooser('time','时间步',time,setTime)}
+        {chooser('call','目标调用',call,setCall)}
+      </div>
+      <small>请选择实例和时间位置。层与时间步从 0 开始。重复测量无法唯一定位时，连线不着色。</small>
+    </>}
     <div className={ui.edgeTools}>
-      <button type="button" disabled={stale} onClick={()=>{
-        if (paintGradients(edges, display(step.id)+' · v'+step.version)) close();
-        else useToastStore.getState().addToast('没有可匹配的顶层连线。请核对当前图与记录，或在表中查看子图。');
+      <button type="button" disabled={stale||!selected.length} onClick={()=>{
+        if (paintGradients(selected, [display(step.id)+' · v'+step.version,scope].filter(Boolean).join(' · '),prefix==='*'?'':prefix)) close();
+        else useToastStore.getState().addToast('没有唯一匹配的连线。请检查图版本、子图实例和调用位置。');
       }}>在画布显示梯度</button>
-      <button type="button" aria-pressed={!state} onClick={()=>filter('')}>全部 {edges.length}</button>
+      <button type="button" aria-pressed={!state} onClick={()=>filter('')}>全部 {selected.length}</button>
       {[...counts].map(([key,count])=><button type="button" key={key}
         aria-pressed={state===key} onClick={()=>filter(state===key?'':key)}>{key} {count}</button>)}
       <input type="search" aria-label="筛选梯度连线" placeholder="查找节点或端口" value={search} onChange={e=>query(e.target.value)}/>
@@ -171,7 +206,11 @@ function EdgeGradients({step,display,stale,close}:{step:UpdateStep}&LocationProp
           const label=statusLabel(edge);
           const measured=label==='已求导'||label==='零梯度';
           return <tr key={i}>
-            <td>{locate(edge.source,edge)} → {locate(edge.target,edge)}</td>
+            <td>{locate(edge.source,edge)} → {locate(edge.target,edge)}
+              {repeated&&<div><small>{[
+                edge.layer!=null?'层 '+edge.layer:null, edge.time!=null?'t='+edge.time:null,
+                edge.source_call!=null?'来源 #'+edge.source_call:null,edge.call!=null?'目标 #'+edge.call:null,
+              ].filter(Boolean).join(' · ')}</small></div>}</td>
             <td><span className={ui.badge} data-state={label}>{label}</span></td>
             <td>{measured?<div className={ui.magnitude}>
               <span aria-hidden="true"><i style={{width:(peak?100*edge.norm!/peak:0)+'%'}}/></span>{show(edge.norm)}
@@ -187,16 +226,46 @@ function StepDetails({step,display,stale,close}:{step:UpdateStep}&LocationProps)
   const options=Object.keys(step.terms);
   const backward=step.order?.includes('backward');
   const write=step.order?.includes('step');
+  const parts=(final:boolean)=>step.components?.filter(c=>(c.final!==false)===final)??[];
+  const rows=(final:boolean)=><Rows cols={{source:'实际来源',target:'目标端口',raw:'原始值',weight:'权重',contribution:final?'带符号贡献':'本层局部贡献'}}
+    rows={parts(final).map(item=>({...item,source:display(item.source),target:display(item.target)}))}/>;
+  const conflicts=step.conflicts?.slice().sort((a,b)=>a.cosine-b.cosine);
   return <>
     <Grid entries={{参数版本:step.version, 总目标:step.loss, 累积真实步数:step.real_steps,
+      ...(step.epoch!=null?{训练轮次:step.epoch}:{}),
+      ...(step.minibatch!=null?{小批次:step.minibatch}:{}),
+      ...(step.ratio_error!=null?{本次损失使用的概率比最大偏差:step.ratio_error}:{}),
       ...(backward?{动作梯度:step.action_grad??'未采集',总反传裁剪前:step.norm, 裁剪后:step.clipped, 学习率:step.learning_rates}:{})}} />
     {step.components?.length ?
-      <Rows cols={{source:'实际来源',target:'目标端口',raw:'原始值',weight:'权重',contribution:'带符号贡献'}}
-        rows={step.components.map((item)=>({...item,source:display(item.source),target:display(item.target)}))}/>
+      <>{!!parts(true).length&&rows(true)}
+        {!!parts(false).length&&<details className={ui.edges}>
+          <summary>中间损失 · 各组局部权重</summary>
+          <small>仅用于核查本层求和。上层已使用这些输出，请勿再次累加。</small>
+          {rows(false)}
+        </details>}
+      </>
       : <Rows cols={{name:'分项', value:'原始值'}} rows={Object.entries(step.terms).map(([name,value])=>({name:display(name),value}))}/>}
     {!backward?<p className={ui.note}>当前步骤只计算前向。没有反传，未写入参数。</p>:<>
       {!write&&<p className={ui.note}>本次仅检查反向传播。参数未更新。</p>}
       <EdgeGradients step={step} display={display} stale={stale} close={close}/>
+      {!!conflicts?.length&&<details className={ui.edges}>
+        <summary>损失梯度方向 · {conflicts.filter(c=>c.cosine<0).length} 对夹角大于 90°</summary>
+        <small>比较同一参数模块内两项原始损失的梯度，未乘权重。负值表示方向相反，负权重会改变实际方向。</small>
+        <div className={ui.table+' '+ui.edgeTable}>
+          <table><thead><tr><th>参数模块</th><th>原始损失对</th><th>方向余弦</th></tr></thead>
+            <tbody>{conflicts.map((c,i)=><tr key={i}>
+              <td>{display(c.module)}</td><td>{display(c.left)} ↔ {display(c.right)}</td>
+              <td><div className={ui.magnitude}>
+                <span className={ui.cosine} aria-hidden="true"><i style={{
+                  width:Math.min(50,50*Math.abs(c.cosine))+'%',
+                  marginLeft:Math.max(0,50+50*Math.min(0,c.cosine))+'%',
+                  background:c.cosine<0?'var(--status-warning)':'var(--status-success)',
+                }}/></span>{show(c.cosine)}
+              </div></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>}
       <h3>参数模块</h3>
       <label>梯度分项 <select value={term} onChange={(e)=>pick(e.target.value)}>
         <option value="">全部损失</option>
@@ -304,17 +373,28 @@ const isObject=(v:unknown):v is RecordValue=>v!=null&&typeof v==='object'&&!Arra
 function diagnosticUpdates(raw:unknown):Update[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((u):u is Update=>isObject(u) && Number.isSafeInteger(u.update)
-    && Number.isFinite(u.loss) && Array.isArray(u.steps) && u.steps.length>0
+    && Array.isArray(u.steps) && u.steps.length>0
+    && (Number.isFinite(u.loss) || u.loss===null && u.steps.every(step =>
+      isObject(step) && (step.skipped===true || (step.order==null && typeof step.target==='string'))))
     && u.steps.every(step=>isObject(step) && typeof step.id==='string' && (
-      step.order==null ? typeof step.target==='string' :
+      step.skipped===true ? true : step.order==null ? typeof step.target==='string' :
       Array.isArray(step.order) && step.order.every(x=>typeof x==='string') &&
       isObject(step.terms) && isObject(step.delta) &&
       (step.components==null || Array.isArray(step.components) && step.components.every(c=>
         typeof c?.source==='string' && typeof c.target==='string')) &&
       (step.edge_gradients==null || Array.isArray(step.edge_gradients) && step.edge_gradients.every(e=>
-        typeof e?.source==='string' && typeof e.target==='string' && (e.norm==null||Number.isFinite(e.norm)))) &&
+        typeof e?.source==='string' && typeof e.target==='string' && (e.norm==null||Number.isFinite(e.norm))
+        && [e.time,e.layer,e.call,e.source_call].every(x=>x==null||Number.isSafeInteger(x)))) &&
+      (step.conflicts==null || Array.isArray(step.conflicts) && step.conflicts.every(c=>
+        typeof c?.module==='string' && typeof c.left==='string' && typeof c.right==='string' && Number.isFinite(c.cosine))) &&
       (step.paths==null || isObject(step.paths) && Object.values(step.paths).every(isObject))
     )));
+}
+
+function skippedBatch(update:Update) {
+  if (update.loss!==null || !update.steps?.length) return '';
+  if (update.steps.every(step=>step.skipped)) return '按调度跳过';
+  return update.steps.every(step=>step.skipped || (!step.order && typeof step.target==='string')) ? '仅软更新' : '';
 }
 
 const intents={
@@ -325,13 +405,18 @@ const intents={
   train:'在线训练',
 };
 
-function Panel({ id, run, close }: { id: string; run: string; close: () => void }) {
+export function ProbeDialog({id,run,close,source}:{id:string;run:string;close:()=>void;source:string}) {
+  return createPortal(<Panel key={run} id={id} run={run} close={close} probe={source}/>,document.body);
+}
+
+function Panel({ id, run, close, probe }: { id: string; run: string; close: () => void; probe?:string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const tab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId))!;
   const serialize = useTabStore((s) => s.getSerializedGraph);
   const stale = !tab.flowrlSubmitted || tab.flowrlSubmitted !== runVersion(serialize());
-  const nodes = tab.nodes;
-  const scene = { nodes, edges: tab.edges ?? [], readOnly: true, graphDevice: tab.graphDevice };
+  const root = tab.subgraphStack?.[0] ?? tab;
+  const nodes = root.nodes;
+  const scene = { nodes, edges: root.edges ?? [], readOnly: true, graphDevice: tab.graphDevice };
   const reward = upstream(scene,id,'reward_fn');
   const externalCheckpoint = upstream(scene,id,'load_from');
   const display = (source: string):string => {
@@ -363,7 +448,12 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
   const [visitedTrace,visitTrace]=useState(false);
   const [history,setHistory]=useState<Update[]>([]);
   const [batch,selectBatch]=useState(-1);
-  const loadHistory=(raw:unknown)=>{
+  const [scope,setScope]=useState<{port?:string;phase?:string}>({port:probe});
+  const [fullTrace,setFullTrace]=useState<CanvasTrace>();
+  const [trustedHistory,setTrustedHistory]=useState(false);
+  const loadHistory=(raw:unknown,trace:CanvasTrace,trusted:boolean)=>{
+    setFullTrace(trace);
+    setTrustedHistory(trusted);
     const updates=diagnosticUpdates(raw);
     setHistory(updates);
     selectBatch(updates.length-1);
@@ -378,7 +468,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
       .then(([report, sample]) => {
         if (!stop) {
           set({ report, sample });
-          select(report.last_update ? '训练与梯度' : '样本与奖励');
+          select(probe && report.canvas ? '数据示波器' : report.last_update ? '训练与梯度' : '样本与奖励');
         }
       })
       .catch((e) => {
@@ -387,7 +477,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
     return () => {
       stop = true;
     };
-  }, [id, run, failure]);
+  }, [id, run, failure,probe]);
   const report = data?.report,
     last = history[batch]??report?.last_update,
     seq = report?.last_update?.sequence;
@@ -450,7 +540,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
           <nav className={ui.tabs} aria-label="结果视图">
             {[
               ...(last ? ['训练与梯度'] : []),
-              ...(report.canvas ? ['执行图','追踪与对比'] : []),
+              ...(report.canvas ? ['执行图','数据示波器','追踪与对比'] : []),
               '运行配置',
               ...(seq ? ['GRU 序列'] : []),
               '样本与奖励',
@@ -469,8 +559,12 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
           </>}
           {visitedTrace && report.canvas && <div hidden={page!=='追踪与对比'}>
             {!!history.length&&<button type="button" onClick={()=>select('训练与梯度')}>查看已载入的 {history.length} 批训练记录</button>}
-            <TraceExplorer canvas={report.canvas} run={report.run_dir} stale={stale} close={close} display={display} onHistory={loadHistory}/>
+            <TraceExplorer canvas={report.canvas} run={report.run_dir} stale={stale} close={close} display={display} onHistory={loadHistory}
+              onExplore={(port,phase)=>{setScope({port,phase});select('数据示波器');}}/>
           </div>}
+          {page==='数据示波器'&&report.canvas&&<SignalScope data={fullTrace??report.canvas}
+            stale={stale || (!!fullTrace&&!trustedHistory)} display={display} close={close} initial={scope.port} initialPhase={scope.phase}
+            openTrace={()=>{select('追踪与对比');visitTrace(true);}}/>}
           {page === '执行图' && report.canvas && (
             <>
               {report.canvas.partial && <p>此处只展示部分记录。完整数据请查看结果目录的 execution.json。</p>}
@@ -491,7 +585,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
             <>
               {!!history.length?<div className={ui.paging}>
                 <label>查看批次 <select value={batch} onChange={e=>selectBatch(Number(e.target.value))}>
-                  {history.map((u,i)=><option key={i} value={i}>更新 {u.update} · 损失 {show(u.loss)}</option>)}
+                  {history.map((u,i)=><option key={i} value={i}>更新 {u.update} · {skippedBatch(u)||'损失 '+show(u.loss)}</option>)}
                 </select></label>
                 <small>本次报告中的历史记录 · 只读</small>
                 <button type="button" disabled={batch<=0} onClick={()=>selectBatch(batch-1)}>上一批</button>
@@ -500,9 +594,13 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               <Grid
                 entries={{
                   更新: last.update,
-                  总损失: last.loss,
-                  初始概率比最大误差: last.ratio_error,
-                  裁剪前梯度: noBackward?'未反传':last.grad_norm??'未采集',
+                  总损失: skippedBatch(last)||last.loss,
+                  重放概率比最大误差: last.ratio_error??'未采集',
+                  ...(last.optimizer_steps!=null?{优化步数:last.optimizer_steps}:{}),
+                  ...(last.update_fps!=null?{'更新吞吐量（帧/秒）':last.update_fps}:{}),
+                  ...(last.pipeline_fps!=null?{'端到端吞吐量（帧/秒）':last.pipeline_fps}:{}),
+                  ...(last.cuda_peak_mib!=null?{'显存峰值（MiB）':last.cuda_peak_mib}:{}),
+                  裁剪前梯度: noBackward||skippedBatch(last)?'未反传':last.grad_norm??'未采集',
                   采样毫秒: last.sample_seconds==null?'未采集':last.sample_seconds * 1000,
                   更新毫秒: last.update_seconds==null?'未采集':last.update_seconds * 1000,
                   回合结束: last.terminated,
@@ -516,8 +614,8 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               )}
               {last.steps ? last.steps.map((step, index) => (
                 <section key={batch+'-'+index} className={ui.step}>
-                  <h3>{step.order ? step.order.join(' → ') : '目标网络软更新'} · {display(step.id)}</h3>
-                  {step.order ? <StepDetails step={step} display={display} stale={stale} close={close}/> : <Grid entries={step}/>}
+                  <h3>{step.skipped ? '按调度跳过' : step.order ? step.order.join(' → ') : '目标网络软更新'} · {display(step.id)}</h3>
+                  {step.order && !step.skipped ? <StepDetails step={step} display={display} stale={stale||(!!history.length&&!trustedHistory)} close={close}/> : <Grid entries={step}/>}
                 </section>
               )) : last.gradients ? (
                 <>

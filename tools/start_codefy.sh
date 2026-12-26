@@ -25,10 +25,10 @@ export CODEFYUI_DATA_FILES_DIR="$DATA/files"
 export CODEFYUI_USER_PRESETS_DIR="$DATA/presets"
 mkdir -p "$DATA"/{graphs,models,images,media,files,presets}
 case "${1:-}" in
-  --validate|--run) exec "$PY" -m codefy.runner "$@" ;;
+  --validate|--agent-check|--run) exec "$PY" -m codefy.runner "$@" ;;
   --test) export FLOWRL_DEVICE=cpu; exec "$PY" -m unittest discover -s "$ROOT/tests" -p test_codefy.py -v ;;
   '') ;;
-  *) echo '用法  bash tools/start_codefy.sh [--validate GRAPH... | --run GRAPH | --test]' >&2; exit 2 ;;
+  *) echo '用法  bash tools/start_codefy.sh [--validate GRAPH... | --agent-check GRAPH | --run GRAPH | --test]' >&2; exit 2 ;;
 esac
 if [[ ! -f "$CF/frontend/dist/index.html" ]]; then
   echo '前端尚未构建，请先运行 bash tools/install_codefy.sh' >&2

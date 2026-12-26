@@ -80,7 +80,7 @@ class FlowRLEnv(_Settings):
             ),
             field(
                 "env_id",
-                "任务 ID，如 ALE/Breakout-v5、CartPole-v1",
+                "任务 ID，如 CartPole-v1、ALE/Breakout-v5。TorchRL-Pendulum-v0 支持 CPU/GPU 张量并行，workers 选 serial。",
                 visible_when=native,
             ),
             field("num_envs", "并行环境数", min_value=1, visible_when=native),
@@ -496,7 +496,7 @@ def summarize(report):
                     "custom_loss",
                     "aux_loss",
                 )
-                if any(name in r for r in rows)
+                if any(r.get(name) is not None for r in rows)
             ],
         }
     return result
@@ -840,6 +840,11 @@ class FlowRLRun(BaseNode):
                     if row.get(k) is not None:
                         context.log_metric(k, row[k], last)
             if progress_callback:
+                if row.get("loss") is None:
+                    synced = any("target" in step for step in row.get("steps", []))
+                    note = "仅同步目标网络" if synced else "按调度跳过优化"
+                    progress_callback({"text": f"第 {last} 批 · {note}"})
+                    return
                 progress_callback(
                     {
                         "event": "epoch",

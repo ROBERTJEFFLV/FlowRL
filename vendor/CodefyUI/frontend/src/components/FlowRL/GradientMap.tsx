@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useTabStore } from '../../store/tabStore';
+import { runNodePrefix } from '../../utils/subgraph';
 import { runVersion } from '../../utils/flowrlRun';
 import ui from './RunResults.module.css';
 
@@ -20,18 +21,19 @@ function clear() {
 
 // Only overlay unambiguous measured edges, never infer a value from neighbouring
 // nodes. A port pair can occur multiple times inside a recurrent or shared call.
-export function measuredLines(edges: Line[], rows: Row[]) {
+export function measuredLines(edges: Line[], rows: Row[], prefix='') {
   const key = (a: string, b: string) => JSON.stringify([a, b]);
   const single = new Map<string, Row | null>();
   let peak = 0;
   for (const r of rows) {
+    if (instance(r.source) !== prefix || instance(r.target) !== prefix) continue;
     const k = key(r.source, r.target);
     single.set(k, single.has(k) ? null : r);
     if (Number.isFinite(r.norm)) peak = Math.max(peak, r.norm!);
   }
   const lines = new Map<string, Ink>();
   for (const edge of edges) {
-    const row = single.get(key(edge.source + '.' + edge.sourceHandle, edge.target + '.' + edge.targetHandle));
+    const row = single.get(key(prefix + edge.source + '.' + edge.sourceHandle, prefix + edge.target + '.' + edge.targetHandle));
     if (!row) continue;
     const n = row.norm;
     const style: CSSProperties = { strokeWidth: 2 };
@@ -53,18 +55,35 @@ export function measuredLines(edges: Line[], rows: Row[]) {
   return lines;
 }
 
-export function paintGradients(rows: Row[], name: string) {
+export const instance = (port:string) => port.slice(0,port.lastIndexOf('/')+1);
+
+export function openInstance(path:string[]) {
+  const store=useTabStore.getState();
+  const stack=store.getActiveTab().subgraphStack ?? [];
+  let common=0;
+  while (common<stack.length && path[common]===stack[common].instanceId) common++;
+  for (let pos=common;pos<stack.length;pos++) store.exitSubgraph();
+  for (const id of path.slice(common)) {
+    if (!store.enterSubgraph(id)) return false;
+  }
+  return true;
+}
+
+export function paintGradients(rows: Row[], name: string, prefix='') {
   clear();
   const state = useTabStore.getState();
   const tab = state.tabs.find(t => t.id === state.activeTabId);
   if (!tab?.flowrlSubmitted || tab.flowrlSubmitted !== runVersion(state.getSerializedGraph())) return false;
-  const lines = measuredLines(tab.edges, rows);
+  if (!openInstance(prefix.split('/').filter(Boolean))) return false;
+  const target=useTabStore.getState().getActiveTab();
+  if (runNodePrefix(target.subgraphStack)!==prefix) return false;
+  const lines = measuredLines(target.edges, rows, prefix);
   if (!lines.size) return false;
   useGradientMap.setState({ name, lines, total: rows.length });
   stop = useTabStore.subscribe((next, prev) => {
     if (next.tabs === prev.tabs && next.activeTabId === prev.activeTabId) return;
     const current = next.tabs.find(t => t.id === next.activeTabId);
-    if (!current || current.id !== tab.id || current.lastRunId !== tab.lastRunId ||
+    if (!current || runNodePrefix(current.subgraphStack)!==prefix || current.id !== tab.id || current.lastRunId !== tab.lastRunId ||
         current.flowrlSubmitted !== tab.flowrlSubmitted ||
         current.flowrlSubmitted !== runVersion(next.getSerializedGraph())) clear();
   });

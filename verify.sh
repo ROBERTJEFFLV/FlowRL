@@ -10,6 +10,11 @@ trap 'rm -rf -- "$sandbox"' EXIT
 export FLOWRL_CODEFY_DATA="$sandbox/user"
 export PYTHONNOUSERSITE=1
 case "${1:-}" in
+  --tensor)
+    export FLOWRL_DEVICE="${FLOWRL_DEVICE:-cuda:0}"
+    "$FLOWRL_PYTHON" -m flowrl doctor --device "$FLOWRL_DEVICE"
+    FLOWRL_SCALE_TEST=1 "$FLOWRL_PYTHON" -m pytest -q -s tests/test_tensor_training.py -k tensor_scale
+    exit 0 ;;
   --round2)
     export FLOWRL_CHECK_OUTPUT="$sandbox"
     "$FLOWRL_PYTHON" tests/check_execution.py --round2
@@ -52,7 +57,7 @@ case "${1:-}" in
     "$FLOWRL_PYTHON" -m examples.behavior_clone
     echo '基本验证完成。Isaac Lab 和相机可选验证见 README.md。'
     exit 0 ;;
-  *) echo '用法 bash verify.sh [--cuda | --isaac | --camera | --round2]' >&2; exit 2 ;;
+  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2]' >&2; exit 2 ;;
 esac
 "$FLOWRL_PYTHON" - "$graph" "$sandbox" <<'PY'
 import json,sys

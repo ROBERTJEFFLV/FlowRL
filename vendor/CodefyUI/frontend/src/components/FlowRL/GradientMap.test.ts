@@ -16,3 +16,15 @@ it('keeps a detached branch distinct from zero and ignores ambiguous measurement
   expect(result.get('actor')!.style.strokeWidth).toBe(6);
   expect(result.get('value')!.style.strokeDasharray).not.toBe(result.get('zero')!.style.strokeDasharray);
 });
+
+it('never paints one subgraph copy with an identically named path in another',()=>{
+  const edges = [{id:'edge',source:'a',target:'b',sourceHandle:'y',targetHandle:'x'}];
+  const rows = [
+    {source:'one/cell/a.y',target:'one/cell/b.x',norm:0.3,state:'已求导'},
+    {source:'two/cell/a.y',target:'two/cell/b.x',norm:null,state:'无路径'},
+  ];
+  expect(measuredLines(edges,rows).size).toBe(0);
+  expect(measuredLines(edges,rows,'one/cell/').get('edge')!.label).toContain('0.3');
+  expect(measuredLines(edges,rows,'two/cell/').get('edge')!.label).toBe('无路径');
+  expect(measuredLines(edges,[...rows,rows[0]],'one/cell/').size).toBe(0);
+});

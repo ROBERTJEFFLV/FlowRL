@@ -39,6 +39,28 @@ def exercise(tab, url, out):
     original = report(run)["history"][0]["steps"]
     assert len(original) == 2
     s.arrange()
+    source = s.node("RLInput").get_attribute("data-id") + ".vector"
+    s.button("运行结果与梯度").click()
+    s.hit("追踪与对比")
+    s.dialog.get_by_label("载入本次完整报告").set_input_files(
+        str(run.resolve() / "report.json")
+    )
+    expect(s.dialog.get_by_text("本次报告已载入", exact=True)).to_be_visible()
+    s.hit("数据示波器")
+    scope = s.dialog.get_by_role("region", name="连线数据示波器")
+    scope.get_by_role("combobox", name="输出端口").select_option(source)
+    scope.get_by_role("combobox", name="阶段").select_option("collect")
+    expect(scope.get_by_role("img", name="分量随时间步的变化")).to_be_visible()
+    cursor = scope.get_by_role("slider", name="示波器游标")
+    expect(cursor).to_have_attribute("max", "7")
+    scope.get_by_role("button", name="后一点").click()
+    expect(cursor).to_have_value("1")
+    s.shot("scope-wave")
+    scope.get_by_role("button", name="分布").click()
+    expect(scope.get_by_role("img", name="窗口内分量值分布")).to_be_visible()
+    s.shot("scope-histogram")
+    s.hit("关闭结果")
+    s.pause(300)
     ids = [s.node(k).get_attribute("data-id") for k in ("Shared", "Actor", "Critic")]
     s.finish("P0")
     export = out / "P0.json"

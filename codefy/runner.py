@@ -64,9 +64,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--run", type=Path)
+    group.add_argument("--agent-check", type=Path, help="Read-only static review, JSON output")
     group.add_argument("--validate", type=Path, nargs="+")
     args = parser.parse_args()
     initialize_runtime()
+    if args.agent_check:
+        from codefy.agent_check import agent_check
+
+        result = agent_check(load_graph_document(args.agent_check))
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        sys.exit(0 if result["ok"] else 1)
     if args.validate:
         for path in args.validate:
             check(load_graph_document(path))

@@ -6,6 +6,7 @@ import copy
 import functools
 import inspect
 import logging
+import os
 import threading
 import traceback
 from collections import defaultdict, deque
@@ -2024,6 +2025,11 @@ def validate_graph(
             "cycle", describe_cycle(cycle), node_id=cycle[0], path=list(cycle),
         ))
 
+    if os.getenv("FLOWRL_EDITOR") == "1" and any(n.get("type") == "FlowRLRun" for n in nodes):
+        # The CLI, editor and agent must inspect the same expanded, bypass-resolved graph.
+        from flowrl.preflight import findings
+        for issue in findings(nodes, edges, executable=executable_node_ids):
+            errors.append(validation_issue(issue.pop("code"), issue.pop("message"), **issue))
     return errors
 
 

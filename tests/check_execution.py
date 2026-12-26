@@ -94,11 +94,33 @@ def compare(graph_file, run):
     for p in plan:
         if p["op"] != "RLOptimize":
             continue
-        expected = updates * p["params"]["repeats"]
-        rows = [
-            s for row in report["history"] for s in row["steps"] if s["id"] == p["id"]
-        ]
-        assert counts["update", p["id"]] == len(rows) == expected
+        period = p["params"].get("every", 1)
+        start = p["params"].get("start_at", 1)
+        assert period > 0 and start > 0
+        mini = p["params"].get("minibatch_envs", 0)
+        replay = next((n for n in plan if n["op"] == "RLReplay"), None)
+        size = replay["params"]["size"] if replay else report["config"]["num_envs"]
+        chunks = (size + mini - 1) // mini if mini else 1
+        repeats = p["params"].get("repeats", 1)
+        expected = max(0, (updates - start) // period + 1) * repeats * chunks
+        assert len(report["history"]) == updates, "逐批校验要求完整训练历史"
+        rows = []
+        for n, event in enumerate(report["history"], 1):
+            local = [s for s in event["steps"] if s["id"] == p["id"]]
+            if n < start or (n - start) % period:
+                assert len(local) == 1 and local[0].get("skipped") is True
+                continue
+            assert len(local) == repeats * chunks
+            if chunks > 1:
+                assert [
+                    (s["epoch"], s["minibatch"], s["environments"]) for s in local
+                ] == [
+                    (epoch + 1, j + 1, min(mini, size - j * mini))
+                    for epoch in range(repeats)
+                    for j in range(chunks)
+                ]
+            rows.extend(local)
+        assert counts.get(("update", p["id"]), 0) == len(rows) == expected
         for s in rows:
             assert s["order"] == ["zero_grad", "backward", "clip", "step"]
             assert (
@@ -151,7 +173,9 @@ def detailed(graph, actual):
         used[e["source"]].add(e["sourceHandle"])
     (sample,) = [n for n in types if types[n] == "RLSample"]
     (run,) = [n for n in types if types[n] == "FlowRLRun"]
-    assert params[sample]["updates"] == 1 and not actual.get("offline")
+    assert params[sample]["updates"] == 1 and not actual.get("offline"), (
+        "逐端口独立核验范围仅限单批在线训练"
+    )
     steps = params[sample]["steps"]
     root = incoming[run]["rollout"][0]
     train_steps = (
@@ -160,6 +184,8 @@ def detailed(graph, actual):
     counts = Counter()
     required, outputs = Counter(), set()
     virtual = Counter()
+    loop_owner, inner_time = object(), object()
+    loop_calls = {}
 
     def emit(phase, node, version, ports=None):
         kind = types[node]
@@ -171,6 +197,14 @@ def detailed(graph, actual):
                 ports.append("pixels")
                 if phase in ("learn", "check"):
                     ports.append("next_pixels")
+        elif kind == "RLLoop":
+            ports = ["final", "states"]
+            if "initial_memory" in incoming[node]:
+                ports.append("memory")
+            if "action" in incoming[node]:
+                ports.append("actions")
+            if "cost" in incoming[node]:
+                ports.extend(("costs", "loss"))
         elif ports is None:
             ports = {
                 "RLSample": ("action", "logp", "value"),
@@ -179,6 +213,7 @@ def detailed(graph, actual):
                 "RLProbability": ("logp", "old", "value", "entropy"),
                 "RLGAE": ("advantage", "target"),
                 "RLImagine": ("states", "actions"),
+                "RLPendulum": ("next_state", "reward"),
                 "RLAction": ("action", "logp"),
                 "RLDelay": ("y", "h_out"),
                 "RLGRU": ("y", "h_out"),
@@ -238,8 +273,38 @@ def detailed(graph, actual):
     def visit(node, phase, version, cache):
         if node in cache:
             return cache[node]
-        call = cache[node] = emit(phase, node, version)
         kind = types[node]
+        ports = None
+        if kind == "RLLoopFields":
+            outer = incoming[cache[loop_owner]]
+            ports = ["state", "index"]
+            for key, port in (
+                ("context", "context"),
+                ("controls", "control"),
+                ("initial_memory", "memory"),
+            ):
+                if key in outer:
+                    ports.append(port)
+        call = cache[node] = emit(phase, node, version, ports)
+        if loop_owner in cache:
+            loop_calls[phase, node, call] = cache[inner_time]
+        if kind == "RLLoop":
+            for key in ("initial", "initial_memory", "context", "controls"):
+                if key in incoming[node]:
+                    need(phase, node, key, version, call, cache)
+            for t in range(params[node].get("horizon", 3)):
+                body = {loop_owner: node, inner_time: t}
+                for key in (
+                    "valid",
+                    "reset",
+                    "next_state",
+                    "next_memory",
+                    "action",
+                    "cost",
+                ):
+                    if key in incoming[node]:
+                        need(phase, node, key, version, call, body)
+            return call
         for key, (_, port) in incoming[node].items():
             if port in ("model", "step", "group") or key in (
                 "fn",
@@ -311,6 +376,9 @@ def detailed(graph, actual):
         rows = selection.get("samples", [])
         length = params[root].get("sequence", 1)
         size = params[root]["size"]
+        assert not any(
+            0 < p.get("minibatch_envs", 0) < size for p in params.values()
+        ), "回放来源校验需要完整批，暂不支持回放后再按环境打乱分批"
         assert selection["shape"][:2] == [size, length]
         assert len(rows) == min(16, size * length), "回放来源缺失"
         for j, row in enumerate(rows):
@@ -359,12 +427,21 @@ def detailed(graph, actual):
         step = incoming[step].get("previous", (None,))[0]
     v = 0
     for op in reversed(ops):
+        if params[op].get("start_at", 1) > 1:
+            continue
         if types[op] == "RLSoftUpdate":
             for key in ("target", "second"):
                 if key in incoming[op]:
                     emit("soft", op, v, (key,))
             continue
-        for _ in range(params[op].get("repeats", 1)):
+        mini = params[op].get("minibatch_envs", 0)
+        size = (
+            params[root]["size"]
+            if types[root] == "RLReplay"
+            else actual["environment_steps"] // steps
+        )
+        chunks = (size + mini - 1) // mini if mini else 1
+        for _ in range(params[op].get("repeats", 1) * chunks):
             call = emit("update", op, v + 1)
             need("learn", op, "loss", v, call, {})
             v += 1
@@ -386,6 +463,11 @@ def detailed(graph, actual):
         assert (
             type(t["call"]) is int and type(t["version"]) is int and key not in seen
         ), ("重复或无效输出", key)
+        if key[:3] in loop_calls:
+            assert (t.get("time"), t.get("layer")) == (loop_calls[key[:3]], 0), (
+                "循环步或层号不符",
+                key,
+            )
         if schema >= 2 and t["phase"] == "update":
             assert t.get("version_before") == t["version"] - 1, ("更新前版本", key)
         seen.add(key)
@@ -583,7 +665,9 @@ def round2():
 
     dest = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", "runs/check-round2"))
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / "execution-check.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
+    (dest / "execution-check.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":
