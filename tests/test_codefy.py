@@ -1,0 +1,162 @@
+"""Native, optional CodefyUI integration. Run with tools/start_codefy.sh --test."""
+
+import asyncio
+from contextlib import redirect_stdout
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import torch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GRAPHS = ROOT / "codefy" / "graphs"
+CODEFY_ENABLED = os.environ.get("CODEFYUI_CUSTOM_NODES_DIR") == str(ROOT / "codefy" / "nodes")
+
+
+@unittest.skipUnless(CODEFY_ENABLED, "Run bash tools/start_codefy.sh --test for native integration")
+class CodefyIntegration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from app.core.runtime import initialize_runtime
+        initialize_runtime()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = tmp.name
+
+    def document(self, name):
+        graph = json.loads((GRAPHS / (name + ".json")).read_text(encoding="utf-8"))
+        params = {n["id"]: n["data"]["params"] for n in graph["nodes"] if n["type"] != "note"}
+        params["run"].update(output=self.folder, eval_steps=4)
+        params["ppo"].update(steps=8, updates=1, epochs=1)
+        return graph, params
+
+    def execute(self, graph):
+        from codefy.runner import execute
+        with redirect_stdout(io.StringIO()):
+            outputs = asyncio.run(execute(graph))
+        return outputs["run"]
+
+    def test_device_for_new_editor(self):
+        from app.api import routes_system
+
+        def devices(requested, values, editor="1"):
+            listing = {"default": "cuda", "devices": [{"value": v, "available": True} for v in values]}
+            with patch.dict(os.environ, FLOWRL_EDITOR=editor, FLOWRL_DEVICE=requested), \
+                    patch.object(routes_system, "describe_accelerator", return_value=listing), \
+                    patch.object(routes_system, "probe_devices", return_value=[]):
+                return asyncio.run(routes_system.list_devices()).get("initial_device")
+
+        single = ["cpu", "cuda"]
+        self.assertEqual(devices("cuda:0", single), "cuda")
+        self.assertEqual(devices("cpu", single), "cpu")
+        self.assertEqual(devices("cuda:0", [*single, "cuda:0", "cuda:1"]), "cuda:0")
+        self.assertEqual(devices("cuda:1", [*single, "cuda:0", "cuda:1"]), "cuda:1")
+        self.assertIsNone(devices("cuda:1", single))
+        self.assertIsNone(devices("cuda:0", ["cpu"]))
+        self.assertIsNone(devices("cuda:0", single, editor="0"))
+
+    def test_graphs_and_skill(self):
+        from app.core.skills.registry import active_skills
+        from codefy.runner import check
+        paths = list(GRAPHS.glob("*.json"))
+        self.assertGreaterEqual(len(paths), 6)
+        for path in paths:
+            with self.subTest(path=path.name):
+                check(json.loads(path.read_text(encoding="utf-8")))
+        self.assertIn("flowrl", [s.parsed.name for s in active_skills()])
+
+    def test_preview_uses_real_transition(self):
+        graph, _ = self.document("01_preview")
+        result = self.execute(graph)
+        row = json.loads(result["sample"])
+        self.assertEqual(len(row["observation"]), 4)
+        self.assertNotEqual(row["observation"], row["next_observation"])
+        self.assertEqual(len(row["action"]), 1)
+        self.assertEqual(result["checkpoint"], "")
+        self.assertIsNone(result["curves"])
+        self.assertIsNone(result["camera"])
+        self.assertEqual(json.loads(result["summary"])["raw_actor_outputs"], 2)
+
+    def test_native_subgraphs_script_gradients_and_evaluation(self):
+        graph, params = self.document("03_custom")
+        result = self.execute(graph)
+        sample = json.loads(result["sample"])
+        last = json.loads(result["summary"])["last_update"]
+        expected = sample["env_reward"] + sample["tracking"] - .01 * sample["action"][0]**2
+        self.assertAlmostEqual(sample["reward"], expected, places=5)
+        self.assertGreater(last["custom_loss"], 0)
+        self.assertGreater(last["grad_norm"], 0)
+        self.assertLess(last["ratio_error"], 1e-4)
+        series = {row["name"]: row["points"] for row in result["curves"]["series"]}
+        for name in ("reward", "env_reward", "tracking", "loss", "custom_loss"):
+            self.assertEqual(series[name][0], [1, last[name]])
+        self.assertTrue(Path(result["checkpoint"]).is_file())
+        snapshot = Path(result["checkpoint"]).with_name("graph.json")
+        self.assertEqual(json.loads(snapshot.read_text(encoding="utf-8")), graph)
+        params["run"].update(mode="eval", checkpoint=result["checkpoint"])
+        evaluated = self.execute(graph)
+        self.assertIsNone(evaluated["curves"])
+        restored = json.loads(evaluated["summary"])
+        self.assertIsNone(restored["last_update"])
+        self.assertEqual(restored["evaluation"]["frames"], 4)
+
+    def test_gru_and_discrete(self):
+        for name in ["04_gru", "06_discrete"]:
+            with self.subTest(name=name):
+                doc, _ = self.document(name)
+                summary = json.loads(self.execute(doc)["summary"])
+                if name == "04_gru":
+                    self.assertIn("aux_loss", summary["last_update"])
+                else:
+                    self.assertEqual(summary["distribution"], "Categorical")
+                self.assertLess(summary["last_update"]["ratio_error"], 1e-4)
+
+    def test_model_instances_and_parameter_sharing(self):
+        from app.nodes.utility.sequential_node import SequentialModelNode
+        from flowrl.models import unique_trainable
+        graph, _ = self.document("02_mujoco")
+        params = graph["subgraphs"][0]["nodes"][0]["data"]["params"]
+        a = SequentialModelNode().build_module(params)
+        b = SequentialModelNode().build_module(params)
+        x = torch.rand(3, 5)
+        self.assertTrue(torch.equal(a(x), a(x)))
+        a_params = list(a.parameters())
+        self.assertFalse(set(a_params) & set(b.parameters()))
+        self.assertEqual(len(unique_trainable(a, a)), len(a_params))
+        self.assertEqual(len(unique_trainable(a, b)), 2 * len(a_params))
+
+    def test_reject_miswired_any_and_cancel(self):
+        from app.core.execution_context import INTERRUPTED_KEY
+        from codefy.nodes.flowrl_nodes import FlowRLEnv, FlowRLRun, FlowRLTarget
+        sink = FlowRLRun()
+        self.assertFalse(sink.cacheable)
+        with self.assertRaisesRegex(ValueError, "FlowRLEnv"):
+            sink.execute({"env": FlowRLTarget().execute({}, {})["reference"]}, {})
+        class Stop:
+            device = "cpu"
+            seed = 11
+
+            def should_stop(self):
+                return True
+
+        result = sink.execute(FlowRLEnv().execute({}, {}), {"output": self.folder}, context=Stop())
+        self.assertIn(INTERRUPTED_KEY, result)
+
+    def test_process_transport_using_gym(self):
+        # Exercise the separate-interpreter transport, without claiming an Isaac simulation.
+        from codefy.isaac_job import launch
+        from flowrl import Config
+        metrics = []
+        with patch.dict(os.environ, FLOWRL_ISAAC_PYTHON=sys.executable, FLOWRL_ISAAC_DEVICE="cpu"):
+            report = launch(Config(env_id="CartPole-v1", output=self.folder, steps=4, updates=1,
+                                   epochs=1, eval_steps=0), "train", metrics.append, lambda: False)
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(metrics, report["history"])

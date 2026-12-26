@@ -1,0 +1,154 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Above every panel that can raise one: the modal rung (10000), the Plugin
+     Center on 10001, which asks this dialog before an uninstall, and the
+     diff window on 10002, which is not a focus trap -- Tab reaches the
+     panel's Discard, Delete branch and Drop stash controls behind it, and
+     each of those asks. A question drawn behind the window it was asked from
+     is a question nobody can answer, and that window's Escape handler stands
+     down for exactly this dialog. It used to share the modal rung and win on
+     DOM order alone -- this portal mounts when the question is asked, so it
+     was always the later sibling -- which stopped being true the moment one
+     panel took a rung of its own. Also above the shortcuts sheet (10003),
+     which can be open when a question is asked. Above this: the toast stack
+     (10005), which reports what the answer did, and the restart overlay
+     (10006). */
+  z-index: 10004;
+  padding: var(--sp-7);
+}
+
+.dialog {
+  background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-canvas) 100%);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover), var(--inner-highlight);
+  display: flex;
+  flex-direction: column;
+  min-width: 360px;
+  max-width: min(560px, 92vw);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border-base);
+  background: rgba(10, 15, 23, 0.6);
+}
+
+.title {
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.body {
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.message {
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  white-space: pre-wrap;
+}
+
+.input {
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.input:focus {
+  border-color: var(--accent-deep);
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.15);
+}
+
+.error {
+  color: var(--status-error);
+  font-size: var(--fs-xs);
+  font-style: italic;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  padding-top: var(--sp-2);
+}
+
+.cancelBtn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.cancelBtn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.confirmBtn {
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-deep);
+  color: var(--text-primary);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px -4px rgba(6, 182, 212, 0.4);
+  transition: background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.confirmBtn:hover {
+  background: var(--accent-deep);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 14px -6px rgba(6, 182, 212, 0.55);
+}
+
+.confirmBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.confirmBtn.danger {
+  /* No solid "danger button fill" token exists (--status-error is tuned for
+     text contrast, not a saturated button fill) — kept literal, see report. */
+  background: #b91c1c;
+  border-color: #ef4444;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px -4px rgba(239, 68, 68, 0.4);
+}
+
+.confirmBtn.danger:hover {
+  background: #dc2626;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 14px -6px rgba(239, 68, 68, 0.55);
+}

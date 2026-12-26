@@ -1,0 +1,129 @@
+/* TabBar.module.css */
+
+.bar {
+  height: var(--h-control);
+  background: var(--surface-app);
+  border-bottom: 1px solid var(--border-base);
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* Scrollable tabs area */
+.tabsScroll {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  overflow: auto hidden;
+}
+
+/* Tab item base — active/inactive variants handled inline (bg, color, border-bottom, font-weight) */
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-4);
+  cursor: pointer;
+  border-right: 1px solid var(--border-subtle);
+  font-size: var(--fs-md);
+  /* 72px, not 80 (phase 5): one or two more tabs before the strip scrolls. */
+  min-width: 72px;
+  max-width: 180px;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  user-select: none;
+}
+
+/* Keyboard focus (#402). Drawn inside the tab: the tab is the bar's full
+   height and both the bar and the scrolling row clip what overflows them, so
+   a ring outside it would lose its top and bottom. `:focus-visible`, so a
+   click does not leave a ring behind. */
+.tab:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.tabName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Read-only badge (#341). Density from padding; the 2xs size is the token
+   reserved for badges. Never shrinks to zero: an ellipsised "Read-o" would
+   read as a truncated name rather than as a state. */
+.badge {
+  flex-shrink: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-input);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+}
+
+/* Edit input inside tab */
+.editInput {
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  padding: var(--sp-1) var(--sp-2);
+  width: 80px;
+  outline: none;
+}
+
+/* Close button. A <button> since #402, so the browser's own padding, border,
+   fill and font are cleared first; it inherits the tab's weight as the span
+   before it did. */
+.closeBtn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-lg);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: var(--lh-tight);
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.closeBtn:hover {
+  color: var(--text-secondary);
+}
+
+/* Running indicator dot — bg + box-shadow applied inline when running */
+.runningDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Add tab button */
+.addBtn {
+  padding: 0 var(--sp-4);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-xl);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.addBtn:hover {
+  color: var(--text-secondary);
+}

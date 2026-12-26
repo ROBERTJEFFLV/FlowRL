@@ -1,0 +1,28 @@
+[13:34:10] INFO app.nodes.utility.sequential_node: Built graph model with 9 layers, 874,912 parameters
+[13:34:10] INFO app.nodes.utility.sequential_node: Built graph model with 1 layers, 1,799 parameters
+[13:34:10] INFO app.nodes.utility.sequential_node: Built graph model with 1 layers, 257 parameters
+[13:34:10] WARNING app.core.executors: run 40465a7bd36646499569ac20808f1b67 failed: backend must be one of ('gym', 'isaac')
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/executors.py", line 338, in _execute
+    await execute_graph(
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3798, in execute_graph
+    await _execute_single_node(level[0])
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3668, in _execute_single_node
+    raise last_error
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3557, in _execute_single_node
+    result = await _await_node_call(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2833, in _await_node_call
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 403, in execute
+    cfg.validate()
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/config.py", line 73, in validate
+    raise ValueError(f"{k} must be one of {choices}")
+ValueError: backend must be one of ('gym', 'isaac')

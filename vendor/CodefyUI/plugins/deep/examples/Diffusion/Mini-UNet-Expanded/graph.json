@@ -1,0 +1,86 @@
+{
+  "name": "Mini U-Net expanded",
+  "description": "Every block visible; Concat joins skips",
+  "gallery": { "main_tag": "courses", "tags": ["diffusion", "unet"], "order": 440 },
+  "nodes": [
+    { "id": "start-1",  "type": "Start", "position": { "x": -300, "y": 0 }, "data": { "params": {} } },
+
+    { "id": "x_in",     "type": "TensorCreate",      "position": { "x": -60,   "y": 0 },     "data": { "params": { "shape": "1,3,16,16", "fill": "randn", "value": 0, "requires_grad": false } } },
+    { "id": "t_scalar", "type": "TensorCreate",      "position": { "x": -60,   "y": -230 },  "data": { "params": { "shape": "1", "fill": "full", "value": 5, "requires_grad": false } } },
+    { "id": "t_emb",    "type": "TimestepEmbedding", "position": { "x": 220,   "y": -230 },  "data": { "params": { "embed_dim": 32, "max_period": 10000, "seed": 42 } } },
+
+    { "id": "stem",     "type": "Conv2d",            "position": { "x": 220,   "y": 0 },     "data": { "params": { "in_channels": 3, "out_channels": 16, "kernel_size": 3, "stride": 1, "padding": 1 } } },
+
+    { "id": "rb_d1",    "type": "deep:Edu-ResBlock",       "position": { "x": 480,   "y": 0 },     "data": { "params": { "in_channels": 16, "out_channels": 16, "groups": 4, "time_emb_dim": 32, "seed": 101 } } },
+    { "id": "pool_d1",  "type": "MaxPool2d",         "position": { "x": 720,   "y": 0 },     "data": { "params": { "kernel_size": 2, "stride": 2 } } },
+
+    { "id": "rb_d2",    "type": "deep:Edu-ResBlock",       "position": { "x": 940,   "y": 0 },     "data": { "params": { "in_channels": 16, "out_channels": 32, "groups": 4, "time_emb_dim": 32, "seed": 102 } } },
+    { "id": "pool_d2",  "type": "MaxPool2d",         "position": { "x": 1180,  "y": 0 },     "data": { "params": { "kernel_size": 2, "stride": 2 } } },
+
+    { "id": "rb_bot",   "type": "deep:Edu-ResBlock",       "position": { "x": 1400,  "y": 0 },     "data": { "params": { "in_channels": 32, "out_channels": 64, "groups": 4, "time_emb_dim": 32, "seed": 200 } } },
+
+    { "id": "up_2",     "type": "Upsample",          "position": { "x": 1640,  "y": 0 },     "data": { "params": { "mode": "nearest", "scale_factor": 2.0 } } },
+    { "id": "cat_2",    "type": "Concat",            "position": { "x": 1860,  "y": 0 },     "data": { "params": { "dim": 1 } } },
+    { "id": "rb_u2",    "type": "deep:Edu-ResBlock",       "position": { "x": 2080,  "y": 0 },     "data": { "params": { "in_channels": 96, "out_channels": 32, "groups": 4, "time_emb_dim": 32, "seed": 301 } } },
+
+    { "id": "up_1",     "type": "Upsample",          "position": { "x": 2320,  "y": 0 },     "data": { "params": { "mode": "nearest", "scale_factor": 2.0 } } },
+    { "id": "cat_1",    "type": "Concat",            "position": { "x": 2540,  "y": 0 },     "data": { "params": { "dim": 1 } } },
+    { "id": "rb_u1",    "type": "deep:Edu-ResBlock",       "position": { "x": 2760,  "y": 0 },     "data": { "params": { "in_channels": 48, "out_channels": 16, "groups": 4, "time_emb_dim": 32, "seed": 302 } } },
+
+    { "id": "head",     "type": "Conv2d",            "position": { "x": 3000,  "y": 0 },     "data": { "params": { "in_channels": 16, "out_channels": 3, "kernel_size": 1, "stride": 1, "padding": 0 } } },
+    { "id": "print",    "type": "Print",             "position": { "x": 3220,  "y": 0 },     "data": { "params": { "label": "Predicted noise" } } },
+
+    { "id": "note-overview", "type": "note", "position": { "x": -720, "y": 0 },
+      "data": { "noteKind": "text",
+                "noteContent": "The built-in example Mini U-Net node hides all of this inside one DiffusionUNet node; here the same architecture is drawn out. One forward pass over a random 16 by 16 image at timestep 5: the channel counts run 16, 16, 32, 64, then 96 and 48 where the two Concat nodes take the skips back in, and 3 at the head, because a U-Net predicts noise shaped like its input. The picture halves twice on the way down and doubles twice on the way back. The weights are seeded and never trained, so read the printed tensor as a shape, not a result.\n\n內建範例 Mini U-Net node 把這些全部收在一個 DiffusionUNet 節點裡；這裡是同一套架構攤開來畫。一次前向傳播，輸入是隨機的 16x16 影像、時間步 5：通道數依序是 16、16、32、64，接著兩個 Concat 把 skip 接回來時變成 96 和 48，最後在 head 收回 3 — 因為 U-Net 預測的噪聲和輸入同形狀。畫面在下行時縮小兩次，上行時再放大兩次。權重由 seed 固定、沒有訓練過，所以印出來的張量看形狀就好，不是結果。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "start-1",
+                "boundOffset": { "x": -420, "y": 0 }, "noteWidth": 360 } },
+    { "id": "note-t_emb", "type": "note", "position": { "x": 220, "y": -600 },
+      "data": { "noteKind": "text",
+                "noteContent": "One timestep embedding feeds all five ResBlocks. That shared vector is what lets a single set of convolution weights behave differently early and late in the denoising; unplug it and each block falls back to a plain ResNet block.\n\n同一份 timestep embedding 餵給全部五個 ResBlock。就是這個共用向量，讓同一組卷積權重在去噪的早期和晚期表現不同；把它拔掉，每個區塊就退回一般的 ResNet 區塊。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "t_emb",
+                "boundOffset": { "x": 0, "y": -370 }, "noteWidth": 300 } },
+    { "id": "note-cat_2", "type": "note", "position": { "x": 1860, "y": -370 },
+      "data": { "noteKind": "text",
+                "noteContent": "The skip lands here: 64 channels coming up from the bottleneck and the 32 the encoder set aside, concatenated into 96. A ResNet adds its shortcut instead; a U-Net stacks it, which is why the next ResBlock is wired 96 in, 32 out.\n\nskip 在這裡會合：從 bottleneck 上來的 64 個通道，加上編碼器先前留下的 32 個，接成 96。ResNet 是把捷徑相加，U-Net 是疊起來 — 所以下一個 ResBlock 接的是 96 進、32 出。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "cat_2",
+                "boundOffset": { "x": 0, "y": -370 }, "noteWidth": 300 } },
+    { "id": "note-head", "type": "note", "position": { "x": 3000, "y": -370 },
+      "data": { "noteKind": "text",
+                "noteContent": "A 1 by 1 convolution back to 3 channels. In a trained model what comes out is the noise the network estimates was added to the picture, not the picture; either way it keeps the input's shape, which is what a sampler needs to subtract it.\n\n一個 1x1 卷積，把通道收回 3。在訓練過的模型裡，出來的是網路估計被加到畫面上的噪聲，不是畫面本身；不論如何，它都和輸入同形狀，取樣器才減得掉。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "head",
+                "boundOffset": { "x": 0, "y": -370 }, "noteWidth": 300 } }
+  ],
+  "edges": [
+    { "id": "trig_x",   "source": "start-1", "target": "x_in",     "sourceHandle": "trigger", "type": "trigger" },
+    { "id": "trig_t",   "source": "start-1", "target": "t_scalar", "sourceHandle": "trigger", "type": "trigger" },
+
+    { "id": "e_t_emb",  "source": "t_scalar","target": "t_emb",    "sourceHandle": "tensor", "targetHandle": "timestep" },
+
+    { "id": "e_x_stem", "source": "x_in",   "target": "stem",     "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_stem_d1","source": "stem",   "target": "rb_d1",    "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_emb_d1", "source": "t_emb",  "target": "rb_d1",    "sourceHandle": "embedding", "targetHandle": "time_emb" },
+    { "id": "e_d1_pool","source": "rb_d1",  "target": "pool_d1",  "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_pool_d2","source": "pool_d1","target": "rb_d2",    "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_emb_d2", "source": "t_emb",  "target": "rb_d2",    "sourceHandle": "embedding", "targetHandle": "time_emb" },
+    { "id": "e_d2_pool","source": "rb_d2",  "target": "pool_d2",  "sourceHandle": "tensor", "targetHandle": "tensor" },
+
+    { "id": "e_pool_bot","source": "pool_d2","target": "rb_bot",  "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_emb_bot", "source": "t_emb", "target": "rb_bot",   "sourceHandle": "embedding", "targetHandle": "time_emb" },
+
+    { "id": "e_bot_up2","source": "rb_bot", "target": "up_2",     "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_up2_cat","source": "up_2",   "target": "cat_2",    "sourceHandle": "tensor", "targetHandle": "tensor_a" },
+    { "id": "e_skip_d2","source": "rb_d2",  "target": "cat_2",    "sourceHandle": "tensor", "targetHandle": "tensor_b" },
+    { "id": "e_cat_u2", "source": "cat_2",  "target": "rb_u2",    "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_emb_u2", "source": "t_emb",  "target": "rb_u2",    "sourceHandle": "embedding", "targetHandle": "time_emb" },
+
+    { "id": "e_u2_up1", "source": "rb_u2",  "target": "up_1",     "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_up1_cat","source": "up_1",   "target": "cat_1",    "sourceHandle": "tensor", "targetHandle": "tensor_a" },
+    { "id": "e_skip_d1","source": "rb_d1",  "target": "cat_1",    "sourceHandle": "tensor", "targetHandle": "tensor_b" },
+    { "id": "e_cat_u1", "source": "cat_1",  "target": "rb_u1",    "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_emb_u1", "source": "t_emb",  "target": "rb_u1",    "sourceHandle": "embedding", "targetHandle": "time_emb" },
+
+    { "id": "e_u1_head","source": "rb_u1",  "target": "head",     "sourceHandle": "tensor", "targetHandle": "tensor" },
+    { "id": "e_head_pr","source": "head",   "target": "print",    "sourceHandle": "tensor", "targetHandle": "value" }
+  ]
+}

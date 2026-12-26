@@ -1,0 +1,111 @@
+/* EmptyCanvasOverlay.module.css
+   The gallery's own styles moved to shared/ExampleBrowser.module.css with the
+   markup they style; what is left here is this overlay's framing. */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.inner {
+  text-align: center;
+  pointer-events: auto;
+  /* 1100px, up from 900px. The cards are a fixed 200px, so the old ceiling
+     capped a wide monitor at four per row and left the gallery a narrow
+     column down the middle of the screen with the canvas showing either side
+     of it. `width: 90%` still governs on anything smaller, so a laptop is
+     unaffected -- this only spends room that was already empty.
+     Since phase 5 it is six of the 12rem cards, their gaps and the side
+     padding, in the cards' own units, so a 1080p window shows a sixth
+     column at whatever root size. */
+  max-width: calc(6 * 12rem + 5 * var(--sp-3) + 2 * var(--sp-6));
+  width: 90%;
+  max-height: 90%;
+  overflow-y: auto;
+  padding: var(--sp-5) var(--sp-6);
+  box-sizing: border-box;
+}
+
+/* Cards cut off at the bottom (phase 5): the last 32px fade out, which says
+   there is more to scroll to. Only while there is (EmptyCanvasOverlay.tsx
+   sets the attribute from the scroll position), so a list that fits ends on
+   a hard edge. */
+.inner[data-more-below] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+
+/* The first thing a new user sees — a real heading, not faded placeholder
+   text. Was #555 at 1.25rem (2.66:1); now the primary text tier at the hero
+   size, which is what a deliberate empty state calls for. */
+.title {
+  /* 22px, not the 28px hero size, and half the space under it (phase 5):
+     the block above the cards was ~260px at 13 inch. */
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-snug);
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.subtitle {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-4);
+}
+
+/* Entry into the full gallery modal (core#128). */
+.browseButton {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.browseButton:hover {
+  /* Stronger accent tint than --accent-wash for the hover state — no
+     "wash-strong" token exists yet, so this hand-tunes the accent hue's own
+     rgb() at a higher alpha rather than reusing the old, unrelated
+     accent-deep hue. See migration report. */
+  background: rgba(34, 211, 238, 0.22);
+}
+
+/* Beside "Browse all templates": the Learning Paths entry. */
+.learnButton {
+  margin-left: var(--sp-3);
+}
+
+/* An empty level inside a block, in place of the gallery (#622). A note, not
+   a heading: the subtitle's size and tier, no hero line. It lets the pointer
+   through like the root does, so the canvas under it still takes a pan, and a
+   node dropped from the palette lands inside the block. */
+.blockNote {
+  text-align: center;
+  pointer-events: none;
+}
+
+.blockNoteTitle {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-2);
+}
+
+.blockNoteHint {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
+}

@@ -1,0 +1,136 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: var(--sp-7);
+}
+
+.modal {
+  background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-canvas) 100%);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover), var(--inner-highlight);
+  display: flex;
+  flex-direction: column;
+  max-width: 80vw;
+  max-height: 80vh;
+  /* The floor gives way to the window: a bare `min-width` wins over
+     `max-width`, and at a narrow window or high zoom it pushed the close
+     button off-screen (#490). The percentages are of the backdrop's padded
+     box; a plot wider than the modal scrolls inside `.content`. */
+  min-width: min(480px, 100%);
+  min-height: min(320px, 100%);
+  overflow: hidden;
+}
+
+/* Narrow window / high zoom: the modal takes the whole width it has. */
+@media (max-width: 760px) {
+  .backdrop {
+    padding: var(--sp-3);
+  }
+
+  .modal {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border-base);
+  background: rgba(10, 15, 23, 0.6);
+}
+
+.title {
+  /* A long title is cut with an ellipsis; it never pushes the close button
+     out of the header. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.closeBtn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
+
+.content {
+  padding: var(--sp-5);
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+}
+
+.status {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.error {
+  color: var(--status-error);
+}
+
+.errorHint {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-3);
+  font-style: italic;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border-base);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  background: rgba(10, 15, 23, 0.6);
+}
+
+.dim {
+  color: var(--text-muted);
+}

@@ -1,0 +1,317 @@
+{
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "python": "/home/rob/RL_platform/FlowRL-cu128/.venv/bin/python",
+  "cuda": true,
+  "gpu_count": 1,
+  "requested_device": "cpu",
+  "cuda_runtime": "12.8",
+  "hardware": {
+    "requested_device": "cpu",
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": null,
+    "cuda_smoke": false
+  },
+  "status": "passed",
+  "device": "cpu"
+}
+本地地址 http://127.0.0.1:8821/    打开 Graphs → 01_preview → Run
+请只运行可信的图和 Python 节点。
+INFO:     Started server process [9847]
+INFO:     Waiting for application startup.
+[18:13:35] INFO app.main: Session token written to /tmp/flowrl-gpu-check.M4JghDoG/explicit-cpu/data/session.token
+[18:13:35] INFO app.main: Discovered 159 built-in nodes
+[18:13:35] INFO app.main: Discovered 7 custom nodes
+[18:13:35] INFO app.main: Discovered 0 plugin nodes from 0 active plugin(s)
+[18:13:35] INFO app.main: Discovered 3 presets
+[18:13:35] INFO app.main: SQLite storage ready at /tmp/flowrl-gpu-check.M4JghDoG/explicit-cpu/data/codefyui.db
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8821 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51366 - "WebSocket /ws/execution" [accepted]
+INFO:     connection open
+[18:13:50] WARNING app.core.executors: run 7a926fad80914e17834c0eb7d9c69d2a failed: FlowRL 要求 cpu，画布实际选择 cuda:0，已阻止设备替换。请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/executors.py", line 338, in _execute
+    await execute_graph(
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3798, in execute_graph
+    await _execute_single_node(level[0])
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3668, in _execute_single_node
+    raise last_error
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3557, in _execute_single_node
+    result = await _await_node_call(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2833, in _await_node_call
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 546, in execute
+    raise RuntimeError(
+RuntimeError: FlowRL 要求 cpu，画布实际选择 cuda:0，已阻止设备替换。请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。
+INFO:     127.0.0.1:52894 - "WebSocket /ws/execution" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:36622 - "WebSocket /ws/execution" [accepted]
+INFO:     connection open
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [9847]
+[单步样本] {
+  "env_index": 0,
+  "step": 0,
+  "episode": 0,
+  "time_s": 0.0,
+  "observation": [
+    -0.003996674437075853,
+    0.007471068762242794,
+    -0.009894694201648235,
+    0.006424568593502045
+  ],
+  "target": 0.0,
+  "action": [
+    -0.25529009103775024
+  ],
+  "value": 0.11958055198192596,
+  "log_prob": -1.6833558082580566,
+  "next_observation": [
+    -0.006109884008765221,
+    0.011853964999318123,
+    -0.09553433954715729,
+    0.2107233703136444
+  ],
+  "actual": -0.006109884008765221,
+  "env_reward": 1.0,
+  "reward": 1.0,
+  "terms": {},
+  "tracking": 0.0,
+  "terminated": false,
+  "truncated": false
+}
+[实验结果] {
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/runs/20261226T101413Z-ba18f919",
+  "checkpoint": "",
+  "mode": "preview",
+  "hardware": {
+    "requested_device": "cpu",
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": null,
+    "cuda_smoke": false,
+    "parameter_devices": [
+      "cpu"
+    ],
+    "loss_buffer_devices": [
+      "cpu"
+    ],
+    "observation_device": "cpu",
+    "gradient_devices": []
+  },
+  "physics": {
+    "backend": "Gymnasium",
+    "device": "cpu",
+    "note": "Standard Gymnasium and MuJoCo dynamics run on CPU. CUDA accelerates the neural network only."
+  },
+  "process_peak_cuda_mib": null,
+  "control_dt": 0.04,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "actor_inputs": 5,
+  "bindings": {
+    "observation": {
+      "key": "observation",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "actor",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "observation",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "critic"
+    },
+    "image": null,
+    "target": {
+      "shape": [
+        1,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": true,
+      "reward_mode": "metric"
+    },
+    "actual": {
+      "key": "observation",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": false,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "actor": 4674,
+    "critic": 4609
+  },
+  "process_peak_rss_mib": 959.75390625,
+  "critic_inputs": 5,
+  "image_channels": 0,
+  "distribution": "TanhNormal",
+  "raw_actor_outputs": 2,
+  "restored_update": 0,
+  "trainable": 9283,
+  "last_update": null,
+  "evaluation": {},
+  "transitions": []
+}
+[单步样本] {
+  "env_index": 0,
+  "step": 0,
+  "episode": 0,
+  "time_s": 0.0,
+  "observation": [
+    -0.003996674437075853,
+    0.007471068762242794,
+    -0.009894694201648235,
+    0.006424568593502045
+  ],
+  "target": 0.0,
+  "action": [
+    -0.25529009103775024
+  ],
+  "value": 0.11958055198192596,
+  "log_prob": -1.6833558082580566,
+  "next_observation": [
+    -0.006109884008765221,
+    0.011853964999318123,
+    -0.09553433954715729,
+    0.2107233703136444
+  ],
+  "actual": -0.006109884008765221,
+  "env_reward": 1.0,
+  "reward": 1.0,
+  "terms": {},
+  "tracking": 0.0,
+  "terminated": false,
+  "truncated": false
+}
+[实验结果] {
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/runs/20261226T101422Z-2903b5bb",
+  "checkpoint": "",
+  "mode": "preview",
+  "hardware": {
+    "requested_device": "cpu",
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": null,
+    "cuda_smoke": false,
+    "parameter_devices": [
+      "cpu"
+    ],
+    "loss_buffer_devices": [
+      "cpu"
+    ],
+    "observation_device": "cpu",
+    "gradient_devices": []
+  },
+  "physics": {
+    "backend": "Gymnasium",
+    "device": "cpu",
+    "note": "Standard Gymnasium and MuJoCo dynamics run on CPU. CUDA accelerates the neural network only."
+  },
+  "process_peak_cuda_mib": null,
+  "control_dt": 0.04,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "actor_inputs": 5,
+  "bindings": {
+    "observation": {
+      "key": "observation",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "actor",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "observation",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "critic"
+    },
+    "image": null,
+    "target": {
+      "shape": [
+        1,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": true,
+      "reward_mode": "metric"
+    },
+    "actual": {
+      "key": "observation",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": false,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "actor": 4674,
+    "critic": 4609
+  },
+  "process_peak_rss_mib": 963.03515625,
+  "critic_inputs": 5,
+  "image_channels": 0,
+  "distribution": "TanhNormal",
+  "raw_actor_outputs": 2,
+  "restored_update": 0,
+  "trainable": 9283,
+  "last_update": null,
+  "evaluation": {},
+  "transitions": []
+}

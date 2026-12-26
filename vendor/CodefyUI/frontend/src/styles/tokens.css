@@ -1,0 +1,520 @@
+/* ============================================================
+   CodefyUI design tokens — the single source of truth for
+   colour, type, spacing and elevation across every CSS module.
+
+   Before this file existed there was no custom-property layer at
+   all: `theme.ts` exported SURFACE/TEXT/BRAND/TOOLBAR that nothing
+   imported, and all 54 CSS modules carried their own hex literals.
+   Two grey systems had drifted apart (a flat `#444`/`#555` family
+   in 33 files, a slate family in 21, 8 files mixing both).
+
+   Every colour pair below was solved numerically against WCAG 2.1
+   (sRGB linearisation, relative luminance, (L1+.05)/(L2+.05)) and
+   the surface ramp was spaced on CIE L*, not on contrast ratio —
+   ratio compresses badly at the dark end and would have hidden the
+   fact that the old surfaces sat 1.035:1 apart. The verification
+   script lives in `scripts/check-contrast.mjs`; `pnpm contrast`
+   re-runs it and fails on any regression.
+   ============================================================ */
+
+:root {
+  /* --------------------------------------------------------
+     Surfaces — an elevation ladder, not a set of near-identical
+     blacks. Steps are ~4 CIE L* apart, which is what makes a
+     panel read as a separate plane from the canvas behind it.
+     The old ramp spanned L* 7->16 in steps of 1; this spans
+     L* 6->31. Deliberately not pure black (Material, VS Code,
+     Blender and ComfyUI all sit in #121212-#222).
+     -------------------------------------------------------- */
+  --surface-canvas: #0f1319; /* graph canvas, the plane everything sits on */
+  --surface-app: #151a22; /* app chrome / toolbar base */
+  --surface-panel: #1c222c; /* side panels, results panel */
+  --surface-raised: #242b37; /* cards, nodes, popovers, menus */
+  --surface-input: #2c3441; /* form fields and wells */
+  --surface-hover: #353d4b; /* hover state */
+  --surface-active: #404959; /* pressed / selected row */
+
+  /* Overlay scrim for modals. */
+  --surface-scrim: rgba(6, 9, 13, 0.72);
+
+  /* --------------------------------------------------------
+     Text — three usable tiers plus one deliberately-dim tier.
+     The old scale had six (#eee/#ccc/#888/#666/#555/#444) of
+     which the bottom three failed AA on every surface, so the
+     "less important" text was the unreadable text. Guidance is
+     to cap hierarchy at 2-3 tiers and carry the rest with weight.
+
+     All three usable tiers clear 4.5:1 on every surface above,
+     including --surface-active. --text-disabled is the single
+     exception and is reserved for genuinely inert content.
+     -------------------------------------------------------- */
+  --text-primary: #f0f4f8; /* 14.45:1 on panel — titles, values */
+  --text-secondary: #c6d0da; /* 10.22:1 on panel — body, descriptions */
+  --text-muted: #aeb9c6; /*  8.03:1 on panel — metadata, counts, hints */
+  --text-disabled: #6b7684; /*  3.46:1 on panel — DISABLED/placeholder ONLY */
+  --text-on-accent: #04212b; /*  9.24:1 on --accent — text inside filled accent */
+
+  /* --------------------------------------------------------
+     Borders. Only --border-strong is load-bearing: it outlines
+     real controls, so WCAG 1.4.11 asks for 3:1 against the
+     surface *behind* the control (3.51 on panel, 3.13 on raised).
+     The other two are decorative dividers and are tuned by L*
+     separation instead. Prefer a tonal step over a border where
+     the surfaces already differ — a border on every box is the
+     "visual noise" the guidance warns about.
+     -------------------------------------------------------- */
+  --border-subtle: #262e3a; /* hairline inside a panel */
+  --border-base: #313a48; /* panel edges, section dividers */
+  --border-strong: #6b7787; /* input/button outlines — 3:1 rated */
+  --border-focus: #22d3ee;
+
+  /* --------------------------------------------------------
+     Accent and status. Cyan is unchanged — it already measured
+     well (8.84:1 on panel). Status hues were lifted off their
+     Material 500 values so each clears 4.5:1 as text on a dark
+     surface, per the "use the 200 step, not the 500 step" rule.
+     -------------------------------------------------------- */
+  --accent: #22d3ee;
+  --accent-deep: #06b6d4;
+  --accent-dim: #0e7490;
+  --accent-wash: rgba(34, 211, 238, 0.12); /* tinted backgrounds */
+  --accent-glow: rgba(34, 211, 238, 0.45);
+
+  --status-success: #5ec269;
+  --status-error: #ff6b63;
+  /* A destructive LABEL on a hovered row. --status-error on --surface-hover
+     is 3.92:1, under AA for text; this lighter red is 4.80:1 there, and the
+     contrast gate holds it to 4.5:1 on that surface. The graphic cue beside
+     the label (a rule, a border) stays on --status-error. */
+  --status-error-strong: #ff8a83;
+  --status-warning: #ffc94d;
+  --status-info: #6aa9ff;
+  --status-idle: #8593a3; /* was #444 = 1.86:1, i.e. an invisible dot */
+  --status-preset: #e0a92b;
+
+  /* Tinted fills for callouts and selected rows. Translucent so they sit on
+     whatever surface they land on; the contrast gate composites them over
+     --surface-panel and checks the text that goes on top. */
+  --success-wash: rgba(94, 194, 105, 0.14);
+  --danger-wash: rgba(255, 107, 99, 0.14);
+  --warning-wash: rgba(255, 201, 77, 0.14);
+  --info-wash: rgba(106, 169, 255, 0.14);
+
+  /* Glows are shadows, so they must stay translucent — an opaque box-shadow
+     reads as a hard ring rather than a glow. */
+  --glow-running: 0 0 6px rgba(255, 193, 7, 0.55);
+  --glow-accent: 0 0 6px rgba(34, 211, 238, 0.55);
+
+  /* Canvas wires. These are graphics conveying meaning, so 1.4.11
+     applies: >=3:1 against --surface-canvas. */
+  --wire: #5b6c82; /* 3.47:1 */
+  --wire-data: #6aa9ff; /* 7.74:1 */
+  --wire-active: #22d3ee; /* 10.31:1 */
+
+  /* Control flow. Green distinguishes trigger/execution-order edges and the
+     Start node from the data wires above — it is a semantic distinction, not
+     decoration, so it gets a token rather than the literal that was repeated
+     across BaseNode, StartNode and TriggerEdge. */
+  --flow-trigger: #22c55e; /* 8.17:1 on canvas */
+  --flow-trigger-deep: #16a34a; /* gradient partner, 5.65:1 */
+
+  /* Preset nodes carry a deliberate gold brand rather than a category hue.
+     Unlike the old category headers this one was already legible — dark ink
+     on gold — so it keeps its filled treatment. */
+  --preset-fill: linear-gradient(135deg, #b8860b, #d4a017, #c5941a);
+  --preset-ink: #1a1a1a; /* 7.33:1 on the gradient's mid stop */
+  --preset-gold: #d4a017;
+
+  /* Code editor. The surface was `rgba(0, 0, 0, 0.25)` over whatever happened
+     to be behind it, which made its contrast unverifiable — and two roles were
+     failing on it: comments at 3.39:1 and the line-number gutter at 2.17:1.
+     Comments and line numbers are content, not decoration, so both now clear
+     AA. The syntax hues themselves are a deliberate code theme and already
+     measured 6.7:1 to 11.9:1 here; they are left alone. */
+  --surface-code: #1a2029;
+  --code-text: #e5e7eb;
+  --code-comment: #7f8898; /* was #6b7280 */
+  --code-gutter: #7f8897; /* was #4b5563 */
+
+  /* --------------------------------------------------------
+     Type scale. Steps are ~1.125 apart at the small end, which
+     is the ratio compact systems use; a wider ratio would force
+     sizes apart faster than a dense tool can afford.
+
+     Values are rem so the Small/Default/Large control still
+     scales the whole app. At the Default root of 16px they read
+     as the px comment on each line. --fs-2xs is the only step
+     below the 12px secondary-text floor and is reserved for
+     non-continuous badge text.
+
+     The old scale concentrated 58% of all rules in four values
+     of which the most common (0.6875rem, 76 uses) never reached
+     13.75px even at the Large setting.
+     -------------------------------------------------------- */
+  --fs-2xs: 0.6875rem; /* 11px — badges only, never a sentence */
+  --fs-xs: 0.75rem; /* 12px — metadata floor */
+  --fs-sm: 0.8125rem; /* 13px — dense secondary text */
+  --fs-md: 0.875rem; /* 14px — body / UI default */
+  --fs-lg: 1rem; /* 16px — emphasis, section titles */
+  --fs-xl: 1.125rem; /* 18px — panel and modal headings */
+  --fs-2xl: 1.375rem; /* 22px — screen headings */
+  --fs-3xl: 1.75rem; /* 28px — the one hero line */
+
+  /* Line-height by role, not by size. 82.9% of font-size rules
+     used to set none, and 24 clamped to `line-height: 1`, which
+     is the tightest value CSS allows and the direct cause of the
+     "cramped" reading. Nothing should use 1. */
+  --lh-tight: 1.25; /* single-line dense UI: node titles, cells, labels */
+  --lh-snug: 1.4; /* short wrapping labels */
+  --lh-normal: 1.55; /* running prose: descriptions, tooltips, help */
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* --------------------------------------------------------
+     Spacing — 4px atomic unit, 8px macro grid. Only 43.6% of
+     the previous 731 spacing values landed on a 4px grid; 6px
+     and 10px were used 193 times between them. Density comes
+     from this scale and from the control heights below, never
+     from shrinking text.
+     -------------------------------------------------------- */
+  --sp-0: 0;
+  --sp-1: 2px; /* hairline nudge only */
+  --sp-2: 4px;
+  --sp-3: 8px; /* minimum padding inside any control */
+  --sp-4: 12px;
+  --sp-5: 16px;
+  --sp-6: 20px;
+  --sp-7: 24px;
+  --sp-8: 32px;
+  --sp-9: 40px;
+  --sp-10: 48px;
+
+  /* Control heights. Compact tier for the canvas, inspector and
+     lists; comfortable tier for menus and dialogs, which stay
+     roomy regardless of how dense the working surfaces get. */
+  --h-control-xs: 24px;
+  --h-control-sm: 28px;
+  --h-control: 32px; /* default compact control */
+  --h-control-lg: 40px; /* primary actions, menu rows, dialog buttons */
+  --h-row: 36px; /* list row in the node palette */
+  /* Phase 5 (density). */
+  --h-toolbar: 44px; /* the graph toolbar: a 28px control row, 7.5px above and below, the 1px rule */
+  --h-row-compact: 28px; /* a name-only list row (palette "names only") */
+  --h-row-section: 30px; /* a collapsible category header in a list */
+
+  /* Graph connection handles. The dots are the smallest thing on the canvas
+     that has to be hit with a mouse, and teachers reported missing them.
+
+     --handle-size is the OUTER diameter; the dot carries a 2px ring in
+     --surface-raised, the same colour as the node card, so what actually
+     reads as "the dot" is 4px smaller than this. That is why the trigger
+     diamond looked so much bigger at nominally similar numbers: its ring is
+     --text-primary, i.e. part of the shape, and rotating a square by 45deg
+     stretches its widest span to 1.41x its side. The two sizes below are held
+     at a ratio where the dot's visible 13px core and the 13px diamond read as
+     the same weight; move one and the other has to follow.
+
+     --handle-hit is a transparent press target drawn around every handle
+     (App.css, .react-flow__handle::before) so the target can outgrow the dot.
+     20px keeps it inside the dot's own former footprint, i.e. clear of the
+     port label; the port row pitch (~28px, see --sp-port-row) is the hard
+     ceiling, past which neighbouring ports steal each other's presses. */
+  --handle-size: 17px; /* port dot, 13px of it visible */
+  --handle-size-trigger: 13px; /* Start / trigger diamond */
+  --handle-hit: 20px;
+  /* Vertical padding of one port row on a node card (BaseNode.module.css).
+     With a 17-18px label line it gives a ~28px row pitch: 11px between
+     neighbouring dots and 8px between their 20px press targets. --sp-2 (4px)
+     would put the targets 3-4px apart, which is where presses land on the
+     wrong port. */
+  --sp-port-row: 6px;
+  /* The Start diamond's press target (StartNode.module.css). The diamond has
+     no neighbouring handle to steal presses from, so the port-row ceiling
+     above does not apply. */
+  --handle-hit-trigger: 36px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+
+  /* Elevation. Shadows barely register on dark surfaces, so
+     depth is carried by the surface ramp; these add just enough
+     separation for things that float above the page. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  --focus-ring: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--border-focus);
+
+  --transition-fast: 120ms ease;
+  --transition: 180ms ease;
+}
+
+/* --------------------------------------------------------
+   Semantic data palettes. These carry meaning (which category
+   a node belongs to, whether a run failed), so unlike the
+   chrome above they are also needed in TypeScript — canvas and
+   SVG code has to compute with them. `styles/theme.ts` mirrors
+   every value below and `theme.test.ts` parses this file to
+   assert the two never drift.
+
+   Hues were lifted only where the Material 500-level tone was
+   too dark to read on a dark surface, per the "use the 200 step
+   on dark backgrounds" rule. Ten of the fourteen node categories
+   are unchanged; the ones that moved are marked.
+   -------------------------------------------------------- */
+:root {
+  /* Node categories */
+  --cat-cnn: #4caf50;
+  --cat-rnn: #2397f3; /* lifted from #2196f3 */
+  --cat-transformer: #c279ce; /* lifted from #9c27b0 */
+  --cat-llm: #a78bfa;
+  --cat-diffusion: #ee60a6; /* lifted from #ec4899 */
+  --cat-classical: #f59e0b;
+  --cat-rl: #ff9800;
+  --cat-data: #00bcd4;
+  --cat-training: #f66358; /* lifted from #f44336 */
+  --cat-io: #a78f86; /* lifted from #795548 */
+  --cat-dataflow: #ff6f00;
+  --cat-utility: #8097a2; /* lifted from #607d8b */
+  --cat-normalization: #26a69a;
+  --cat-tensorops: #838fcf; /* lifted from #5c6bc0 */
+
+  /* Example-gallery categories */
+  --ex-usage-example: #4caf50;
+  --ex-model-architecture: #2397f3; /* lifted */
+  --ex-classical: #26a69a;
+  --ex-llm: #c279ce; /* lifted */
+  --ex-diffusion: #ef6292; /* lifted */
+  --ex-transformer: #26c6da;
+  --ex-rnn: #838fcf; /* lifted */
+  --ex-rl: #f16663; /* lifted */
+  --ex-stats: #a286d3; /* lifted */
+  /* The VLA examples had been wearing --ex-fallback, which is the hue that
+     means "a category this build has never heard of". */
+  --ex-vla: #a9c94f;
+  --ex-papers: #c08457;
+  --ex-fallback: #ff9800;
+
+  /* Difficulty badges */
+  --difficulty-beginner: #4caf50;
+  --difficulty-intermediate: #ff9800;
+  --difficulty-advanced: #f66358; /* lifted */
+
+  /* Run/node execution status */
+  --status-running: #ffc107;
+  --status-completed: #4caf50;
+  --status-cached: #2397f3; /* lifted */
+  --status-skipped: #9e9e9e;
+  --status-interrupted: #ff8f00;
+  /* `idle` was #444 — 1.86:1, an indicator you could not see. A neutral
+     that still reads as "nothing is happening" but is actually visible. */
+
+  /* Port / wire data types. What a port dot and the wire leaving it are
+     painted with, so the colour says what flows along the connection. These
+     were the last semantic palette still living only as hex literals in
+     TypeScript (`utils/index.ts` DATA_TYPE_COLORS); the values are unchanged,
+     they simply have a home in the token layer now so the contrast gate can
+     see them. `theme.test.ts` asserts the TS mirror still matches. */
+  --type-tensor: #4caf50;
+  --type-model: #2196f3;
+  --type-dataset: #ff9800;
+  --type-dataloader: #9c27b0;
+  --type-optimizer: #f44336;
+  --type-loss-fn: #e91e63;
+  --type-scalar: #00bcd4;
+  --type-string: #8bc34a;
+  --type-image: #ff5722;
+  --type-list: #cddc39;
+  --type-any: #9e9e9e;
+  /* Was #ffc107: 14.5 dE00 from --type-dataset, which those two wear at every
+     transform port where they are drawn touching, and only 6.1 once
+     deuteranopia removes the axis carrying most of it (#197 item 5).
+     Lightened inside the amber family rather than rotated to a new hue, so
+     the separation lands on lightness — the axis every viewer keeps:
+     21.9 dE00 normal vision, 12.6 simulated deuteran. */
+  --type-transform: #ffe082;
+
+  /* Layer types, for the layers editor (`components/LayersEditor`, core#228).
+
+     This is its own scheme, not the node-category scheme above: it paints the
+     kinds of torch layer a SequentialModel can contain, and the mapping is
+     genuinely different — purple means normalisation here and Transformer on
+     the canvas, and there is no pooling concept among the node categories at
+     all. So it gets its own names rather than borrowing `--cat-*` by value and
+     letting the code lie about what it means.
+
+     The *values* are shared where the concept is "the app's blue" or "the
+     app's red": a reader should not see two different reds depending on which
+     surface they are looking at. That is the bug this group closes. The editor
+     had these hues twice over — once in `LAYER_DEFS`, once in
+     `graphSerialization.colorForType()`, hand-synced — and both copies were
+     still on the pre-lift Material 500 tones that the rest of the app moved off
+     when it turned out they were too dark to read on a dark surface. Four of
+     the seven are marked below with what they used to be.
+
+     Eleven names, seven hues. Input/Convolution share the green and
+     Output/Activation/unknown share the red, because they always did and
+     because the boundary nodes are drawn as a different shape anyway; naming
+     each role separately is what lets that change later without a hunt. */
+  --layer-input: #4caf50;
+  --layer-convolution: #4caf50;
+  --layer-normalization: #c279ce; /* lifted from #9c27b0 */
+  --layer-pooling: #2397f3; /* lifted from #2196f3 */
+  --layer-regularization: #ff9800;
+  --layer-linear: #00bcd4;
+  --layer-utility: #8097a2; /* lifted from #607d8b */
+  --layer-activation: #f66358; /* lifted from #f44336 */
+  --layer-merge: #ff9800;
+  /* The sequence pair, added with the recurrent + attention layers. Both reuse
+     a hue the app already has rather than introducing one: the invariant here
+     is that there is ONE blue and ONE purple across both palettes, so a
+     recurrent layer is the same blue the canvas paints an RNN node, and an
+     attention layer the same purple it paints a Transformer node. They get
+     their own NAMES so the code can say "recurrent" instead of quietly
+     reading "pooling", which is the same reason --layer-unknown exists. */
+  --layer-recurrent: #2397f3;
+  --layer-attention: #c279ce;
+  --layer-output: #f66358; /* lifted from #f44336 */
+  /* A layer type the editor does not know — a hand-edited file, or a torch
+     module added to the backend but not yet to the palette. Same red as
+     Output, which is what it has always rendered as; it has its own name so
+     the code can say "unknown" instead of quietly reading "activation". */
+  --layer-unknown: #f66358; /* lifted from #f44336 */
+}
+
+/* --------------------------------------------------------
+   Diagram export — the second theme.
+
+   `utils/exportDiagram.ts` renders a graph as a standalone SVG in one of two
+   themes, and **light is the default**: it is the version that goes into a
+   report or a slide deck. Everything above this block is tuned for the app's
+   near-black canvas, and a hue that reads on #0f1319 does not read on white —
+   the fourteen category hues measured 2.15:1 to 3.09:1 as a card border on a
+   white card, seven of them under the 3:1 that WCAG 1.4.11 asks of a border
+   that identifies an object, and *all* fourteen under the 4.5:1 the same hue
+   needs as the card's title text. So the light theme gets its own palette
+   rather than borrowing the dark one (core#227).
+
+   The light hues are not hand-picked. Each is its dark counterpart converted
+   to OKLCH, hue held (within 8 degrees of CIE Lab hue angle, so a green
+   category stays the same green a reader knows from the app), chroma held
+   near the canvas value, and lightness set per category. The first cut put
+   all fourteen at the same lightness — each lowered just until it cleared
+   4.5:1 — which left rnn and tensorops 0.01 L* apart and the palette's
+   closest pair under a deuteranopia simulation at 2.13 dE00 (core#390): a
+   red-green colour-blind reader keeps lightness and the blue-yellow axis and
+   little else, so fourteen hues at one lightness collapse into a handful.
+   The lightness of each category is now chosen so that every pair a
+   dichromat cannot part by hue is parted by lightness instead: the closest
+   pair is 6.7 dE00 under both deuteranopia and protanopia, 9.9 with normal
+   vision, and every same-family pair is at least 4 L* apart — the rule the
+   wire palette below already obeys. Five categories sit darker than the
+   rest to make that room (LLM, Classical, Data Flow, Utility and Tensor
+   Operations); each is still its canvas hue, darkened.
+
+   Nothing in CSS references these; they are consumed by the SVG exporter
+   through the `styles/theme.ts` mirror, because an exported file is
+   standalone and has no `var()` to resolve. They live here so there is still
+   one place colour is decided, and so `scripts/check-contrast.mjs` gates the
+   export the same way it gates the app.
+   -------------------------------------------------------- */
+:root {
+  /* Dark theme chrome. The category and data-type hues above are already
+     tuned for a dark surface, so the dark export reuses them as-is. */
+  --diagram-dark-page: #0a0a0a;
+  --diagram-dark-card: #1e1e1e;
+  --diagram-dark-ink: #e5e7eb; /* 13.47:1 on the card */
+  --diagram-dark-wire: #888888; /*  5.58:1 on the page */
+  --diagram-dark-preset: #d4a017; /*  7.02:1 on the card */
+  --diagram-dark-start: #22c55e; /*  7.32:1 on the card */
+  /* The Start card used to be filled #dcfce7 in *both* themes — a pale green
+     box in a near-black diagram, with its title at 3.00:1 on it. This is the
+     same construction as a node header: the trigger green tinted into the
+     card at --node-header-tint. */
+  --diagram-dark-start-fill: #1f3c2a; /* --diagram-dark-start on it: 5.30:1 */
+
+  /* Light theme chrome. */
+  --diagram-light-page: #ffffff;
+  --diagram-light-card: #ffffff;
+  --diagram-light-ink: #0f172a; /* 17.85:1 on the card */
+  --diagram-light-wire: #64748b; /*  4.76:1 on the page — was #94a3b8, 2.56:1 */
+  --diagram-light-preset: #956e00; /*  4.66:1 on the card — was #d4a017, 2.38:1 */
+  --diagram-light-start: #00712f; /*  6.17:1 on the card — was #16a34a, 3.30:1 */
+  --diagram-light-start-fill: #dcfce7; /* --diagram-light-start on it: 5.62:1 */
+
+  /* Light category hues. Each clears 4.5:1 on the white card, which covers
+     both roles the hue plays there: the card border (1.4.11, 3:1) and the
+     card title, which is drawn in the same colour (1.4.3, 4.5:1). The second
+     number is CIE L*: the lightness tiers are the design (see above), and
+     `check-contrast.mjs` rules 11c and 11d are what hold them. */
+  --diagram-light-cnn: #298340; /* 4.76, L* 48 */
+  --diagram-light-rnn: #0075d6; /* 4.65, L* 49 */
+  --diagram-light-transformer: #a458b0; /* 4.56, L* 49 */
+  /* 9.19, L* 31 — the blue tier's dark member. At one lightness with RNN it
+     was 2.13 dE00 from it under deuteranopia, the palette's worst pair. */
+  --diagram-light-llm: #5327b0;
+  --diagram-light-diffusion: #de1181; /* 4.66, L* 49 */
+  /* 9.17, L* 31 — the amber tier's dark member, parted from RL and Data Flow
+     (2.61 dE00 from Data Flow under protanopia before). */
+  --diagram-light-classical: #693e00;
+  --diagram-light-rl: #a56100; /* 4.87, L* 48 */
+  --diagram-light-data: #007d8d; /* 4.86, L* 48 */
+  --diagram-light-training: #d83a41; /* 4.56, L* 49 */
+  --diagram-light-io: #877065; /* 4.63, L* 49 */
+  --diagram-light-dataflow: #995020; /* 5.96, L* 42 — the amber tier's middle */
+  --diagram-light-utility: #476370; /* 6.39, L* 40 — parted from Normalization and Data */
+  --diagram-light-normalization: #008278; /* 4.70, L* 49 */
+  /* 6.84, L* 38 — the blue tier's middle: was 0.01 L* from RNN. */
+  --diagram-light-tensorops: #4b549f;
+
+  /* Light data-type hues. These paint the wires, and a wire has to be visible
+     as a line before its colour can mean anything — LIST measured 1.51:1 and
+     TRANSFORM 1.63:1 on white, i.e. an edge you could not see. Held to 3:1
+     (1.4.11) rather than 4.5:1: the hue is never text, and the type it stands
+     for is already spelled out in bold next to both of its ports. Five of the
+     twelve already cleared the bar and keep their canvas value. */
+  --diagram-light-type-tensor: #40a445; /* 3.18 */
+  --diagram-light-type-model: #2095f2; /* 3.16 */
+  /* 4.18 — darkened past the bar to part it from TRANSFORM (core#323). The two
+     ambers sat 11.37 dE00 apart with an L* gap of 0.1, so every bit of their
+     separation lived on the red-green axis: one colour to a dichromat, one grey
+     in a photocopied handout. Same hue as the canvas #ff9800, now 7.9 L* below
+     TRANSFORM. TRANSFORM could not move — see its note below. */
+  --diagram-light-type-dataset: #b56a00;
+  --diagram-light-type-dataloader: #9c27b0; /* 6.30 — unchanged */
+  --diagram-light-type-optimizer: #f44336; /* 3.68 — unchanged */
+  --diagram-light-type-loss-fn: #e91e63; /* 4.35 — unchanged */
+  --diagram-light-type-scalar: #029fb3; /* 3.18 */
+  /* 4.18 — parted the same way, from both of its green neighbours: at L* 60 it
+     was 0.2 L* from TENSOR and 0.2 from LIST, the same defect one family over. */
+  --diagram-light-type-string: #5a8919;
+  --diagram-light-type-image: #ff5722; /* 3.16 — unchanged */
+  --diagram-light-type-list: #8d9800; /* 3.17 */
+  --diagram-light-type-any: #919191; /* 3.15 — unchanged */
+  /* Keeps its value while the canvas --type-transform lightens (#197 item 5):
+     3:1 on a white page is the floor here, and every lighter amber misses it.
+     Which is why DATASET is the half of that pair that moved (core#323). */
+  --diagram-light-type-transform: #b78901; /* 3.19 */
+}
+
+/* How strongly a category hue is tinted into --surface-raised to make a
+   node's header fill. Mirrored by NODE_HEADER_TINT in styles/theme.ts and
+   asserted by both the contrast gate and theme.test.ts. */
+:root {
+  --node-header-tint: 0.18;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms;
+    --transition: 0ms;
+  }
+}

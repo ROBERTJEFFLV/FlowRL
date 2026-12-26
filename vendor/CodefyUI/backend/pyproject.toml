@@ -1,0 +1,190 @@
+[project]
+name = "codefyui-backend"
+version = "3.5.0"
+description = "Visual Node-Based ML Pipeline Builder - Backend"
+# Names the copyright holder in distribution metadata. Until this landed, no
+# file in the repository said who owns CodefyUI, which left the commercial
+# path in COMMERCIAL-LICENSE.md with no identifiable licensor (core#248).
+# The string here matches NOTICE, the README license section and the docs
+# footer -- change all four together if the holder is ever restated as a
+# person or a registered entity. `email` is deliberately omitted rather than
+# guessed: PEP 621 allows a name-only entry, and the project's published
+# contact is the issue tracker, not a mailbox.
+authors = [{ name = "CodefyUI" }]
+maintainers = [{ name = "CodefyUI" }]
+requires-python = ">=3.10"
+# PEP 639 SPDX license expression (bare string). The previous PEP 621
+# table form `{ text = "..." }` is rejected by setuptools >= 77 with
+# "configuration error: project.license must be string". The companion
+# `license-files` key is intentionally omitted because PEP 639 disallows
+# `..` paths and the LICENSE / COMMERCIAL-LICENSE.md files live at the
+# repo root, not inside backend/. Setuptools auto-detects LICENSE in
+# the project directory if present; for distribution metadata the SPDX
+# identifier above is the canonical statement.
+license = "AGPL-3.0-only"
+dependencies = [
+    # Upper bound: CI resolves deps fresh (ignoring uv.lock) and has been
+    # broken twice by upstream FastAPI releases. The pinned 0.135.x in
+    # uv.lock still satisfies this range; bump the ceiling deliberately after
+    # vetting a new major/minor.
+    "fastapi>=0.115.0,<0.140",
+    # Starlette is FastAPI's transitive dependency, but FastAPI only declares
+    # a floor (starlette>=0.46.0). CI resolves deps fresh (ignoring uv.lock),
+    # so an uncapped starlette lets a future breaking major land silently.
+    # Cap it explicitly at the top level. The floor is the first release
+    # with the fixes for PYSEC-2026-161/248/249 and PYSEC-2026-2280/2281
+    # (Host and path checks behind request.url, form limits, StaticFiles on
+    # Windows); an existing install with an older Starlette is upgraded.
+    "starlette>=1.3.1,<2",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "websockets>=12.0",
+    # 0.0.31: the form-parser fixes PYSEC-2026-3036/3037/3040 (upload routes).
+    "python-multipart>=0.0.31",
+    "numpy>=1.24.0",
+    "matplotlib>=3.7.0",
+    "Pillow>=10.0.0",
+    # 2.5 is the floor the code actually assumes (core#192, split out of
+    # core#135). `torch.OutOfMemoryError` -- the public typed alias
+    # `error_handling.is_out_of_memory` matches on -- arrived in 2.5, and
+    # `torch.amp.GradScaler(device=...)`, the non-deprecated spelling the
+    # fp16 path uses, in 2.4. The declared floor said 2.0.0 while both of
+    # those carried a degradation path for versions nobody was testing;
+    # raising it is what let the OOM classifier's older-spelling branch go
+    # away instead of being a second, unexercised way to detect the same
+    # condition. NOTE: `backend/uv.lock` must be regenerated in the SAME
+    # commit as any change to this line -- `backend-test.yml` runs
+    # `uv lock --check` BEFORE it installs anything, so a pyproject-only
+    # bump fails all three matrices in about ten seconds.
+    "torch>=2.5",
+    "torchvision>=0.15.0",
+    "gymnasium>=0.29.0",
+    "safetensors>=0.4.0",
+    "datasets>=2.14",
+    "kagglehub>=0.3",
+    # kagglehub's handle.py imports `get_web_endpoint` from kagglesdk, but
+    # kagglesdk 0.1.24 (2026-05-26) renamed it to `get_endpoint`, so newer
+    # kagglesdk breaks `import kagglehub` outright. CI and dev.py install via
+    # `uv pip install` which ignores uv.lock, so the cap must live in the
+    # dependency spec itself. Remove once kagglehub ships a release that uses
+    # the new name.
+    "kagglesdk<0.1.24",
+    # pyarrow 25.0.0 (2026-07-10) intermittently segfaults inside
+    # ArrowStringArray._from_sequence when pandas.read_csv runs on a worker
+    # thread (CsvReader node): identical native crash observed on cp312
+    # (3 of 4 CI runs since its release, main red since the #92 merge run)
+    # AND cp311 (PR #95 run). Only 3.10 is safe because pandas 3.x needs
+    # Python >=3.11, so 3.10 resolves pandas 2.x which doesn't require
+    # pyarrow. pyarrow is transitive (datasets -> pandas 3.x) and CI
+    # installs via `uv pip install` which ignores uv.lock, so the cap must
+    # live here. Lift once a newer pyarrow is verified green in CI.
+    'pyarrow<25; python_version >= "3.11"',
+    # Direct import of the CsvReader node (and pandas-based tests); was
+    # previously only transitive via `datasets`. Floor-only: 2.3.x serves
+    # <=3.10 and 3.x serves >=3.11, both proven in CI.
+    "pandas>=2.0",
+    "tiktoken>=0.7.0",
+    "tokenizers>=0.15.0",
+    # 1.19 is the floor the code actually assumes. Cancelling a pack
+    # download calls the PRIVATE `huggingface_hub.utils._xet.
+    # abort_xet_session` to stop an hf_xet transfer mid-file -- that
+    # transport discards whatever the progress hook raises, so it is the
+    # only thing that works. The hook is absent at 1.18.0 and first ships in
+    # 1.19.0; below it, Stop silently degrades into "wait for the file in
+    # flight", up to ~470 MB of ignoring the user. See
+    # `app/core/packs/download.py::abort_xet_transfer`.
+    "huggingface_hub>=1.19",
+    # `abort_xet_session` drives `hf_xet.XetSession.sigint_abort`.
+    # `XetSession` first appears in hf_xet 1.5.0 (1.4.3, which the lock
+    # pinned before this floor existed, has only the process-wide
+    # `force_sigint_shutdown`), and huggingface_hub 1.19 itself requires
+    # >=1.5.1 -- so 1.5.1. The marker is a copy of the hub's own: hf_xet
+    # publishes wheels for these machines only, and an unconditional
+    # requirement would send every other platform to an sdist that needs a
+    # Rust toolchain.
+    'hf_xet>=1.5.1; platform_machine == "x86_64" or platform_machine == "amd64" or platform_machine == "AMD64" or platform_machine == "arm64" or platform_machine == "aarch64"',
+    "scikit-learn>=1.3.0",
+    "platformdirs>=4.0.0",
+    # Cross-platform system metrics for `cdui status` (CPU / memory / disk /
+    # process table). dev.py falls back to a stdlib-only view when it's absent.
+    "psutil>=5.9.0",
+    # Per-card CUDA memory without importing torch (#767). The worker agent
+    # process cannot import torch (only its run subprocess may initialise
+    # CUDA) and must still see its cards, so NVML has to be present on every
+    # GPU install. One small pure-Python package (ctypes over libnvidia-ml,
+    # loaded only on `nvmlInit()`, so harmless without an NVIDIA driver) is
+    # cheaper than an install-variant extra every GPU install path would
+    # have to remember. `core/resources.py` still degrades (to torch, then
+    # null) when it fails. Also read by `core/env_fingerprint.py` for the
+    # driver version.
+    "nvidia-ml-py>=12.535",
+    # LLM provider proxy (/api/llm/*) upstream HTTP + SSE streaming. Also in
+    # the dev extra for tests; listed here because the proxy is runtime code.
+    "httpx>=0.27.0",
+    # `app.core.plugins.deps` parses installed distributions' requirements
+    # with it, to tell which of an uninstalled plugin's packages nothing else
+    # still needs (#414). It was already here through matplotlib,
+    # huggingface_hub and datasets; declared because this codebase now
+    # imports it itself. The floor is huggingface_hub's own, so declaring it
+    # narrows no resolution.
+    "packaging>=20.9",
+    # tomllib is stdlib on 3.11+; pull the backport for the 3.10 floor so
+    # `routes_plugins.py` and `scripts/plugins.py` import cleanly.
+    'tomli>=2.0.0; python_version < "3.11"',
+    # Agent Skills (`app.core.skills`): a SKILL.md opens with YAML
+    # frontmatter, read with `yaml.safe_load`. It was already here through
+    # huggingface_hub and datasets; declared because this
+    # codebase now imports it itself. 6.0 is the first release whose
+    # wheels cover every Python this project supports.
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.23.0",
+    "httpx>=0.27.0",
+    "httpx-ws>=0.6.0",
+    # TEST-ONLY, and deliberately not a runtime dependency (core#136).
+    # `core/tensorboard.py` writes event files with its own encoder so that
+    # turning the feature on costs an install nothing; this is the reader
+    # the test parses them back with, so the format is verified against
+    # TensorBoard's own implementation rather than against ours.
+    "tensorboard>=2.14",
+    # TEST-ONLY (#786): self-signed certificates for the agent's TLS
+    # pinning tests (an HTTPS and a wss test server). Brings `cryptography`,
+    # which the runtime never imports: the agent hashes a certificate's
+    # SubjectPublicKeyInfo with its own small DER reader.
+    "trustme>=1.1",
+    # TEST-ONLY (#791): an in-process S3 (and STS) for the s3 artifact
+    # backend's tests, no network. Brings boto3, which the `s3` extra below
+    # names for real installs.
+    "moto[s3]>=5.0",
+    # TEST-ONLY (#139): the reference implementations the eval pack's BLEU
+    # and ROUGE-L nodes are checked against. The pack computes both itself,
+    # so installing it costs no nltk/lxml; these are what the parity tests
+    # compare its numbers with.
+    "sacrebleu>=2.4,<3",
+    "rouge-score>=0.1.2",
+]
+# The S3 / MinIO artifact backend (#791, CODEFYUI_S3_*): the control plane
+# and every worker that should use it. Optional: without it the backend is
+# off and a worker run without the shared mount uses the transfer backend.
+s3 = [
+    "boto3>=1.28",
+]
+llm-sentence = [
+    "sentence-transformers>=3.0,<6",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"

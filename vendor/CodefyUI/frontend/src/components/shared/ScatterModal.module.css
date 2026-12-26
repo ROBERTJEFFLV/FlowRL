@@ -1,0 +1,415 @@
+/*
+ * Sizing is expressed in rem (relative to the root font size) so every piece
+ * of modal text — plot labels, sidebar list, header, footer — scales together
+ * and respects the user's browser font-size setting.
+ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: var(--sp-7);
+}
+
+.modal {
+  background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-canvas) 100%);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover), var(--inner-highlight);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-lg);
+  max-width: 90vw;
+  max-height: 88vh;
+  /* The floor gives way to the window: a bare `min-width` wins over
+     `max-width`, and at a narrow window or high zoom it pushed the close
+     button off-screen (#490). The percentages are of the backdrop's padded
+     box. */
+  min-width: min(36rem, 100%);
+  min-height: min(24rem, 100%);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border-base);
+  background: rgba(10, 15, 23, 0.6);
+}
+
+.title {
+  /* A long title is cut with an ellipsis; it never pushes the close button
+     out of the header. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-lg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.closeBtn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  width: var(--h-control-sm);
+  height: var(--h-control-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
+
+/* ── Body: sidebar + plot ─────────────────────────────────────────────── */
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  width: 18rem;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-base);
+  background: rgba(10, 15, 23, 0.5);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-4);
+  gap: var(--sp-3);
+}
+
+.sidebarTitle {
+  color: var(--text-secondary);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.showAllBtn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.showAllBtn:hover {
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
+
+.search {
+  margin: 0 var(--sp-4) var(--sp-3) var(--sp-4);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--fs-lg);
+  padding: var(--sp-3) var(--sp-3);
+  outline: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.search:focus {
+  border-color: var(--accent-dim);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 var(--sp-3) var(--sp-3) var(--sp-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding-right: var(--sp-3);
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+
+.centerBtn {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: start;
+}
+
+.row:hover,
+.rowActive {
+  background: var(--accent-wash);
+}
+
+.rowHidden {
+  opacity: 0.42;
+}
+
+.rowHidden .label {
+  text-decoration: line-through;
+}
+
+.swatch {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.label {
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: var(--fs-lg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.eyeBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eyeBtn:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.emptyList {
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  font-style: italic;
+  text-align: center;
+  padding: var(--sp-5) var(--sp-3);
+}
+
+.recenterHint {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border-subtle);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: var(--lh-normal);
+}
+
+/* ── Narrow window / high zoom ────────────────────────────────────────── */
+/* Below this width the sidebar no longer fits beside a usable plot, so it
+   stacks above it and the body scrolls; the header (and its close button)
+   stays put. The breakpoint is mirrored by `NARROW_MAX_WIDTH` in
+   ScatterModal.tsx, which sizes the plot to match. */
+@media (max-width: 760px) {
+  .backdrop {
+    padding: var(--sp-3);
+  }
+
+  .modal {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar {
+    width: auto;
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border-base);
+  }
+
+  .plot {
+    flex: none;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+  }
+}
+
+/* ── Plot panel ──────────────────────────────────────────────────────── */
+.plot {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: var(--surface-canvas);
+}
+
+.canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.canvasDragging {
+  cursor: grabbing;
+}
+
+.toolbar {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: rgba(10, 15, 23, 0.85);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius);
+  padding: var(--sp-2);
+  z-index: 4;
+}
+
+.toolBtn {
+  background: transparent;
+  border: 1px solid var(--border-base);
+  color: var(--text-secondary);
+  width: var(--h-control-xs);
+  height: var(--h-control-xs);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.toolBtn:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent-deep);
+  color: var(--text-primary);
+}
+
+.zoomLabel {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  min-width: 2.8rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.status {
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: var(--sp-7);
+}
+
+.error {
+  color: var(--status-error);
+}
+
+.dot {
+  cursor: pointer;
+}
+
+.dotLabel {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--fs-2xl);
+  pointer-events: none;
+  user-select: none;
+}
+
+.crosshair {
+  stroke: var(--border-base);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+.footer {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border-base);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  background: rgba(10, 15, 23, 0.6);
+}
+
+.dim {
+  color: var(--text-muted);
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 10000;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  pointer-events: none;
+  box-shadow: var(--shadow-popover);
+}
+
+.tooltipLabel {
+  font-weight: var(--fw-semibold);
+}
+
+.tooltipCoords {
+  margin-top: var(--sp-1);
+  color: var(--text-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--fs-sm);
+}

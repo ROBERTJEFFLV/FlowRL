@@ -1,0 +1,83 @@
+{
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "python": "/home/rob/RL_platform/FlowRL-cu128/.venv/bin/python",
+  "cuda": true,
+  "gpu_count": 1,
+  "requested_device": "cuda:0",
+  "cuda_runtime": "12.8",
+  "hardware": {
+    "requested_device": "cuda:0",
+    "device": "cuda:0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti",
+    "cuda_smoke": true,
+    "compute_capability": [
+      8,
+      9
+    ]
+  },
+  "status": "passed",
+  "device": "cuda:0"
+}
+本地地址 http://127.0.0.1:8820/    打开 Graphs → 01_preview → Run
+请只运行可信的图和 Python 节点。
+INFO:     Started server process [5906]
+INFO:     Waiting for application startup.
+[18:08:44] INFO app.main: Session token written to /tmp/flowrl-gpu-check.M4JghDoG/work/data/session.token
+[18:08:44] INFO app.main: Discovered 159 built-in nodes
+[18:08:44] INFO app.main: Discovered 7 custom nodes
+[18:08:44] INFO app.main: Discovered 0 plugin nodes from 0 active plugin(s)
+[18:08:44] INFO app.main: Discovered 3 presets
+[18:08:44] INFO app.main: SQLite storage ready at /tmp/flowrl-gpu-check.M4JghDoG/work/data/codefyui.db
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8820 (Press CTRL+C to quit)
+[18:08:54] INFO app.core.project_switch: project switched: flat mode -> /tmp/flowrl-gpu-check.M4JghDoG/work/projects/External_Simulator_RL_Demo
+INFO:     127.0.0.1:50502 - "WebSocket /ws/flowrl" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:58264 - "WebSocket /ws/flowrl" [accepted]
+INFO:     connection open
+INFO:     127.0.0.1:43884 - "WebSocket /ws/execution" [accepted]
+INFO:     connection open
+[18:09:39] INFO app.nodes.utility.sequential_node: Built graph model with 1 layers, 1,799 parameters
+[18:09:39] INFO app.nodes.utility.sequential_node: Built graph model with 1 layers, 257 parameters
+[18:09:39] INFO app.nodes.utility.sequential_node: Built graph model with 9 layers, 874,912 parameters
+[18:09:39] WARNING app.core.executors: run e70249e663704b8383a772b333fd15f4 failed: FlowRL 要求 cuda:0，画布实际选择 cpu，已阻止设备替换。请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。
+Traceback (most recent call last):
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/executors.py", line 338, in _execute
+    await execute_graph(
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3798, in execute_graph
+    await _execute_single_node(level[0])
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3668, in _execute_single_node
+    raise last_error
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3557, in _execute_single_node
+    result = await _await_node_call(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2833, in _await_node_call
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/flowrl-gpu-check.M4JghDoG/work/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 546, in execute
+    raise RuntimeError(
+RuntimeError: FlowRL 要求 cuda:0，画布实际选择 cpu，已阻止设备替换。请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [5906]

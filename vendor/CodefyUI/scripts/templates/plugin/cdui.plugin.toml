@@ -1,0 +1,85 @@
+# cdui.plugin.toml — manifest for your CodefyUI plugin.
+# Scaffolded by `cdui plugin new`. Edit the fields below to describe your plugin.
+
+[plugin]
+# REQUIRED. Globally-unique lowercase kebab-case id. Also the install-dir name
+# and the node namespace, hyphens kept (<id>:<NODE_NAME>); only the Python
+# import path uses underscores (cdui_plugins.<id_with_underscores>).
+id              = "{{plugin_id}}"
+
+# Optional. Display name on the Plugin Center card and review card, and in
+# `cdui plugin list` / `cdui plugin info`. Defaults to the id.
+name            = "{{plugin_name}}"
+
+# Optional. Semantic version, shown on the Plugin Center card and in
+# `cdui plugin list` / `cdui plugin info`. Bump on every release.
+version         = "0.1.0"
+
+# Optional. One-paragraph description, shown on the Plugin Center card and
+# review card and by `cdui plugin info`.
+description     = "A CodefyUI plugin. Replace this description and the example node with your own."
+
+# REQUIRED. Manifest format version (currently 1).
+schema_version  = 1
+
+# Optional and advisory: stored, not enforced. Lowest CodefyUI version you've
+# tested against (PEP 440 specifier). The ui/ React extension ([frontend]
+# section) needs >= 1.3.0.
+requires_codefyui = ">=1.3.0"
+
+# Optional. `authors` is shown on the review card ("Author: ..."); `license`
+# is stored only.
+authors         = []
+license         = "MIT"
+
+[content]
+# Ignored: the loader always uses nodes/, presets/, examples/, assets/ and
+# frontend/ next to this manifest. You can delete this table.
+nodes_dir       = "nodes"
+presets_dir     = "presets"
+examples_dir    = "examples"
+assets_dir      = "assets"
+
+# OPTIONAL. Extra Python packages installed via `uv pip install` on install:
+#   [python_deps]
+#   numpy = ">=1.24"
+
+# OPTIONAL. Most plugins delete this whole section.
+#
+# An AST gate checks every .py file at install time. Three tiers:
+#
+#   Tier 0 — nothing to declare. Pure computation: math, statistics,
+#     collections, itertools, functools, json, re, dataclasses, typing, enum,
+#     decimal, random, numpy, torch, pandas — plus the path helpers, via
+#     `from os.path import join, basename`. That exact form, and only for the
+#     pure string helpers: join, basename, dirname, split, splitext,
+#     splitdrive, normpath, normcase, isabs, commonpath, commonprefix, and the
+#     sep/curdir/pardir/extsep/pathsep/altsep/defpath constants. Everything
+#     else on os.path reads the environment (expandvars, expanduser) or hits
+#     the disk (exists, isfile, getsize, abspath), so it needs "process-env" —
+#     as do `import os`, `import os.path`, `from os import path`,
+#     `import ntpath` and `import nt` / `import posix` (the raw module os.py
+#     builds itself from), all of which hand over the whole os module.
+#     Plain open() is a builtin and needs nothing.
+#
+#   Tier 1 — capabilities. Ask for a group of modules by name. `cdui plugin
+#     install` prints the request, the user confirms, and the grant is
+#     recorded in the lockfile. Known capabilities:
+#       "network"      requests, urllib, http, socket, ssl — and note that
+#                      urlretrieve() writes files, so this implies a write
+#       "filesystem"   pathlib, tempfile, shutil, zip/tar/gzip, sqlite3, glob
+#                      — the file LIBRARIES; it does not gate open()
+#       "process-env"  the whole os module: read AND change the environment,
+#                      start other programs, delete or rename files
+#
+#   Tier 2 — allowed_modules. Anything at all, including subprocess, ctypes
+#     and importlib. Nobody can install your plugin without passing
+#     --trust-author, so reach for a capability first.
+#
+# torch.load(..., weights_only=True) and the dunder/reflection bans apply in
+# every tier. os.system(...) / os.popen(...) are refused only as CALLS, and
+# os.execv / os.spawnve are not refused at all once "process-env" is granted.
+# This is a guardrail, not a sandbox — declare honestly.
+[security]
+capabilities    = []
+allowed_modules = []

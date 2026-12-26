@@ -1,0 +1,113 @@
+/* NodeParamList.module.css — shared by NodeConfigPanel and NodeDetailModal. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* One field. Its description and range sit behind a "?" at the right end
+   of the label row (HelpTip) instead of two standing lines under it. */
+.paramRow {
+  position: relative;
+}
+
+.paramHelp {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin-left: 0;
+}
+
+/* Node-level "this needs a pack" banner (PR 2).
+   A wash and a left rule rather than a boxed alert: the node is not broken,
+   it is one install away from working, and a heavier treatment next to the
+   fields would read as a validation failure of the form below it. */
+.packBanner {
+  background: var(--warning-wash);
+  border-left: 2px solid var(--status-warning);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}
+
+/* Same inline affordance as ParamField's `.linkBtn`: a button, because it
+   opens a modal in this app rather than navigating anywhere. */
+.packLink {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.packLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--sp-1);
+  border-radius: var(--radius-sm);
+}
+
+/* Advanced section (core#134).
+   A hairline above it, not a boxed panel: the advanced params are the same
+   form continued, and a heavier container would read as a different kind of
+   setting. */
+.advanced {
+  border-top: 1px solid var(--border-base);
+  padding-top: var(--sp-3);
+  margin-top: var(--sp-1);
+}
+
+.advancedToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-1);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.advancedToggle:hover {
+  color: var(--accent);
+}
+
+.advancedToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--sp-1);
+  border-radius: var(--radius-sm);
+}
+
+.advancedChevron {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-tight);
+  width: 10px;
+}
+
+/* The count is the whole point of showing the header when collapsed: it
+   says how much is hidden, so nobody has to open it to find out. */
+.advancedCount {
+  margin-left: auto;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+  background: var(--surface-input);
+  border-radius: var(--radius-pill);
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.advancedBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
+}

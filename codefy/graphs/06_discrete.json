@@ -1,0 +1,195 @@
+{
+  "name": "06_discrete",
+  "description": "06  ·  离散动作\n\nCartPole-v1 的 Actor 输出两个动作的 logits。策略只看环境观测。\n\n在 FlowRLEnv 修改任务时，先切到 preview 确认输入和动作类型。",
+  "settings": {
+    "device": "cuda",
+    "seed": 7
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "Start",
+      "position": {
+        "x": -320,
+        "y": 42
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "intro",
+      "type": "note",
+      "position": {
+        "x": -375,
+        "y": 217
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "06  ·  离散动作\n\nCartPole-v1 的 Actor 输出两个动作的 logits。策略只看环境观测。\n\n在 FlowRLEnv 修改任务时，先切到 preview 确认输入和动作类型。",
+        "noteColor": "#1a373e",
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "env",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "backend": "gym",
+          "env_id": "CartPole-v1",
+          "obs_key": "observation",
+          "num_envs": 2
+        }
+      }
+    },
+    {
+      "id": "reference",
+      "type": "FlowRLTarget",
+      "position": {
+        "x": 0,
+        "y": 205
+      },
+      "data": {
+        "params": {
+          "source": "constant",
+          "include_target": false,
+          "target": 0.0
+        }
+      }
+    },
+    {
+      "id": "tracking",
+      "type": "FlowRLTracking",
+      "position": {
+        "x": 0,
+        "y": 388
+      },
+      "data": {
+        "params": {
+          "reward_mode": "metric",
+          "index": 0,
+          "weight": 0.0,
+          "scale": 1.0,
+          "aux_weight": 0.0
+        }
+      }
+    },
+    {
+      "id": "ppo",
+      "type": "FlowRLPPO",
+      "position": {
+        "x": 0,
+        "y": 606
+      },
+      "data": {
+        "params": {
+          "model": "mlp",
+          "steps": 64,
+          "updates": 2,
+          "epochs": 3,
+          "lr": 0.0003,
+          "hidden": 64
+        }
+      }
+    },
+    {
+      "id": "run",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 530,
+        "y": 176
+      },
+      "data": {
+        "params": {
+          "mode": "train",
+          "output": "runs",
+          "eval_steps": 32,
+          "checkpoint": ""
+        }
+      }
+    },
+    {
+      "id": "print-sample",
+      "type": "Print",
+      "position": {
+        "x": 930,
+        "y": 281
+      },
+      "data": {
+        "params": {
+          "label": "单步样本"
+        }
+      }
+    },
+    {
+      "id": "print-result",
+      "type": "Print",
+      "position": {
+        "x": 930,
+        "y": 541
+      },
+      "data": {
+        "params": {
+          "label": "实验结果"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "begin",
+      "source": "start",
+      "target": "env",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "env-run-env-env",
+      "source": "env",
+      "target": "run",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "reference-run-reference-reference",
+      "source": "reference",
+      "target": "run",
+      "sourceHandle": "reference",
+      "targetHandle": "reference"
+    },
+    {
+      "id": "tracking-run-tracking-tracking",
+      "source": "tracking",
+      "target": "run",
+      "sourceHandle": "tracking",
+      "targetHandle": "tracking"
+    },
+    {
+      "id": "ppo-run-ppo-ppo",
+      "source": "ppo",
+      "target": "run",
+      "sourceHandle": "ppo",
+      "targetHandle": "ppo"
+    },
+    {
+      "id": "run-print-sample-sample-value",
+      "source": "run",
+      "target": "print-sample",
+      "sourceHandle": "sample",
+      "targetHandle": "value"
+    },
+    {
+      "id": "run-print-result-summary-value",
+      "source": "run",
+      "target": "print-result",
+      "sourceHandle": "summary",
+      "targetHandle": "value"
+    }
+  ],
+  "subgraphs": []
+}

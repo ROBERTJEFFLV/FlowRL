@@ -1,0 +1,378 @@
+name: Install Check
+
+# Smoke-test the install flow on every GitHub Release (stable & pre-release).
+# Pulls the release-built frontend dist (no Node toolchain on the runner) so
+# we exercise the same code path as a real end user.
+on:
+  release:
+    # `published` fires for both stable releases and pre-releases, so a
+    # single trigger covers everything. (Adding `prereleased` would fire
+    # a redundant second run for pre-releases.)
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to test (defaults to latest published)'
+        required: false
+        default: 'latest'
+
+# Read-only token: the jobs install from public URLs and upload logs as
+# workflow artifacts, which needs no repository permission.
+permissions:
+  contents: read
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Linux / macOS: run the real install.sh end-to-end (the one users pipe to bash)
+  # ─────────────────────────────────────────────────────────────────────────────
+  install-sh:
+    name: install.sh (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        # Through env, not ${{ }} in the script: a tag name may hold `$(...)`
+        # or a quote, and text spliced into the script would run as code.
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "$EVENT" == "release" ]]; then
+            printf 'tag=%s\n' "$REL_TAG" >> "$GITHUB_OUTPUT"
+          else
+            printf 'tag=%s\n' "$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run install.sh (fresh-machine simulation, prefers prebuilt dist)
+        shell: bash
+        env:
+          CODEFYUI_DIR: ${{ runner.temp }}/CodefyUI
+          CODEFYUI_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # install.sh installs uv, asks uv to provide Python, clones the repo,
+          # downloads the prebuilt frontend dist, and runs `dev.py install`.
+          # If the release asset is missing it falls back to local build via
+          # nvm + pnpm — which would surface a CI failure here.
+          bash ./install.sh
+          echo "INSTALL_DIR=$CODEFYUI_DIR" >> "$GITHUB_ENV"
+
+      - name: Verify frontend/dist was provisioned (no-Node path)
+        shell: bash
+        run: |
+          test -f "$INSTALL_DIR/frontend/dist/index.html" \
+            || { echo "::error::frontend/dist/index.html missing — install never produced a usable bundle"; exit 1; }
+          echo "✓ frontend/dist/index.html exists"
+          ls "$INSTALL_DIR/frontend/dist"
+          # The legal files, and the CONTRIBUTING.md they point to, ride next
+          # to index.html in the release tarball (core#459). release-build.yml
+          # checks the archive before it is attached; this checks what the
+          # installer actually unpacked. A manual run for a release older than
+          # 2.8.5 fails here by design, since its tarball predates these files:
+          # to test one, choose its tag under "Use workflow from" as well as in
+          # release_tag.
+          for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md COMMERCIAL-LICENSE.md CONTRIBUTING.md; do
+            test -f "$INSTALL_DIR/frontend/dist/$f" \
+              || { echo "::error::frontend/dist/$f missing — the release tarball must carry it next to index.html"; exit 1; }
+          done
+          echo "✓ frontend/dist carries LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COMMERCIAL-LICENSE.md and CONTRIBUTING.md"
+
+      - name: Start backend & verify endpoints
+        shell: bash
+        run: |
+          cd "$INSTALL_DIR/backend"
+          source .venv/bin/activate
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+            > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo "BACKEND_PID=$!" >> "$GITHUB_ENV"
+
+          # Wait for /api/health
+          health_ok=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health > "$RUNNER_TEMP/health.json"; then
+              echo "Backend is up:"
+              cat "$RUNNER_TEMP/health.json"
+              python3 -c "import json,sys; d=json.load(open('$RUNNER_TEMP/health.json')); assert d['status']=='ok' and d['nodes_loaded']>0, d"
+              health_ok=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ "$health_ok" != "true" ]]; then
+            echo "::error::Backend failed to respond after 60s"
+            echo "--- backend.log ---"
+            cat "$RUNNER_TEMP/backend.log"
+            exit 1
+          fi
+
+          # SPA mount: GET / should return the React index.html, not 404.
+          # Status check + sniff for `<div id="root"></div>` so we know it's the
+          # built bundle and not a stray fallback page.
+          root_body="$(curl -fsS http://127.0.0.1:8000/)"
+          echo "$root_body" | grep -q 'id="root"' \
+            || { echo "::error::GET / did not return the SPA index.html"; echo "$root_body" | head; exit 1; }
+          echo "✓ GET / returned SPA index.html"
+
+      - name: Stop backend
+        if: always() && env.BACKEND_PID != ''
+        shell: bash
+        run: |
+          kill "$BACKEND_PID" 2>/dev/null || true
+          # Wait for it to exit (bounded): the next step starts `cdui start`
+          # on the same install, and a server still shutting down holds :8000
+          # and the run database's instance lock, so the new one would be
+          # refused at once.
+          for _ in $(seq 1 60); do
+            kill -0 "$BACKEND_PID" 2>/dev/null || exit 0
+            sleep 0.5
+          done
+          echo "::warning::backend (pid $BACKEND_PID) was still running after 30s; killing it"
+          kill -9 "$BACKEND_PID" 2>/dev/null || true
+          sleep 1
+
+      # Separately exercise the cdui launcher stub installed by install.sh.
+      # The previous step ran uvicorn directly, which would mask a broken
+      # launcher (missing PATH entry, bad `exec`, wrong INSTALL_DIR).
+      - name: Smoke-test cdui launcher
+        shell: bash
+        run: |
+          launcher="$HOME/.local/bin/cdui"
+          [[ -x "$launcher" ]] \
+            || { echo "::error::cdui launcher missing or not executable: $launcher"; ls -la "$(dirname "$launcher")" || true; exit 1; }
+          # The launcher should forward to ${INSTALL_DIR}/cdui which dispatches
+          # `start`. Run it in the background and verify health.
+          "$launcher" start > "$RUNNER_TEMP/cdui-start.log" 2>&1 &
+          launcher_pid=$!
+          echo "CDUI_PID=$launcher_pid" >> "$GITHUB_ENV"
+          launcher_ok=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /dev/null; then
+              launcher_ok=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$launcher_ok" != "true" ]]; then
+            echo "::error::cdui start launcher failed to bring up backend in 60s"
+            cat "$RUNNER_TEMP/cdui-start.log" || true
+            exit 1
+          fi
+          echo "✓ cdui launcher reached /api/health"
+
+      - name: Stop cdui launcher
+        if: always() && env.CDUI_PID != ''
+        shell: bash
+        run: |
+          kill "$CDUI_PID" 2>/dev/null || true
+          # The launcher exec's cdui which exec's uvicorn; clean up that PID
+          # too so the runner shuts down cleanly.
+          pkill -f "uvicorn app.main:app" 2>/dev/null || true
+
+      - name: Upload backend log on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-log-${{ matrix.os }}
+          path: ${{ runner.temp }}/backend.log
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Windows: run install.ps1 end-to-end (the one users pipe to `iex`).
+  # ─────────────────────────────────────────────────────────────────────────────
+  install-ps1:
+    name: install.ps1 (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Resolve release tag
+        id: tag
+        shell: pwsh
+        # Through env, not ${{ }} in the script (see the install-sh job).
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if ($env:EVENT -eq 'release') {
+            "tag=$($env:REL_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+          } else {
+            "tag=$($env:INPUT_TAG)" | Out-File -Append -FilePath $env:GITHUB_OUTPUT
+          }
+
+      - name: Run install.ps1 (fresh-machine simulation, prefers prebuilt dist)
+        shell: pwsh
+        env:
+          CODEFYUI_DIR: ${{ runner.temp }}\CodefyUI
+          CODEFYUI_RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          .\install.ps1
+          "INSTALL_DIR=$env:CODEFYUI_DIR" | Out-File -Append -FilePath $env:GITHUB_ENV
+
+      - name: Verify frontend/dist was provisioned (no-Node path)
+        shell: pwsh
+        run: |
+          $indexPath = Join-Path $env:INSTALL_DIR 'frontend\dist\index.html'
+          if (-not (Test-Path $indexPath)) {
+            Write-Host "::error::frontend/dist/index.html missing — install never produced a usable bundle"
+            exit 1
+          }
+          Write-Host "✓ $indexPath exists"
+          Get-ChildItem (Join-Path $env:INSTALL_DIR 'frontend\dist')
+          # The legal files, and the CONTRIBUTING.md they point to, ride next
+          # to index.html in the release tarball (core#459). release-build.yml
+          # checks the archive before it is attached; this checks what the
+          # installer actually unpacked. A manual run for a release older than
+          # 2.8.5 fails here by design, since its tarball predates these files:
+          # to test one, choose its tag under "Use workflow from" as well as in
+          # release_tag.
+          foreach ($f in 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'COMMERCIAL-LICENSE.md', 'CONTRIBUTING.md') {
+            if (-not (Test-Path (Join-Path $env:INSTALL_DIR "frontend\dist\$f") -PathType Leaf)) {
+              Write-Host "::error::frontend/dist/$f missing — the release tarball must carry it next to index.html"
+              exit 1
+            }
+          }
+          Write-Host "✓ frontend/dist carries LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COMMERCIAL-LICENSE.md and CONTRIBUTING.md"
+
+      - name: Start backend & verify endpoints
+        shell: pwsh
+        run: |
+          Set-Location (Join-Path $env:INSTALL_DIR 'backend')
+          $env:Path = "$PWD\.venv\Scripts;$env:Path"
+          $logPath = Join-Path $env:RUNNER_TEMP 'backend.log'
+          $errPath = Join-Path $env:RUNNER_TEMP 'backend.err'
+          $proc = Start-Process -FilePath "uvicorn" `
+            -ArgumentList "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
+            -NoNewWindow -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath
+          "BACKEND_PID=$($proc.Id)" | Out-File -Append -FilePath $env:GITHUB_ENV
+
+          $healthOk = $false
+          for ($i = 1; $i -le 30; $i++) {
+            try {
+              $resp = Invoke-RestMethod -Uri http://127.0.0.1:8000/api/health -TimeoutSec 5
+              if ($resp.status -eq 'ok' -and $resp.nodes_loaded -gt 0) {
+                Write-Host "Backend is up:"
+                $resp | ConvertTo-Json
+                $healthOk = $true
+                break
+              }
+            } catch {}
+            Start-Sleep -Seconds 2
+          }
+
+          if (-not $healthOk) {
+            Write-Host "::error::Backend failed to respond after 60s"
+            Write-Host "--- backend.log ---"
+            if (Test-Path $logPath) { Get-Content $logPath }
+            Write-Host "--- backend.err ---"
+            if (Test-Path $errPath) { Get-Content $errPath }
+            exit 1
+          }
+
+          # SPA mount: GET / should return the React index.html
+          $rootResp = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/ -TimeoutSec 10
+          if ($rootResp.Content -notmatch 'id="root"') {
+            Write-Host "::error::GET / did not return the SPA index.html"
+            Write-Host $rootResp.Content.Substring(0, [Math]::Min(500, $rootResp.Content.Length))
+            exit 1
+          }
+          Write-Host "✓ GET / returned SPA index.html"
+
+      - name: Stop backend
+        if: always() && env.BACKEND_PID != ''
+        shell: pwsh
+        run: |
+          try { Stop-Process -Id $env:BACKEND_PID -Force -ErrorAction SilentlyContinue } catch {}
+
+      # Smoke-test the cdui.cmd launcher stub installed by install.ps1. The
+      # previous step ran uvicorn directly, which would miss a broken
+      # launcher (bad PATH patch, malformed cmd file, wrong install path).
+      - name: Smoke-test cdui launcher
+        shell: pwsh
+        run: |
+          $launcher = Join-Path $env:USERPROFILE '.local\bin\cdui.cmd'
+          if (-not (Test-Path $launcher)) {
+            Write-Host "::error::cdui.cmd launcher missing: $launcher"
+            Get-ChildItem (Split-Path $launcher) -ErrorAction SilentlyContinue
+            exit 1
+          }
+          $logPath = Join-Path $env:RUNNER_TEMP 'cdui-start.log'
+          $errPath = Join-Path $env:RUNNER_TEMP 'cdui-start.err'
+          $proc = Start-Process -FilePath $launcher `
+            -ArgumentList 'start' `
+            -NoNewWindow -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath
+          "CDUI_PID=$($proc.Id)" | Out-File -Append -FilePath $env:GITHUB_ENV
+          $launcherOk = $false
+          for ($i = 1; $i -le 30; $i++) {
+            try {
+              $resp = Invoke-RestMethod -Uri http://127.0.0.1:8000/api/health -TimeoutSec 5
+              if ($resp.status -eq 'ok') { $launcherOk = $true; break }
+            } catch {}
+            Start-Sleep -Seconds 2
+          }
+          if (-not $launcherOk) {
+            Write-Host "::error::cdui.cmd start failed to bring up backend in 60s"
+            if (Test-Path $logPath) { Get-Content $logPath }
+            if (Test-Path $errPath) { Get-Content $errPath }
+            exit 1
+          }
+          Write-Host "✓ cdui.cmd launcher reached /api/health"
+
+      - name: Stop cdui launcher
+        if: always() && env.CDUI_PID != ''
+        shell: pwsh
+        run: |
+          try { Stop-Process -Id $env:CDUI_PID -Force -ErrorAction SilentlyContinue } catch {}
+          # The launcher chain forks a uvicorn.exe; kill any straggler too.
+          Get-Process uvicorn -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+      - name: Upload backend log on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-log-windows
+          path: ${{ runner.temp }}/backend.log
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Force-build path: end-to-end smoke test that contributors who DO have a
+  # Node toolchain can still install (CODEFYUI_FORCE_BUILD=1). Linux only —
+  # mac/windows already covered by the prebuilt path; this is a regression
+  # guard for the local-build branch in install.sh / dev.py.
+  # ─────────────────────────────────────────────────────────────────────────────
+  install-force-build:
+    name: install.sh + force-build (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run install.sh with CODEFYUI_FORCE_BUILD=1
+        shell: bash
+        env:
+          CODEFYUI_DIR: ${{ runner.temp }}/CodefyUI
+          CODEFYUI_FORCE_BUILD: '1'
+        run: |
+          bash ./install.sh
+          echo "INSTALL_DIR=$CODEFYUI_DIR" >> "$GITHUB_ENV"
+
+      # No legal-file check here: only the release tarball puts the legal files in dist (core#459).
+      - name: Verify locally-built dist
+        shell: bash
+        run: |
+          test -f "$INSTALL_DIR/frontend/dist/index.html"
+          echo "✓ Local build produced frontend/dist/index.html"

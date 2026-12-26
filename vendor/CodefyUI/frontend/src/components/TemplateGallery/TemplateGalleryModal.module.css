@@ -1,0 +1,568 @@
+/* TemplateGalleryModal.module.css — the always-reachable example browser
+   (core#128). Same Crafted-dark surface as the node detail modal (#127):
+   layered gradient panel, teal accent, monospace meta. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 3vh 3vw;
+}
+
+.modal {
+  width: 84vw;
+  /* Raised from 1180px with the card. A 13rem track is wider than the 200px
+     one it replaced, so at the old cap a 2048px window fitted three columns
+     where it used to fit four — the cards got readable and the gallery got
+     shorter at the same time. 1400px puts the fourth column back and is
+     still narrower than 84vw on any screen big enough to reach the cap. */
+  /* 1600px since round 6 (H7): at 1920x970 the 1400px cap left five
+     columns and 16 cards in view; 1600 gives the grid a sixth column, and
+     84vw keeps every window narrower than ~1900px exactly as it was. The
+     height takes 86vh of the window (was 82). */
+  max-width: 1600px;
+  height: 86vh;
+  min-width: 320px;
+  background: linear-gradient(180deg, var(--surface-panel) 0%, var(--surface-canvas) 100%);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-popover), var(--inner-highlight);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  outline: none;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-4);
+  flex-shrink: 0;
+  background: rgba(10, 15, 23, 0.72);
+  border-bottom: 2px solid var(--accent-deep);
+}
+
+.titleBlock {
+  min-width: 0;
+}
+
+.title {
+  color: var(--text-primary);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+
+.subtitle {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-1);
+}
+
+.search {
+  margin-left: auto;
+  /* rem, not px, for the same reason as .cards below: the field holds text at
+     --fs-md, which grows with the root font, so a literal width would squeeze
+     the query the wider the screen gets. 15rem is the old 240px at a 16px
+     root. */
+  width: 15rem;
+  max-width: 40%;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  outline: none;
+}
+
+.search:focus {
+  border-color: var(--accent-deep);
+}
+
+.closeBtn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  background: var(--danger-wash);
+  border-color: var(--status-error);
+  color: var(--status-error);
+}
+
+/* ── Body: card grid left, detail right ─────────────────────────────────── */
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.grid {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  /* 8px 12px 16px (phase 5; was 12px 16px 20px). */
+  padding: var(--sp-3) var(--sp-4) var(--sp-5);
+}
+
+.stateMessage {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  padding: var(--sp-8) var(--sp-2);
+  text-align: center;
+}
+
+.errorText {
+  color: var(--status-error);
+  margin-bottom: var(--sp-4);
+}
+
+.retryBtn {
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.retryBtn:hover {
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
+
+.section {
+  margin-bottom: var(--sp-5);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sectionDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sectionCount {
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: var(--fw-normal);
+  letter-spacing: 0;
+}
+
+.cards {
+  display: grid;
+  /* The track is sized in rem so the card scales with the type it holds. The
+     root font-size is clamp(16px, 0.1vw + 14.5px, 16.5px) (App.css), so on a
+     2560px window every label in the card is at its largest while a card
+     pinned at a literal 200px is not — which is how all 38 gallery titles
+     came to be ellipsized at once. 13rem is 208px at a 16px root and grows
+     from there with everything inside it. */
+  /* 12rem since phase 5, the blank tab's card width; 8px gaps. */
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--sp-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  /* 8px 12px, the blank tab's card padding (phase 5). */
+  padding: var(--sp-3) var(--sp-4);
+  text-align: left;
+  /* Cards are the primary browsing surface — the "cards, nodes, popovers,
+     menus" tier, one step up from the modal's own panel/canvas backdrop. */
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  color: inherit;
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.cardActive {
+  border-color: var(--accent-deep);
+  /* rgb(6,182,212) mirrors --accent-deep; kept as a literal ring since alpha
+     rings have no dedicated token. */
+  box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35);
+}
+
+.cardName {
+  /* The title is a two-line label at the UI-body tier, inside a card that
+     scales with the root font. It read at the emphasis tier on one nowrap
+     line before, which is exactly what stopped fitting: --fs-lg on the one
+     line a 200px card had room for ellipsized all 38 titles the gallery
+     listed, measured on a 2560px window. The weight, not the size, is what
+     separates it from the description below. */
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* Names stay English in every locale, and a third-party pack is free to
+     ship one with nothing to break at — the same guard .presetCardName in
+     EmptyCanvasOverlay.module.css carries, and for the same reason: without
+     it such a name runs out of the card and pushes the grid sideways. */
+  overflow-wrap: anywhere;
+}
+
+.cardDesc {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  /* Two lines, then ellipsis — the detail pane carries the full text. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  /* Tags stay whole and wrap to a second line instead (see ExampleBrowser's
+     .presetCardFooter). */
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  /* Pinned to the bottom of the card rather than left to follow the text.
+     The grid stretches every card in a row to the tallest one, and the
+     title above is one line or two depending on the name, so a footer that
+     followed the prose put the chips at two different heights in the same
+     row. `auto` spends the leftover height above it instead. */
+  margin-top: auto;
+  padding-top: var(--sp-3);
+}
+
+.cardChip {
+  /* The hue supplies the border and the fill tint (both graphics, 3:1). The
+     label is text, so it takes the text tier — the hue on a tint of itself
+     measured 3.77-4.16:1 and cannot be tuned up to 4.5. */
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  border: 1px solid;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--sp-3);
+  line-height: var(--lh-tight);
+  flex: none;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardMore {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.cardCount {
+  /* Pushed to the right edge, after however many tag chips there are. */
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+/* ── Detail pane ────────────────────────────────────────────────────────── */
+
+.detail {
+  /* rem for the same reason as .cards: the pane is a column of text at sizes
+     that follow the root font, so a literal width narrows as the type grows.
+     18rem is the old 290px at a 16px root.
+     Phase 5: 18vw between 15rem and 18rem, so a 13-inch window's dialog
+     (~1235px) gives the grid ~30px more and a 1080p one is unchanged. */
+  width: clamp(15rem, 18vw, 18rem);
+  flex-shrink: 0;
+  border-left: 1px solid var(--border-base);
+  background: rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  padding: var(--sp-4) var(--sp-4) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+}
+
+/* The scrolling half. Keeping the overflow here rather than on `.detail`
+   is what pins the action buttons: however long the description, they stay
+   at the bottom of the pane instead of being pushed below the fold. */
+.detailScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.detailEmpty {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.detailName {
+  color: var(--text-primary);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  word-break: break-word;
+}
+
+.detailMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.detailSource {
+  margin-top: var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.detailDesc {
+  /* Prose read at length in the pane, not a caption — same body-copy tier as
+     the card description rather than the smaller generic-table mapping. */
+  margin: var(--sp-4) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  word-break: break-word;
+}
+
+.detailActions {
+  flex-shrink: 0;
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.primaryBtn,
+.secondaryBtn {
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.primaryBtn {
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-deep);
+  color: var(--accent);
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: rgba(6, 182, 212, 0.28);
+}
+
+.secondaryBtn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.secondaryBtn:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+  color: var(--accent);
+}
+
+.primaryBtn:disabled,
+.secondaryBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.detailHint {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+/* Narrow viewports: the detail pane drops below the grid rather than
+   squeezing the cards to one column of unreadable width. The query stays in
+   px because it measures the viewport, not type — only the widths it sets
+   are in rem. */
+@media (max-width: 860px) {
+  .body {
+    flex-direction: column;
+  }
+
+  .detail {
+    width: auto;
+    border-left: none;
+    border-top: 1px solid var(--border-base);
+    max-height: 42%;
+  }
+
+  .search {
+    width: 9.375rem; /* 150px @ 16px root */
+  }
+}
+
+/* ── Filters: main-tag chips, the tag toggle and the tag row ───────────── */
+
+.tagToggle {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tagToggle:hover,
+.tagToggleActive {
+  border-color: var(--accent-deep);
+  color: var(--text-primary);
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5) 0;
+  flex-shrink: 0;
+}
+
+.tagFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tagFilterBtn,
+.moreTagsBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+}
+
+.tagFilterBtn:hover,
+.moreTagsBtn:hover {
+  border-color: var(--accent-deep);
+  color: var(--text-primary);
+}
+
+/* Selected: a thicker accent border and bolder text, so the state does not
+   rest on colour alone (aria-pressed carries it for assistive tech). */
+.tagFilterBtnOn {
+  border: 2px solid var(--accent-deep);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.tagFilterCount {
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.moreTagsBtn {
+  background: transparent;
+  border-style: dashed;
+}
+
+.emptyTitle {
+  color: var(--text-primary);
+  margin-bottom: var(--sp-3);
+}
+
+.emptyFilters {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-sm);
+}
+
+.detailTagsTitle {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-4);
+  margin-bottom: var(--sp-2);
+}
+
+.detailTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.detailTag {
+  font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.detailTag:hover,
+.detailTag[aria-pressed='true'] {
+  border-color: var(--accent-deep);
+  color: var(--text-primary);
+}

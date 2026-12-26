@@ -1,0 +1,79 @@
+/* ── Templates tab: example rows (#126) ── */
+.exampleItem {
+  display: block;
+  width: calc(100% - var(--sp-4));
+  margin: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius);
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.exampleItem:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-base);
+}
+
+.exampleName {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+  line-height: var(--lh-snug);
+  /* Two lines rather than one ellipsized one. The row is as wide as the
+     sidebar the reader dragged it to, and the type inside it follows the
+     root font-size (App.css clamps that up to 19px on a wide screen), so a
+     single nowrap line cut names that had room to wrap. The description
+     right below has wrapped to two lines all along. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* A pack is free to ship a name with nothing to break at, and this row can
+     be dragged down to 180px wide — the same guard .presetCardName carries. */
+  overflow-wrap: anywhere;
+}
+
+.exampleDesc {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  line-height: var(--lh-snug);
+  margin-top: var(--sp-1);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.exampleMeta {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  margin-top: var(--sp-2);
+}
+
+/* ── Footer: the way into the full gallery modal (core#128) ── */
+.browseButton {
+  display: block;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+/* A bolder filled state on hover (rather than a second wash alpha tier,
+   which no token provides) makes this footer CTA read as clearly activated. */
+.browseButton:hover {
+  background: var(--accent-dim);
+  color: var(--text-on-accent);
+}
+

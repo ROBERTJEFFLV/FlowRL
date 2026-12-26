@@ -1,0 +1,77 @@
+/* ── Vertical icon rail (#126) ──
+   Always visible, fixed width; the content panel collapses out from beside it.
+   Crafted-dark surface: a touch darker than the panel so the rail reads as
+   chrome rather than content, with the single teal accent marking the open
+   tab. */
+.rail {
+  width: 44px;
+  flex-shrink: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-3) 0;
+  box-sizing: border-box;
+  background: var(--surface-app);
+}
+
+/* Only the four tab buttons live in the tablist; the collapse toggle is a
+   sibling of this element, not a tab. */
+.railTabs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.railButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.railButton:hover {
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+}
+
+.railButton:focus-visible {
+  outline: 1px solid var(--accent-deep);
+  outline-offset: 1px;
+}
+
+/* Open tab: teal glyph plus the flush-left marker VS Code's activity bar uses,
+   so the active section is readable at a glance even peripherally. */
+.railButtonActive {
+  color: var(--accent);
+  background: var(--surface-active);
+}
+
+.railButtonActive::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-deep);
+}
+
+/* Pushes the collapse toggle to the bottom of the rail. */
+.railSpacer {
+  flex: 1;
+  min-height: var(--sp-3);
+}

@@ -1,0 +1,469 @@
+/* =========================================================
+   SettingsPopover.module.css — Crafted dark settings panel
+   ========================================================= */
+
+.wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 23.75rem; /* 380px @ 16px root */
+  z-index: 250;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -0.375rem;
+  right: 0.875rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--surface-raised);
+  border-left: 1px solid var(--border-base);
+  border-top: 1px solid var(--border-base);
+  transform: rotate(45deg);
+}
+
+.head {
+  position: relative;
+  padding: var(--sp-4) var(--sp-5) var(--sp-4);
+  border-bottom: 1px solid var(--border-base);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, var(--surface-app) 0%, var(--surface-canvas) 100%);
+}
+
+.head h4 {
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  margin: 0;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.01em;
+}
+
+.search {
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  width: 8.75rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.search::placeholder {
+  color: var(--text-disabled);
+}
+
+.search:focus {
+  border-color: var(--accent-dim);
+}
+
+.body {
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.section {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.section:last-child {
+  border-bottom: 0;
+}
+
+/* A section heading that carries its own control ("This Server" + Refresh),
+   so the section needs no row whose name repeats the heading. */
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-right: var(--sp-5);
+}
+
+.sectionTitle {
+  padding: var(--sp-3) var(--sp-5) var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-deep);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-5);
+  align-items: start;
+  transition: background var(--transition-fast);
+}
+
+/* A row with no description is one line tall on the left, so the control
+   reads as belonging to the name rather than sitting above it. */
+.row.compact {
+  align-items: center;
+}
+
+.row.interactive {
+  cursor: pointer;
+}
+
+.row.interactive:hover {
+  background: var(--surface-hover);
+}
+
+.row.disabled {
+  opacity: 0.5;
+}
+
+.row.disabled.interactive {
+  cursor: not-allowed;
+}
+
+.name {
+  color: var(--text-primary);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+
+.desc {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--sp-1);
+  line-height: var(--lh-normal);
+}
+
+/* A second line under a row's description (the device row's "best
+   available" hint). A block element, so the two sentences meet without a
+   separator character in any locale. */
+.hint {
+  display: block;
+  margin-top: var(--sp-1);
+}
+
+/* A command the reader retypes in a terminal, inside a sentence. The code
+   well's own colours, so it reads as text to copy rather than as prose --
+   `anywhere` because a path or a flag in one has no space to break at, and
+   this column is ~180px wide, which `cdui install --gpu cu128` already
+   outgrows in English. Not a CommandBlock: that is a block with a copy button
+   beside it, and a settings row has room for neither.
+
+   `inline-block` is what keeps a wrapped command ONE box. As a plain inline it
+   broke into two rectangles at the line end, each with its own rounded corners
+   and padding, and the flag it split on read as two commands. */
+.command {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--surface-code);
+  color: var(--code-text);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+/* A word inside a description that opens a panel. A button, not an anchor:
+   it opens a modal in this app rather than navigating anywhere, so there is
+   no href to give an <a>. Same affordance as ParamField's `.linkBtn`. */
+.linkBtn {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkBtn:hover {
+  color: var(--text-primary);
+}
+
+.linkBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--sp-1);
+  border-radius: var(--radius-sm);
+}
+
+.ctrl {
+  display: flex;
+  align-items: center;
+  padding-top: 0.0625rem;
+  flex-shrink: 0;
+}
+
+/* ----- iOS-style switch ----- */
+.toggle {
+  width: 2rem;
+  height: 1.125rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-input);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast);
+  border: 0;
+  padding: 0;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: var(--sp-1);
+  left: var(--sp-1);
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--border-strong);
+  transition: all var(--transition-fast);
+}
+
+.toggle.on {
+  background: var(--accent-dim);
+}
+
+.toggle.on::after {
+  left: var(--sp-5);
+  background: var(--accent-deep);
+  box-shadow: 0 0 0.375rem var(--accent-glow);
+}
+
+.toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ----- Segmented control (Mode: Basic / All) ----- */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.segItem {
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.segItem.active {
+  background: var(--accent-deep);
+  color: var(--text-on-accent);
+}
+
+.segItem:hover:not(.active) {
+  color: var(--text-secondary);
+}
+
+
+.buttonGroup {
+  display: inline-flex;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+/* ----- Action button (Compare, Reset) ----- */
+.action {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.action:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* No dedicated danger-border/danger-wash token exists yet, so both the text
+   and outline collapse onto --status-error (see migration report). */
+.action.danger {
+  color: var(--status-error);
+  border-color: var(--status-error);
+}
+
+.action.danger:hover:not(:disabled) {
+  background: var(--danger-wash);
+  color: var(--text-primary);
+}
+
+.action.accent {
+  color: var(--accent-deep);
+  border-color: var(--accent-dim);
+  background: var(--accent-wash);
+}
+
+/* Only one accent-wash alpha tier exists, so the hover affordance is carried
+   by brightening the text (deep -> accent) rather than a second wash step. */
+.action.accent:hover:not(:disabled) {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.select {
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.select:hover {
+  color: var(--text-primary);
+}
+
+/* Seed field (core#134). Matches .select's chrome so the Training section
+   reads as one control column; narrow because a 32-bit seed is at most ten
+   digits and a full-width box would dominate the row. */
+.numberInput {
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  width: 7.5rem;
+  text-align: right;
+}
+
+.numberInput:hover {
+  color: var(--text-primary);
+}
+
+.numberInput:focus {
+  outline: none;
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.numberInput::placeholder {
+  color: var(--text-disabled);
+  font-weight: var(--fw-medium);
+}
+
+/* ----- "This Server" section (#193 item 2) -----
+   Shared with HealthSection.tsx, which renders that section: one stylesheet
+   per panel, one component per section (same split as InspectorPanel).
+   Read-only figures, so the whole block sits below the row's control column
+   rather than in it — a three-line cache list has nowhere to fit on the right
+   of a settings row. */
+.health {
+  padding: 0 var(--sp-5) var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.healthStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  padding-bottom: var(--sp-3);
+}
+
+.healthStat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.healthStatLabel {
+  color: var(--text-muted);
+}
+
+.healthStatValue {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  /* Same-width digits so a refresh that changes a count does not shift the
+     labels beside it. */
+  font-variant-numeric: tabular-nums;
+}
+
+.healthLabel {
+  color: var(--text-secondary);
+  font-weight: var(--fw-semibold);
+  padding-bottom: var(--sp-2);
+}
+
+.cacheList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.cacheRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-4);
+  align-items: baseline;
+}
+
+.cacheName {
+  color: var(--text-muted);
+  line-height: var(--lh-snug);
+}
+
+.cacheValue {
+  color: var(--text-secondary);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.healthNote {
+  color: var(--text-muted);
+  padding-bottom: var(--sp-2);
+}
+
+.healthError {
+  color: var(--status-error);
+  line-height: var(--lh-normal);
+  padding-bottom: var(--sp-3);
+}

@@ -1,0 +1,46 @@
+/* Code editor shell (core#131). The CodeMirror instance styles its own
+   interior through a theme extension; this file only owns the frame, so the
+   lazy chunk and the textarea fallback look like the same control. */
+
+.wrapper {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  /* Translucent rather than a solid surface token on purpose: this wrapper
+     is mounted in several different parent surfaces (side panel column,
+     modal tab), and a black film at low alpha always reads as "one step
+     darker than whatever is behind it" there. A fixed surface token could
+     end up lighter than its parent in some of those spots. */
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.wrapper:focus-within {
+  border-color: var(--border-focus);
+}
+
+.host {
+  width: 100%;
+  overflow: hidden;
+}
+
+.fallback {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--sp-3) var(--sp-3);
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Pinned to the CodeMirror instance's own hardcoded 12px (codemirrorSetup.ts
+     `theme.fontSize`) rather than a token: the two must measure identically
+     so swapping between the lazy-loaded editor and this fallback — on first
+     mount and if the chunk fails to load — causes no visible reflow. */
+  font-size: 12px;
+  line-height: var(--lh-normal);
+  tab-size: 4;
+  white-space: pre;
+}

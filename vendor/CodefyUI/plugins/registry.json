@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "plugins": {
+    "edu": {
+      "name": "EDU — 動手做教學節點",
+      "description": "Hands-on teaching nodes for the textbook's I-series labs. I1: FilterRows (條件篩選表格列), SlidingWindow2D (影像滑動視窗 / 卷積), SentenceEmbedding (句子語意向量, model2vec). I2: Classifier (可切換 knn / linear / logistic 的分類器), AdvancedClassifier (可切換 svm / tree / rf 的進階分類器), FFNLayer / ActivationLayer / TrainAndEvaluate (堆疊式 MLP 積木 + 訓練節點). FilterRows exposes its intermediate steps in verbose mode.",
+      "kind": "builtin",
+      "path": "plugins/edu",
+      "chapters": ["I1", "I2"]
+    },
+    "foundations": {
+      "name": "Foundations — 資料表示與經典 ML",
+      "description": "Data-representation and classical-ML teaching nodes for hands-on modules I1–I2: Edu-ColumnStats, Edu-TokenEmbedding, Edu-KNN, Edu-LinearRegression, Edu-LogisticRegression, Edu-FFN. Each step is recorded in verbose mode.",
+      "kind": "builtin",
+      "path": "plugins/foundations",
+      "chapters": ["C1", "C2"]
+    },
+    "deep": {
+      "name": "Deep Models — 視覺與序列",
+      "description": "Vision and sequence teaching nodes for hands-on modules I3–I4: Edu-ResBlock, Edu-Patchify, Edu-CrossAttention, Edu-SelfAttention, Edu-MultiHeadAttention. Stepped out so each tensor transform is visible.",
+      "kind": "builtin",
+      "path": "plugins/deep",
+      "chapters": ["C3", "C4", "C6"]
+    },
+    "stats": {
+      "name": "Stats — 描述統計與圖表",
+      "description": "Descriptive statistics as single nodes instead of hand-wired tensor ops: Stats-Describe (pandas-compatible describe table), Stats-GroupByAggregate (mean/sum/count/min/max/std per group), Stats-Histogram, Stats-Percentile, Stats-Correlation (pearson / spearman, pairwise NaN drop), Stats-ConfusionMatrix (normalize none/true/pred/all), plus Stats-TableView and Stats-ChartView which render bar / line / scatter / heatmap charts in the Results panel. Pure numpy + torch.",
+      "kind": "builtin",
+      "path": "plugins/stats",
+      "tags": ["statistics", "chart", "table", "eda", "confusion-matrix"]
+    },
+    "rl": {
+      "name": "Reinforcement Learning — 強化學習",
+      "description": "Reinforcement-learning teaching nodes for hands-on module I5: Edu-PolicyGradient. The RL update is exposed as softmax → gather → baseline → loss.",
+      "kind": "builtin",
+      "path": "plugins/rl",
+      "chapters": ["C5"]
+    },
+    "eval": {
+      "name": "Eval — 評估與推論管線",
+      "description": "Evaluation pipelines as single nodes: Eval-JSONLDataset and Eval-PromptTemplate (評估資料集，含 id 與檔案雜湊), Eval-HFModelLoader and Eval-HFProcessorLoader (鎖定解析出的 commit 的 Hugging Face 模型與 tokenizer), Eval-BatchInference (分批推論成預測表，每筆記錄狀態、可中途停止), Eval-ExactMatch, Eval-F1Score (micro / macro), Eval-TopKAccuracy, Eval-BLEU and Eval-ROUGE-L (與 sacrebleu、rouge-score 數值一致), plus Eval-CompareRuns (依 id 對齊的 A/B 逐筆差異與一致率). Text classification, generation and VQA (影像加問題). Installs transformers.",
+      "kind": "builtin",
+      "path": "plugins/eval",
+      "tags": ["evaluation", "inference", "huggingface", "metrics", "a-b-test", "vqa"]
+    },
+    "graph-copilot": {
+      "name": "Copilot — General Agent",
+      "description": "A general agent for CodefyUI: follows Agent Skills and AGENTS.md, builds and validates graphs, opens graphs and examples in tabs, reads and commits project files with approval, and runs approved isolated experiments with portable evidence. Frontend extension; needs an LLM provider (OpenAI, ChatGPT Codex, OpenRouter, Anthropic, or a local OpenAI-compatible server such as Ollama).",
+      "kind": "github",
+      "repo": "CodefyUI/CodefyUI-Plugin-Graph-Copilot",
+      "ref": "",
+      "homepage": "https://github.com/CodefyUI/CodefyUI-Plugin-Graph-Copilot",
+      "tags": ["copilot", "llm", "agent"],
+      "official": true
+    },
+    "self-learning": {
+      "name": "Self-Learning — 自學教材產生器",
+      "description": "Turns a free-form machine-learning problem into a step-by-step lesson: an LLM builds a working graph on the canvas and proves it runs, then the plugin derives the teaching steps, screenshots each one, and emits a Traditional-Chinese Markdown lesson, a printable page, the graph and a starter exercise. Frontend extension.",
+      "kind": "github",
+      "repo": "CodefyUI/CodefyUI-Plugin-Self-Learning",
+      "ref": "",
+      "homepage": "https://github.com/CodefyUI/CodefyUI-Plugin-Self-Learning",
+      "tags": ["lesson", "llm", "teaching"],
+      "official": true
+    },
+    "official-template": {
+      "name": "CodefyUI Plugin — Official Template",
+      "description": "Working starter template for plugin authors: two example nodes (HelloPlugin, MovingAverage), a preset, an example workflow, an asset file, a sample test suite and a React tool panel. Install it to see what a plugin can do, fork it to write your own.",
+      "kind": "github",
+      "repo": "CodefyUI/CodefyUI-Plugin-Official",
+      "ref": "",
+      "homepage": "https://github.com/CodefyUI/CodefyUI-Plugin-Official",
+      "tags": ["template", "example"],
+      "official": true
+    }
+  }
+}

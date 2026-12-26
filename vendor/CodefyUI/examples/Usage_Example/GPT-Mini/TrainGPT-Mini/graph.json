@@ -1,0 +1,218 @@
+{
+  "name": "Train a Transformer on MNIST",
+  "description": "Attention on images, not only text",
+  "gallery": { "main_tag": "training", "tags": ["vision", "transformer", "attention"], "order": 90 },
+  "nodes": [
+    {
+      "id": "note-overview",
+      "type": "note",
+      "position": {
+        "x": -570,
+        "y": 200
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "A Transformer used as an image classifier, to show that attention is not tied to text. Each image becomes a sequence of 16 tokens, four decoder blocks attend over them, and a linear head reads out 10 class scores.\n\nAfter a run, watch the loss curve fall and read the test accuracy Print. Three epochs reach about 96%: attention over invented tokens does not beat convolution on images, and a model this small is not meant to.\n\nMNIST ships with CodefyUI in backend/data, so no download is needed; in a project directory the first run downloads it into the project's assets/data. Three epochs take a few minutes on a CPU. Open the SequentialModel layer editor to change d_model, num_layers or the head count.\n\n這是把 Transformer 當成影像分類器用，說明注意力機制不是文字專屬的。每張影像會變成一段 16 個 token 的序列，四層 decoder 對它們做注意力，最後由一層線性層讀出 10 個類別分數。\n\n跑完之後看損失曲線下降，並讀測試準確率的 Print。三個 epoch 大約到 96%：在影像上，對自己造出來的 token 做注意力贏不過卷積，而這麼小的模型本來也不是為了贏。\n\nMNIST 隨 CodefyUI 附在 backend/data，所以不用下載；在專案目錄中，第一次執行會把它下載到專案的 assets/data。3 個 epoch 在 CPU 上約數分鐘。打開 SequentialModel 的層編輯器可以改 d_model、num_layers 或頭數。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "start-1",
+        "boundOffset": {
+          "x": -420,
+          "y": 0
+        },
+        "noteWidth": 360
+      }
+    },
+    {
+      "id": "note-model-builder",
+      "type": "note",
+      "position": {
+        "x": 50,
+        "y": -180
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "Flatten turns the 28x28 image into 784 numbers, Linear projects those to 384, and Reshape reads the 384 as 16 tokens of 24 dims. That is the whole trick: there is no text here, the sequence is invented. d_model has to stay equal to the token width, 24.\n\nFlatten 把 28x28 的影像攤成 784 個數字，Linear 投影成 384，Reshape 再把這 384 個數字讀成 16 個 24 維的 token。訣竅就只有這樣：這裡沒有文字，序列是自己造出來的。d_model 必須等於 token 寬度 24。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "model-builder",
+        "boundOffset": {
+          "x": 0,
+          "y": -380
+        },
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "start-1",
+      "type": "Start",
+      "position": {
+        "x": -150,
+        "y": 200
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "model-builder",
+      "type": "SequentialModel",
+      "position": {
+        "x": 50,
+        "y": 200
+      },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"in\",\"type\":\"Input\",\"ports\":[{\"id\":\"p_x\",\"name\":\"x\"}]},{\"id\":\"flat_in\",\"type\":\"Flatten\"},{\"id\":\"embed\",\"type\":\"Linear\",\"params\":{\"in_features\":784,\"out_features\":384}},{\"id\":\"to_seq\",\"type\":\"Reshape\",\"params\":{\"shape\":\"16,24\"}},{\"id\":\"decoder\",\"type\":\"TransformerDecoder\",\"params\":{\"d_model\":24,\"nhead\":4,\"num_layers\":4,\"dim_feedforward\":96}},{\"id\":\"flat_out\",\"type\":\"Flatten\"},{\"id\":\"drop\",\"type\":\"Dropout\",\"params\":{\"p\":0.1}},{\"id\":\"head\",\"type\":\"Linear\",\"params\":{\"in_features\":384,\"out_features\":10}},{\"id\":\"out\",\"type\":\"Output\",\"ports\":[{\"id\":\"p_y\",\"name\":\"y\"}]}],\"edges\":[{\"id\":\"e0\",\"source\":\"in\",\"sourceHandle\":\"p_x\",\"target\":\"flat_in\"},{\"id\":\"e1\",\"source\":\"flat_in\",\"target\":\"embed\"},{\"id\":\"e2\",\"source\":\"embed\",\"target\":\"to_seq\"},{\"id\":\"e3\",\"source\":\"to_seq\",\"target\":\"decoder\"},{\"id\":\"e4\",\"source\":\"decoder\",\"target\":\"flat_out\"},{\"id\":\"e5\",\"source\":\"flat_out\",\"target\":\"drop\"},{\"id\":\"e6\",\"source\":\"drop\",\"target\":\"head\"},{\"id\":\"e7\",\"source\":\"head\",\"target\":\"out\",\"targetHandle\":\"p_y\"}]}"
+        }
+      }
+    },
+    {
+      "id": "train-pipeline",
+      "type": "preset:Training Pipeline",
+      "position": {
+        "x": 500,
+        "y": 200
+      },
+      "data": {
+        "params": {},
+        "internalParams": {
+          "dataset": {
+            "name": "MNIST",
+            "split": "train",
+            "data_dir": "./data"
+          },
+          "dataloader": {
+            "batch_size": 64,
+            "shuffle": true,
+            "num_workers": 0
+          },
+          "loss": {
+            "type": "CrossEntropyLoss"
+          },
+          "optimizer": {
+            "type": "AdamW",
+            "lr": 0.0003,
+            "weight_decay": 0.1
+          },
+          "train_loop": {
+            "epochs": 3,
+            "device": "auto"
+          }
+        }
+      }
+    },
+    {
+      "id": "visualize-loss",
+      "type": "Visualize",
+      "position": {
+        "x": 950,
+        "y": 200
+      },
+      "data": {
+        "params": {
+          "title": "Transformer classifier on MNIST — 10-class cross-entropy loss",
+          "plot_type": "line"
+        }
+      }
+    },
+    {
+      "id": "ds-test",
+      "type": "Dataset",
+      "position": {
+        "x": 500,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "name": "MNIST",
+          "split": "test",
+          "data_dir": "./data"
+        }
+      }
+    },
+    {
+      "id": "eval",
+      "type": "EvaluateModel",
+      "position": {
+        "x": 900,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "batch_size": 256,
+          "device": "auto"
+        }
+      }
+    },
+    {
+      "id": "print-accuracy",
+      "type": "Print",
+      "position": {
+        "x": 1260,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "label": "Test accuracy"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "source": "model-builder",
+      "target": "train-pipeline",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-2",
+      "source": "model-builder",
+      "target": "train-pipeline",
+      "sourceHandle": "model",
+      "targetHandle": "model_for_opt"
+    },
+    {
+      "id": "e-3",
+      "source": "train-pipeline",
+      "target": "visualize-loss",
+      "sourceHandle": "losses",
+      "targetHandle": "data"
+    },
+    {
+      "id": "e-4",
+      "source": "ds-test",
+      "target": "eval",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-5",
+      "source": "train-pipeline",
+      "target": "eval",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-6",
+      "source": "eval",
+      "target": "print-accuracy",
+      "sourceHandle": "accuracy",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-trigger-1",
+      "source": "start-1",
+      "target": "model-builder",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-2",
+      "source": "start-1",
+      "target": "ds-test",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    }
+  ]
+}

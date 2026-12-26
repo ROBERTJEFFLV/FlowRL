@@ -1,0 +1,178 @@
+/* PresetConfigModal.module.css */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(4px);
+  /* Keeps the modal off the window edge in a narrow window or at high zoom. */
+  padding: var(--sp-4);
+}
+
+.modal {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-xl);
+  /* 520 px where the window has it, the window's width where it has not
+     (#490). `min-width: 0` lets a long preset name or a wide parameter row
+     wrap or scroll inside the modal instead of holding it wider than the
+     window, and `overflow-y` is the fallback when the header and footer
+     alone outgrow a short window: the parameters scroll first, then the
+     whole modal. */
+  width: 520px;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 80vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Header */
+.header {
+  padding: var(--sp-5) var(--sp-6);
+  border-bottom: 2px solid var(--status-preset);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.headerContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.headerTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.headerTitle {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  color: var(--text-primary);
+}
+
+.headerBadge {
+  font-size: var(--fs-2xs);
+  /* rgb(224,169,43) mirrors --status-preset; kept as a literal wash since no
+     --preset-wash token exists yet — see the migration report. */
+  background: rgba(224, 169, 43, 0.2);
+  color: var(--status-preset);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-sm);
+  font-weight: var(--fw-bold);
+}
+
+.headerDescription {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+}
+
+.closeBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--fs-xl);
+  cursor: pointer;
+  padding: 0 var(--sp-2);
+  line-height: var(--lh-tight);
+}
+
+/* Pipeline preview strip */
+.pipelinePreview {
+  padding: var(--sp-4) var(--sp-6);
+  border-bottom: 1px solid var(--border-base);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.pipelineInner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: max-content;
+}
+
+.pipelineNodeChip {
+  font-size: var(--fs-xs);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pipelineArrow {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+/* Params scroll area */
+.paramsContent {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-5) var(--sp-6);
+}
+
+/* Group header */
+.groupHeader {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--status-preset);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--border-base);
+}
+
+.groupParams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* Footer */
+.footer {
+  padding: var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--border-base);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  flex-shrink: 0;
+}
+
+.cancelBtn {
+  padding: var(--sp-3) var(--sp-5);
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.applyBtn {
+  padding: var(--sp-3) var(--sp-5);
+  background: var(--status-preset);
+  border: none;
+  border-radius: var(--radius);
+  color: var(--text-on-accent);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}

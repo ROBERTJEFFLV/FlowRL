@@ -1,0 +1,133 @@
+/* ParamField.module.css */
+
+.input {
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.label {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: var(--sp-2);
+  font-weight: var(--fw-medium);
+}
+
+/* Bool param row */
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.checkbox {
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+/* Bool label overrides base label — removes bottom margin, sets pointer + lighter color */
+.boolLabel {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  margin-bottom: 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+/* Select cursor override */
+.select {
+  cursor: pointer;
+  appearance: none;
+}
+
+/* Model file selector */
+.modelFileRow {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.modelFileSelect {
+  flex: 1;
+  min-width: 0;
+}
+
+.modelFileBtn {
+  flex-shrink: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.modelFileBtn:hover:not(:disabled) {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+
+.modelFileBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Validation error styling */
+.inputError {
+  border-color: var(--status-error) !important;
+  box-shadow: 0 0 0 1px var(--danger-wash);
+}
+
+.errorHint {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--status-error);
+  margin-top: var(--sp-1);
+}
+
+/* Neutral helper text (e.g. the SECRET-param session-only notice). */
+.hint {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-top: var(--sp-2);
+  line-height: var(--lh-normal);
+}
+
+/* The same hint when it is about the value the node is ACTUALLY set to —
+   i.e. this node will not run until the pack is installed. Warning rather
+   than error: nothing is broken yet, and one click fixes it. */
+.hintWarning {
+  color: var(--status-warning);
+}
+
+/* Inline "Install pack" affordance. A button, not an anchor: it opens a modal
+   in this app rather than navigating anywhere, so there is no href to give an
+   <a> and a link would lie to a screen reader about what happens next. */
+.linkBtn {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--sp-1);
+  border-radius: var(--radius-sm);
+}

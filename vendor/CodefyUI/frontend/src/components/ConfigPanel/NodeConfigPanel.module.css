@@ -1,0 +1,169 @@
+/* NodeConfigPanel.module.css */
+
+.panel {
+  width: 300px;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface-panel);
+  border-left: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: opacity var(--transition);
+}
+
+/* Panel header */
+.header {
+  /* 8px 12px, not 12px all round (phase 5). */
+  padding: var(--sp-3) var(--sp-4);
+  flex-shrink: 0;
+  background: var(--surface-raised);
+  /* border-bottom color is dynamic (accentColor) — set as inline style */
+}
+
+.headerMeta {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-2);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.presetBadge {
+  font-size: var(--fs-2xs);
+  background: var(--warning-wash);
+  color: var(--status-preset);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.headerName {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+/* category label color is dynamic (accentColor) — set as inline style */
+.headerCategory {
+  font-size: var(--fs-sm);
+  margin-top: var(--sp-1);
+}
+
+/* The node's one-line summary. Brighter than the details under it: it is the
+   sentence you read first, and the only one some nodes have. */
+.headerDescription {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  margin-top: var(--sp-3);
+  line-height: var(--lh-snug);
+}
+
+/* Scrollable content */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+/* Section headers (PARAMETERS, PORTS, etc.) */
+.sectionHeader {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-3);
+}
+
+.sectionHeaderPorts {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-3);
+}
+
+.sectionHeaderExecution {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-3);
+}
+
+/* Port info rows */
+.portSubLabel {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-bottom: var(--sp-2);
+}
+
+.portRow {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  padding: var(--sp-2) 0;
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.portDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.portName {
+  color: var(--text-muted);
+}
+
+.portType {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.portOptional {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+
+/* Preset configure section */
+.presetHint {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: var(--sp-3);
+  line-height: var(--lh-snug);
+}
+
+.presetConfigureBtn {
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--warning-wash);
+  border: 1px solid var(--status-preset);
+  border-radius: var(--radius);
+  color: var(--status-preset);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+/* No-params placeholder */
+.noParams {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  padding-top: var(--sp-6);
+}
+
+/* Param description / range hints now live in shared/NodeParamList.module.css,
+   which owns the param form for both this panel and the Node Detail Modal. */

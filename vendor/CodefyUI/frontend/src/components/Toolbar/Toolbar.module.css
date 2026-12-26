@@ -1,0 +1,669 @@
+/* =========================================================
+   Toolbar.module.css — "Crafted dark" toolbar
+   Design system: dark IDE base + single teal accent.
+   ========================================================= */
+
+/* ----- Root container ----- */
+.root {
+  background: linear-gradient(180deg, var(--surface-app) 0%, var(--surface-canvas) 100%);
+  border-bottom: 1px solid var(--border-base);
+  box-shadow: var(--inner-highlight);
+  /* Side padding is --sp-4, not --sp-5: with a side-panel toggle
+     (apiVersion 6) in the row, the 13-inch (1470px) toolbar was 11px too
+     long for one line and wrapped to two.
+     Height (phase 5): one row is --h-toolbar (44px), the bottom rule
+     included: every control is --h-control-sm (28px) and the padding above
+     and below takes the rest. The Run button used to be 34px and set the
+     row at 51-52px. min-height, so a toolbar that does wrap still grows. */
+  padding: calc((var(--h-toolbar) - var(--h-control-sm) - 1px) / 2) var(--sp-4);
+  min-height: var(--h-toolbar);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  row-gap: var(--sp-3);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 100;
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+}
+
+/* Left/right cluster grouping — wrap moves the whole cluster together */
+.cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-shrink: 0;
+}
+
+/* The app's own icon buttons (side-panel toggles, Settings, Help, font
+   size, language) sit closer together than the graph controls: they read as
+   one group of small square buttons, and the 4px gap is what keeps the
+   13-inch toolbar on one line with a side-panel toggle added. */
+.cluster.right {
+  margin-left: auto;
+  gap: var(--sp-2);
+}
+
+.cluster.right > .cluster {
+  gap: var(--sp-2);
+}
+
+/* ----- Logo ----- */
+.logo {
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  padding-right: var(--sp-2);
+  font-size: var(--fs-lg);
+  flex-shrink: 0;
+}
+
+.logoBrand {
+  color: var(--text-primary);
+}
+
+.logoSuffix {
+  color: var(--accent);
+}
+
+/* Reload Nodes: a toolbar button from 1600px up, a File-menu row below
+   (phase 4A review, round 2). With the project chip in the row, the 13-inch
+   (1470px) English toolbar was 81px too long for one line; the chip's
+   narrow form (Projects.module.css) gives back 34 of them and moving this
+   button the rest. The CodefyUI wordmark stays at every width. */
+/* Compound selectors: .menuItem and .ghost set display later in this file. */
+.menuItem.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 1599px) {
+  .ghost.wideOnly {
+    display: none;
+  }
+
+  .menuItem.narrowOnly {
+    display: block;
+  }
+}
+
+/* Custom Nodes: the same move at 1400px (phase 5). At 1280px the toolbar
+   needed ~107px more than it had (plus one side-panel toggle) and wrapped to
+   two rows; this button gives back ~119px of it. The File-menu row opens
+   the same manager. */
+.menuItem.narrowOnlyMid {
+  display: none;
+}
+
+@media (max-width: 1399px) {
+  .ghost.wideOnlyMid {
+    display: none;
+  }
+
+  .menuItem.narrowOnlyMid {
+    display: block;
+  }
+
+  /* The device names stay whole in the options and in the title. */
+  .deviceSelect {
+    max-width: 11rem;
+    text-overflow: ellipsis;
+  }
+}
+
+/* The same two moves under the Large text size (round 6 H7), at the widths
+   scaled by its 1.15: a media query measures the window in CSS pixels and
+   cannot see the font scale, so at Large the 1470px English toolbar wrapped
+   to two rows. The entries stay, in the File menu. */
+@media (max-width: 1839px) {
+  :global(html[data-font-size='large']) .ghost.wideOnly {
+    display: none;
+  }
+
+  :global(html[data-font-size='large']) .menuItem.narrowOnly {
+    display: block;
+  }
+}
+
+@media (max-width: 1609px) {
+  :global(html[data-font-size='large']) .ghost.wideOnlyMid {
+    display: none;
+  }
+
+  :global(html[data-font-size='large']) .menuItem.narrowOnlyMid {
+    display: block;
+  }
+
+  :global(html[data-font-size='large']) .deviceSelect {
+    max-width: 11rem;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ----- Vertical separator -----
+   Render this only as the last child of a .cluster, never as a direct child
+   of .root. .root wraps, so a divider that is a root flex item of its own can
+   be carried onto the next line by itself and open that row with a 1px rule
+   separating nothing, the cluster behind it indented past the row above.
+   The margins below are what keeps the rhythm identical in either position:
+   .root and .cluster use the same gap, so moving the rule inside a cluster
+   changes no spacing at all. */
+.divider {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--border-base);
+  flex-shrink: 0;
+  margin: 0 var(--sp-1);
+}
+
+/* ----- Run button (filled accent + reflection) ----- */
+.runButton {
+  background: var(--accent-deep);
+  color: var(--text-on-accent);
+  font-weight: var(--fw-bold);
+  border-radius: var(--radius);
+  border: 0;
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  line-height: var(--lh-tight);
+  flex-shrink: 0;
+  /* Preserve the signature glossy reflection (bespoke white highlight, same
+     spirit as --inner-highlight but at a stronger alpha for a saturated
+     accent surface) plus an accent-built outer glow. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 14px -6px var(--accent-glow);
+  transition: background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.runButton::before {
+  content: '▶';
+  font-size: 0.6em;
+}
+
+.runButton:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.runButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ----- Per-graph device select -----
+   Same chrome as SettingsPopover's .select, at the Run cluster's size. */
+.deviceSelect {
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: inherit;
+  max-width: 13rem;
+  flex-shrink: 0;
+}
+
+/* While the tab's run waits in a device queue (#841; not a seed wait): the
+   status names the device, so the select narrows (its options and title stay whole) and the
+   longer status label fits without wrapping a one-row toolbar. Only where
+   the toolbar is one row: on a narrower window it already wraps, the label
+   fits on its row, and narrowing would only move items between rows. */
+@media (min-width: 1400px) {
+  .deviceSelectQueued {
+    max-width: 8rem;
+    text-overflow: ellipsis;
+  }
+}
+
+.deviceSelect:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.deviceSelect:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ----- Stop button (ghost) ----- */
+.stopButton {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  line-height: var(--lh-tight);
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.stopButton::before {
+  content: '■';
+  font-size: 0.6em;
+}
+
+.stopButton:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+
+.stopButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ----- Ghost text button (File / Export / Reload / Custom) ----- */
+.ghost {
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  /* 4px a side, not 8 (phase 5): File, Export and Templates read as a row
+     of words, and the 24px they give back helps keep 1280px on one row. */
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: var(--lh-snug);
+  transition: background var(--transition-fast), color var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.ghost:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.ghostMuted {
+  color: var(--text-muted);
+}
+
+.ghostMuted:hover {
+  color: var(--text-primary);
+}
+
+.ghost.open {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* ----- Icon button (⚙ Settings, ? Help) ----- */
+.iconBtn {
+  width: 1.875rem;
+  height: var(--h-control-sm);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-md);
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.iconBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.iconBtn.active {
+  background: var(--accent-wash);
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ----- Dropdown trigger (Aa, EN, Auto Layout) ----- */
+.dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.dropdown::after {
+  content: '⌄';
+  font-size: 0.85em;
+  opacity: 0.6;
+}
+
+.dropdown:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dropdown.open {
+  background: var(--accent-wash);
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+.dropdownNoCaret::after {
+  content: none;
+}
+
+/* ----- Auto Layout split (main click + caret for variants) -----
+   The wrapper must not clip its children. The layout menu opens below it,
+   from inside it, and the `overflow: hidden` that once rounded the two halves
+   hid that whole menu and cut each half's focus ring to a sliver (#507). The
+   halves round their own outer corners instead, to the curve just inside the
+   1px border, which is the curve the clip cut them to. */
+.splitButton {
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--h-control-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.splitButtonMain,
+.splitButtonCaret {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  padding: 0 var(--sp-4);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.splitButtonMain:hover,
+.splitButtonCaret:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.splitButtonMain {
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+}
+
+.splitButtonCaret {
+  border-left: 1px solid var(--border-base);
+  border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
+  padding: 0 var(--sp-3);
+  font-size: 0.7em;
+}
+
+/* ----- Status indicator ----- */
+/* At least as wide as "Completed" (#841): sized by its label alone, the
+   indicator grew from "Idle" to "Completed" when a run ended and pushed the
+   right-hand buttons onto a second row at 1440 px. A queued run's longer
+   label (#680: its place and device) is shown whole; the device select
+   gives it the room (.deviceSelectQueued). */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 4.875rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  flex-shrink: 0;
+}
+
+.statusLabel {
+  white-space: nowrap;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--status-idle);
+  flex-shrink: 0;
+}
+
+/* ----- Generic dropdown panels (File / Export / Layout / Lang) ----- */
+.menuWrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuPanel {
+  position: absolute;
+  top: calc(100% + var(--sp-3));
+  left: 0;
+  min-width: 12.5rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+  z-index: 200;
+  padding: var(--sp-2);
+}
+
+.menuPanelRight {
+  left: auto;
+  right: 0;
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.menuItem:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.menuDivider {
+  height: 1px;
+  background: var(--border-base);
+  margin: var(--sp-2) 0;
+}
+
+/* ----- Language dropdown specifics ----- */
+.langOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.langOption:hover {
+  background: var(--surface-hover);
+}
+
+.langOption.activeOption {
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
+.langOptionCheck {
+  color: var(--accent-deep);
+  font-size: var(--fs-xs);
+}
+
+/* ----- Auto Layout dropdown specifics -----
+   The menu is wider than the split button, and the toolbar wraps whole
+   clusters, so no one edge suits every width. Hung from the split button's
+   right edge it runs off the left of the window when this cluster starts a
+   row; hung from the left edge, off the right when the cluster ends a full
+   row. It opens from the left edge, as File and Export do, and Toolbar.tsx
+   moves it to the right edge (.layoutDropdownRight) when it measures the
+   left-edge position past the window. */
+.layoutDropdown {
+  position: absolute;
+  top: calc(100% + var(--sp-3));
+  left: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  min-width: 12.5rem;
+  z-index: 200;
+  padding: var(--sp-2);
+  box-shadow: var(--shadow-popover);
+}
+
+.layoutDropdownRight {
+  left: auto;
+  right: 0;
+}
+
+.layoutDropdownItem {
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.layoutDropdownItem:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.layoutDropdownItem:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.layoutDropdownItemActive::after {
+  content: '✓';
+  color: var(--accent-deep);
+  margin-left: var(--sp-3);
+}
+
+/* ----- Click overlay used by language picker ----- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+}
+
+/* ----- Run split button (#775) -----
+   Run keeps its look; the caret beside it opens "Queue on...", the queued
+   submission. Its menu is the layout menu's. */
+.runSplit {
+  display: inline-flex;
+  align-items: stretch;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.runSplit .runButton {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.runCaret {
+  background: var(--accent-deep);
+  color: var(--text-on-accent);
+  border: 0;
+  border-left: 1px solid var(--border-strong);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-3);
+  font-family: inherit;
+  font-size: 0.7em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 14px -6px var(--accent-glow);
+  transition: background var(--transition-fast);
+}
+
+.runCaret:hover {
+  background: var(--accent);
+}
+
+/* ----- Side-panel toggle state dot (apiVersion 6 `badge`) -----
+   Static: no pulse or blink. The state is also in the button's name. */
+.sideToggle {
+  position: relative;
+}
+
+.sideBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--surface-app);
+  pointer-events: none;
+}
+
+.sideBadge_attention {
+  background: var(--status-warning);
+}
+
+.sideBadge_working {
+  background: var(--status-info);
+}
+
+.sideBadge_done {
+  background: var(--status-success);
+}

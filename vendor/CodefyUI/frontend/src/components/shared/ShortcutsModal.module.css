@@ -1,0 +1,91 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  /* The sheet may open over any panel (stack policy in ShortcutsModal.tsx),
+     so it sits above all of them: the modal rung (10000), the Plugin Center
+     (10001) and the diff window (10002). Above it: the confirm dialog
+     (10004), the toast stack (10005), and the workspace lock and restart
+     overlay (10006). tokens.css has no z-index scale; every z-index in this
+     app is a literal with its rung written beside it. */
+  z-index: 10003;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Keeps the sheet off the window edge in a narrow window or at high zoom. */
+  padding: var(--sp-4);
+}
+
+.modal {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-lg);
+  width: 360px;
+  max-width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  /* Takes focus as it opens; no ring around the whole sheet, as the panels
+     drop theirs. */
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-4) var(--sp-5) var(--sp-4);
+  border-bottom: 1px solid var(--border-base);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--fs-2xl);
+  cursor: pointer;
+  padding: 0 var(--sp-2);
+  line-height: var(--lh-tight);
+}
+
+.close:hover {
+  color: var(--text-primary);
+}
+
+.list {
+  padding: var(--sp-4) var(--sp-5) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.keys {
+  background: var(--surface-input);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: monospace;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.action {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  text-align: right;
+}

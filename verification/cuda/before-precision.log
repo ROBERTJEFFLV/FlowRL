@@ -1,0 +1,33 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_cuda_visual_precision_and_restore ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-2/test_cuda_visual_precision_and0')
+visual = None
+
+    @pytest.mark.skipif(not torch.cuda.is_available(), reason="Needs a CUDA convolution")
+    def test_cuda_visual_precision_and_restore(tmp_path, visual):
+        cfg = config(tmp_path, model="gru", device="cuda:0", inspect_updates=True)
+        nets = networks()
+        conv = nn.Conv2d(1, 2, 3, 2, 1)
+        nets["encoder_net"] = nn.Sequential(conv, nn.Flatten(), nn.Linear(128, 8))
+        seen = []
+        backend = torch.backends.cudnn.conv
+        original = backend.fp32_precision
+        conv.register_forward_pre_hook(lambda *_: seen.append(backend.fp32_precision))
+        try:
+            backend.fp32_precision = "tf32"
+            report = run(cfg, **nets)
+>           assert set(seen) == {"ieee"}
+E           AssertionError: assert {'tf32'} == {'ieee'}
+E             
+E             Extra items in the left set:
+E             'tf32'
+E             Extra items in the right set:
+E             'ieee'
+E             Use -v to get more diff
+
+tests/test_external.py:161: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_external.py::test_cuda_visual_precision_and_restore - Asser...
+1 failed, 11 deselected in 1.95s

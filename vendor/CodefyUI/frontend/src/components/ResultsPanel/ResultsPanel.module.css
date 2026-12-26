@@ -1,0 +1,569 @@
+/* ResultsPanel.module.css */
+
+.panel {
+  background: var(--surface-panel);
+  border-top: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* Resize drag handle (top edge) */
+.resizeHandle {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: ns-resize;
+  z-index: 10;
+}
+
+.resizeHandle:hover,
+.resizeHandle:active {
+  background: var(--accent-glow);
+}
+
+/* Header bar */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  height: var(--h-control);
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* ── Inner panel tabs ── */
+.panelTabBtn {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.panelTabBtn:hover:not(.panelTabDisabled) {
+  color: var(--text-secondary);
+}
+
+.panelTabActive {
+  color: var(--text-secondary);
+  border-bottom-color: var(--accent-deep);
+}
+
+.panelTabDisabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.countBadge {
+  font-size: var(--fs-2xs);
+  background: var(--surface-input);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--sp-2);
+  color: var(--text-muted);
+  font-weight: var(--fw-normal);
+}
+
+.countBadgeTraining {
+  background: var(--warning-wash);
+  border-color: var(--status-warning);
+  color: var(--status-warning);
+}
+
+/* Runs tab: the same count, teal while at least one run is still going. */
+.countBadgeActive {
+  background: var(--accent-wash);
+  border-color: var(--accent-deep);
+  color: var(--accent-deep);
+}
+
+.clearBtn {
+  font-size: var(--fs-sm);
+  padding: var(--sp-1) var(--sp-3);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.collapseBtn {
+  font-size: var(--fs-lg);
+  width: var(--h-control-xs);
+  height: var(--h-control-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: var(--lh-tight);
+}
+
+.collapseBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.clearBtnEnabled {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.clearBtnDisabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* Log scroll area */
+.logArea {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-2) 0;
+  font-family: monospace;
+}
+
+/* Empty state */
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+/* Log entry base (dynamic bg + border-left applied inline) */
+.logEntry {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  /* 4px above and below, not 8 (phase 5). */
+  padding: var(--sp-2) var(--sp-4);
+  margin-bottom: 1px;
+}
+
+.logEntryClickable {
+  cursor: pointer;
+}
+
+/* Translucent white rather than a surface token: the entry's own background
+   is the dynamic per-type tint (info/error/success) applied inline, and a
+   flat surface-hover here would blot that tint out on hover instead of just
+   lightening it. */
+.logEntryClickable:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.expandedDetail {
+  padding: var(--sp-2) 0 var(--sp-2) 80px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.expandIcon {
+  background: transparent;
+  border: none;
+  padding: 0 var(--sp-2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.timestamp {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  line-height: var(--lh-normal);
+}
+
+.nodeIdBadge {
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1) var(--sp-2);
+  flex-shrink: 0;
+  line-height: var(--lh-tight);
+}
+
+/* Log image output */
+.logImage {
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-base);
+  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-1);
+}
+
+/* Log video output (#310) — taller than .logImage because a clip carries
+   playback controls, and 160px leaves them unusable. */
+.logVideo {
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-base);
+  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-1);
+}
+
+/* Chart output entry (#130). The card brings its own frame, so this only has
+   to keep it from stretching the log row. */
+.logChart {
+  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-1);
+  max-width: 100%;
+}
+
+/* Log message text */
+.logMessage {
+  font-size: var(--fs-md);
+  line-height: var(--lh-normal);
+  word-break: break-word;
+  /* Print output keeps its shape: tables, indentation, newlines. */
+  white-space: pre-wrap;
+}
+
+/* ═══════════════════════════════════════════
+   Training tab
+   ═══════════════════════════════════════════ */
+
+.trainingContent {
+  height: 100%;
+}
+
+.trainingColumns {
+  display: flex;
+  gap: 0;
+  height: 100%;
+}
+
+/* Left column — chart */
+.trainingChartCol {
+  flex: 1;
+  min-width: 160px;
+  padding: var(--sp-3) var(--sp-4);
+  border-right: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Drag divider between columns */
+.columnDivider {
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  transition: background var(--transition-fast);
+}
+
+.columnDivider:hover,
+.columnDividerActive {
+  background: var(--accent-glow);
+}
+
+/* Right column — config + epochs */
+.trainingInfoCol {
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+}
+
+/* Horizontal drag divider between config and epoch sections */
+.rowDivider {
+  height: 5px;
+  flex-shrink: 0;
+  cursor: ns-resize;
+  background: transparent;
+  transition: background var(--transition-fast);
+  border-top: 1px solid var(--border-base);
+}
+
+.rowDivider:hover,
+.rowDivider:active {
+  background: var(--accent-glow);
+}
+
+.sectionHeader {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: var(--sp-3) 0 var(--sp-2);
+}
+
+/* Chart */
+.chartContainer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.chartSvg {
+  display: block;
+  width: 100%;
+}
+
+/* Legend — only rendered for the named multi-series form (#124) */
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  padding-bottom: var(--sp-2);
+}
+
+.chartLegendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-family: monospace;
+}
+
+.chartLegendName {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chartLegendSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+/* Config grid */
+.configSection {
+  padding: var(--sp-3) var(--sp-4);
+  overflow-y: auto;
+}
+
+.configGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.configRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+
+.configKey {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.configVal {
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  font-family: monospace;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Epoch table */
+.epochSection {
+  padding: var(--sp-3) var(--sp-4);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.epochTable {
+  font-size: var(--fs-sm);
+}
+
+.epochRow {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr 48px;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  color: var(--text-secondary);
+}
+
+.epochRowWithVal {
+  grid-template-columns: 32px 1fr 1fr 1fr 48px;
+}
+
+.epochRowHeader {
+  color: var(--text-muted);
+  font-weight: var(--fw-semibold);
+  border-bottom: 1px solid var(--border-base);
+  padding-bottom: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+
+.deltaDown {
+  color: var(--status-success);
+}
+
+.deltaUp {
+  color: var(--status-error);
+}
+
+.epochTime {
+  color: var(--text-muted);
+  text-align: right;
+}
+
+/* ═══════════════════════════════════════════
+   Edge data tooltip
+   ═══════════════════════════════════════════ */
+
+.edgeTooltip {
+  position: fixed;
+  z-index: 1000;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  min-width: 200px;
+  max-width: 320px;
+  box-shadow: var(--shadow-lg);
+}
+
+.edgeTooltipTitle {
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border-base);
+  padding-bottom: var(--sp-2);
+}
+
+.edgeTooltipRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+}
+
+.edgeTooltipLabel {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.edgeTooltipValue {
+  color: var(--text-secondary);
+  font-family: monospace;
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+/* "View stats →" (#129) — the way from a streamed summary to the real
+   server-computed distribution. */
+.edgeTooltipLink {
+  display: block;
+  width: 100%;
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) 0 0;
+  border: none;
+  border-top: 1px solid var(--border-base);
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.edgeTooltipLink:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* Training summary stats */
+.trainingSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-base);
+  flex-shrink: 0;
+}
+
+.summaryItem {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: baseline;
+}
+
+.summaryLabel {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.summaryValue {
+  font-size: var(--fs-md);
+  color: var(--text-primary);
+  font-family: monospace;
+}
+
+.summaryProgress {
+  flex: 1;
+  height: 4px;
+  background: var(--border-base);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background: var(--status-info);
+  border-radius: var(--radius-sm);
+  transition: width var(--transition);
+}

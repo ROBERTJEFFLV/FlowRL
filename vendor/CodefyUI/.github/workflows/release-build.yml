@@ -1,0 +1,332 @@
+name: Release Build
+
+# Build the prebuilt frontend bundle and attach it to the GitHub release.
+# Triggers cover all the ways a release can be created:
+#   - push tags        — `git push --tags` (most common)
+#   - release: created — UI-created release with a pre-existing tag
+#                        (covers the case where the tag was pushed earlier
+#                        but no matching release existed yet)
+#   - workflow_dispatch — manual rebuild against a specified tag
+on:
+  push:
+    tags:
+      - '*.*.*'        # 1.2.3
+      - '*.*.*rc*'     # 1.0.0rc9
+      - 'v*.*.*'       # v1.2.3 (in case the convention shifts)
+  release:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to attach the asset to (leave blank to upload as artifact only)'
+        required: false
+
+# Serialize per-tag so re-pushing a tag (or a UI publish racing a tag-push run)
+# can't end up with two action-gh-release calls fighting over the same asset.
+concurrency:
+  group: release-build-${{ github.event.release.tag_name || github.ref_name || inputs.tag }}
+  cancel-in-progress: true
+
+# Nothing by default; the one job asks for exactly what it needs.
+permissions: {}
+
+jobs:
+  build-frontend-dist:
+    name: Build frontend-dist.tar.gz
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # required for action-gh-release to upload assets
+    steps:
+      - name: Resolve tag
+        id: resolve
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          case "$EVENT" in
+            release)           tag="$REL_TAG" ;;
+            push)              tag="$REF_NAME" ;;
+            workflow_dispatch) tag="$INPUT_TAG" ;;
+            *)                 tag="" ;;
+          esac
+          # Auto-detect pre-release flag from tag name. Pre-1.0 conventions
+          # like "rc", "beta", "alpha", "dev" all mean "not stable".
+          prerelease=false
+          shopt -s nocasematch
+          if [[ "$tag" =~ (rc|beta|alpha|dev) ]]; then
+            prerelease=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Resolved tag: '$tag' (event=$EVENT, prerelease=$prerelease)"
+
+      # Always check out the tag's commit so the asset matches what's tagged,
+      # not whatever main looked like at workflow start time. Need full history
+      # for the tag annotation read-back step below.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ steps.resolve.outputs.tag || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      # CHANGELOG.md has to name this tag, carry its UTC date and leave no
+      # entries under [Unreleased] (core#462). Tag pushes only: a manual
+      # rebuild checks out an existing tag, and no tag created before this
+      # step existed has scripts/check_changelog.py, so the step would fail
+      # with "can't open file". Five of those tags (2.1.0, 2.1.1, 2.2.0, 2.6.0
+      # and 2.8.2) are also a day off their headings.
+      - name: Check CHANGELOG.md against the tag
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: python3 scripts/check_changelog.py --tag "$TAG"
+
+      - name: Read tag annotation as release body
+        id: tagmsg
+        shell: bash
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          # Pull the annotated tag's message. `%(contents)` includes the
+          # subject + body (and strips PGP sig if any).
+          msg="$(git tag -l --format='%(contents)' "$TAG")"
+          if [[ -z "$msg" ]]; then
+            # Lightweight tag (no -m) — fall back to the commit subject so the
+            # release isn't completely empty.
+            msg="$(git log -1 --format='%s%n%n%b' "$TAG")"
+          fi
+          # Write to a file: avoids GITHUB_OUTPUT heredoc quoting hazards
+          # for messages with backticks / dollars / EOF lines.
+          printf '%s\n' "$msg" > release-body.md
+          echo "Tag message ($(wc -l < release-body.md) lines):"
+          head -20 release-body.md
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # Pin to the major that matches frontend/pnpm-lock.yaml. Floating to
+          # `latest` would silently break `pnpm install --frozen-lockfile`
+          # when pnpm cuts a new major.
+          version: 9
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        # No pnpm cache here: the release asset is built from a fresh
+        # download checked against the lockfile, never from a store that an
+        # earlier run on another ref could have written.
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee "$RUNNER_TEMP/vite-build.log"
+          # vite.config.ts keeps build.chunkSizeWarningLimit at its default so
+          # the 500 kB warning stays the tripwire for the chunk layout. A chunk
+          # past the limit fails here, where the output is read, instead of
+          # scrolling by in a green job. A `!`-negated command is exempt from
+          # errexit, hence the explicit exit.
+          if grep -Eq 'Some chunks are larger than|Circular chunk' "$RUNNER_TEMP/vite-build.log"; then
+            echo 'vite build printed a chunk warning; see the chunk layout in vite.config.ts' >&2
+            exit 1
+          fi
+
+      - name: Verify dist contents
+        run: |
+          test -f frontend/dist/index.html
+          test -d frontend/dist/assets
+          ls -la frontend/dist
+          ls -la frontend/dist/assets
+
+      # Schema is shared with _write_build_stamp() in scripts/dev.py — keep
+      # both writers in sync. `cdui start` compares the stamped commit against
+      # the checkout's HEAD instead of trusting file mtimes.
+      - name: Stamp dist with build provenance
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          jq -n \
+            --arg tag "$TAG" \
+            --arg commit "$(git rev-parse HEAD)" \
+            --arg built_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{tag: (if $tag == "" then null else $tag end),
+              commit: $commit,
+              built_at: $built_at,
+              source: "release-build"}' \
+            > frontend/dist/build-info.json
+          cat frontend/dist/build-info.json
+
+      - name: Package dist
+        id: pack
+        run: |
+          # The tarball redistributes compiled third-party code (React, KaTeX
+          # and its fonts, ...), so the AGPL license text and the third-party
+          # attribution notices must travel with it. NOTICE rides along for
+          # the same reason: it is where the copyright holder is named, and a
+          # redistributed binary that carries no attribution is exactly the
+          # gap the file exists to close (core#248). COMMERCIAL-LICENSE.md
+          # rides along because NOTICE and THIRD_PARTY_NOTICES.md both send
+          # the reader to it; without it, someone weighing the commercial
+          # path from the tarball alone follows both references to nothing
+          # (core#459). CONTRIBUTING.md rides along for the same reader:
+          # NOTICE and COMMERCIAL-LICENSE.md point to it for the inbound
+          # dual-licensing term, which is what lets contributed code be
+          # offered on the commercial path at all. Copy them into dist so
+          # they land at the top level of the archive. The legal files travel
+          # with every root file they point to, and
+          # backend/tests/test_release_legal_files.py fails when one of those
+          # is missing from this line.
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md COMMERCIAL-LICENSE.md CONTRIBUTING.md frontend/dist/
+          # Pack from inside the dist dir so extraction lands cleanly with
+          # `tar -xzf frontend-dist.tar.gz -C frontend/dist` (no strip needed).
+          tar -czf frontend-dist.tar.gz -C frontend/dist .
+          size_bytes=$(stat -c%s frontend-dist.tar.gz)
+          size_human=$(du -h frontend-dist.tar.gz | cut -f1)
+          {
+            echo "size_bytes=$size_bytes"
+            echo "size_human=$size_human"
+          } >> "$GITHUB_OUTPUT"
+          ls -la frontend-dist.tar.gz
+
+      # Check the archive itself, not dist, for the five files the cp line
+      # above copies. On a tag push this runs before the draft release is
+      # created or updated, so a tarball missing one of them is never
+      # attached to a release anyone could publish (core#459). The names are
+      # listed again rather than read off that line: a file dropped from it
+      # has to fail here, not agree with it.
+      - name: Verify legal files in the archive
+        run: |
+          listing="$(tar -tzf frontend-dist.tar.gz)"
+          missing=0
+          for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md COMMERCIAL-LICENSE.md CONTRIBUTING.md; do
+            # `tar -C frontend/dist .` stores a root member as ./LICENSE; a
+            # bare LICENSE counts too. -x keeps ./assets/LICENSE from counting.
+            if ! grep -qxF -e "./$f" -e "$f" <<< "$listing"; then
+              echo "::error::frontend-dist.tar.gz has no $f at its root"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Upload as artifact (workflow_dispatch path)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-dist
+          path: frontend-dist.tar.gz
+          retention-days: 30
+
+      # Use gh CLI directly instead of softprops/action-gh-release to avoid a
+      # known bug: when there's an existing draft release for the same tag,
+      # softprops can create a *duplicate* release instead of updating the
+      # draft, leaving GitHub with two records for one tag.
+      - name: Create or update release
+        if: github.event_name != 'workflow_dispatch' || inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          PRERELEASE: ${{ steps.resolve.outputs.prerelease }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          # Find any existing release for this tag (drafts included).
+          existing_id=$(gh api "repos/$REPO/releases" \
+            --paginate \
+            --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -1 || true)
+
+          # `release: created` means the maintainer already created a release
+          # via the UI — preserve their draft/published choice. For tag push
+          # and dispatch we always create/keep as draft so the maintainer can
+          # review notes before publishing.
+          if [[ "$EVENT" == "release" ]]; then
+            preserve_draft=true
+          else
+            preserve_draft=false
+          fi
+
+          body="$(cat release-body.md)"
+
+          # IMPORTANT: GitHub rejects make_latest=true with HTTP 422 when the
+          # release is still a draft. We therefore only flip make_latest in
+          # the PATCH that targets an *already-published* release; for draft
+          # creates/updates we omit it and let the maintainer's "Publish
+          # release" click (or a follow-up step) do the flip.
+          if [[ -n "$existing_id" ]]; then
+            echo "Updating existing release $existing_id"
+            if [[ "$preserve_draft" == "true" ]]; then
+              # UI-created release: don't change draft state. Read current
+              # draft flag so we can decide whether make_latest is allowed.
+              is_draft="$(gh api "repos/$REPO/releases/$existing_id" --jq '.draft')"
+              patch_args=( -X PATCH "repos/$REPO/releases/$existing_id"
+                           -f tag_name="$TAG"
+                           -f name="$TAG"
+                           -F prerelease="$PRERELEASE"
+                           -f body="$body" )
+              if [[ "$is_draft" == "false" ]]; then
+                patch_args+=( -f make_latest=true )
+              fi
+              gh api "${patch_args[@]}"
+            else
+              # Tag-push / dispatch: always (re-)assert draft=true so the
+              # maintainer reviews notes before publishing. make_latest is
+              # invalid while draft=true and is intentionally omitted.
+              gh api -X PATCH "repos/$REPO/releases/$existing_id" \
+                -f tag_name="$TAG" \
+                -f name="$TAG" \
+                -F draft=true \
+                -F prerelease="$PRERELEASE" \
+                -f body="$body"
+            fi
+          else
+            echo "Creating new draft release for $TAG"
+            gh api -X POST "repos/$REPO/releases" \
+              -f tag_name="$TAG" \
+              -f name="$TAG" \
+              -F draft=true \
+              -F prerelease="$PRERELEASE" \
+              -f body="$body"
+          fi
+
+      - name: Upload frontend-dist.tar.gz to release
+        if: github.event_name != 'workflow_dispatch' || inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          # `--clobber` overwrites a previously uploaded asset of the same
+          # name; without it a re-run would fail on conflict.
+          gh release upload "$TAG" frontend-dist.tar.gz --clobber
+
+      - name: Build summary
+        if: always()
+        # The tag goes in through env: spliced into the script with ${{ }},
+        # a tag such as 1.0.0$(...) would run as a command in this job.
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          SIZE: ${{ steps.pack.outputs.size_human }}
+        run: |
+          {
+            echo "### Release Build Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| Tag        | \`$TAG\` |"
+            echo "| Commit SHA | \`$SHA\` |"
+            echo "| Event      | \`$EVENT\` |"
+            echo "| Asset size | $SIZE |"
+          } >> "$GITHUB_STEP_SUMMARY"

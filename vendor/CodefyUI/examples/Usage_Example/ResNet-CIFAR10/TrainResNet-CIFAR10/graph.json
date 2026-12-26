@@ -1,0 +1,218 @@
+{
+  "name": "Train ResNet on CIFAR10",
+  "description": "Each block learns only a correction",
+  "gallery": { "main_tag": "training", "tags": ["vision", "resnet", "cifar10"], "order": 20 },
+  "nodes": [
+    {
+      "id": "note-overview",
+      "type": "note",
+      "position": {
+        "x": -570,
+        "y": 200
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "A mini-ResNet: a 7x7 stem, two residual blocks, then global pooling and a 10-way head. The point is the shortcut. Each block adds its own input back to its output, so the block only has to learn a correction rather than the whole mapping.\n\nAfter a run, read the loss curve and the test accuracy Print. Three epochs of plain SGD at lr 0.1 reach about 63%: a starting point, not a result. Raising epochs is the first thing to try.\n\nThe first run needs the network: it downloads CIFAR-10 (about 170 MB) into backend/data. That download, not the training, is what takes the time: three epochs of a model this small are well under a minute of CPU.\n\n這是一個迷你 ResNet：7x7 的 stem、兩個殘差區塊，接全域池化和 10 類的輸出層。重點在捷徑：每個區塊會把自己的輸入加回輸出，所以區塊只需要學一個修正量，而不是整個映射。\n\n跑完之後看損失曲線和測試準確率的 Print。用一般 SGD、學習率 0.1 跑三個 epoch 大約到 63%，這是起點而不是結果，最先該試的是把 epochs 調大。\n\n第一次執行需要連網：它會把 CIFAR-10（約 170 MB）下載到 backend/data。花時間的是這個下載而不是訓練：這麼小的模型跑三個 epoch，在 CPU 上遠不到一分鐘。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "start-1",
+        "boundOffset": {
+          "x": -420,
+          "y": 0
+        },
+        "noteWidth": 360
+      }
+    },
+    {
+      "id": "note-model-builder",
+      "type": "note",
+      "position": {
+        "x": 50,
+        "y": -130
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "Open the layer editor and look for the two edges that skip ahead: stem_pool to b1_add, and b1_r2 to b2_add. Those are the shortcuts. Each Add sums a block's output with the input that entered it, which is what lets gradients reach the early layers.\n\n打開層編輯器，找兩條往前跳的連線：stem_pool 到 b1_add，以及 b1_r2 到 b2_add，那就是捷徑。每個 Add 會把區塊的輸出和進入這個區塊的輸入相加，梯度才回得到前面的層。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "model-builder",
+        "boundOffset": {
+          "x": 0,
+          "y": -330
+        },
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "start-1",
+      "type": "Start",
+      "position": {
+        "x": -150,
+        "y": 200
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "model-builder",
+      "type": "SequentialModel",
+      "position": {
+        "x": 50,
+        "y": 200
+      },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"in\",\"type\":\"Input\",\"ports\":[{\"id\":\"p_x\",\"name\":\"x\"}]},{\"id\":\"stem_conv\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":3,\"out_channels\":64,\"kernel_size\":7,\"stride\":2,\"padding\":3}},{\"id\":\"stem_bn\",\"type\":\"BatchNorm2d\",\"params\":{\"num_features\":64}},{\"id\":\"stem_relu\",\"type\":\"ReLU\"},{\"id\":\"stem_pool\",\"type\":\"MaxPool2d\",\"params\":{\"kernel_size\":3,\"stride\":2}},{\"id\":\"b1_c1\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":64,\"out_channels\":64,\"kernel_size\":3,\"padding\":1}},{\"id\":\"b1_bn1\",\"type\":\"BatchNorm2d\",\"params\":{\"num_features\":64}},{\"id\":\"b1_r1\",\"type\":\"ReLU\"},{\"id\":\"b1_c2\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":64,\"out_channels\":64,\"kernel_size\":3,\"padding\":1}},{\"id\":\"b1_bn2\",\"type\":\"BatchNorm2d\",\"params\":{\"num_features\":64}},{\"id\":\"b1_add\",\"type\":\"Add\"},{\"id\":\"b1_r2\",\"type\":\"ReLU\"},{\"id\":\"b2_c1\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":64,\"out_channels\":64,\"kernel_size\":3,\"padding\":1}},{\"id\":\"b2_bn1\",\"type\":\"BatchNorm2d\",\"params\":{\"num_features\":64}},{\"id\":\"b2_r1\",\"type\":\"ReLU\"},{\"id\":\"b2_c2\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":64,\"out_channels\":64,\"kernel_size\":3,\"padding\":1}},{\"id\":\"b2_bn2\",\"type\":\"BatchNorm2d\",\"params\":{\"num_features\":64}},{\"id\":\"b2_add\",\"type\":\"Add\"},{\"id\":\"b2_r2\",\"type\":\"ReLU\"},{\"id\":\"head_pool\",\"type\":\"AdaptiveAvgPool2d\",\"params\":{\"output_size\":1}},{\"id\":\"head_flat\",\"type\":\"Flatten\"},{\"id\":\"head_fc\",\"type\":\"Linear\",\"params\":{\"in_features\":64,\"out_features\":10}},{\"id\":\"out\",\"type\":\"Output\",\"ports\":[{\"id\":\"p_y\",\"name\":\"y\"}]}],\"edges\":[{\"id\":\"e1\",\"source\":\"in\",\"sourceHandle\":\"p_x\",\"target\":\"stem_conv\"},{\"id\":\"e2\",\"source\":\"stem_conv\",\"target\":\"stem_bn\"},{\"id\":\"e3\",\"source\":\"stem_bn\",\"target\":\"stem_relu\"},{\"id\":\"e4\",\"source\":\"stem_relu\",\"target\":\"stem_pool\"},{\"id\":\"e5\",\"source\":\"stem_pool\",\"target\":\"b1_c1\"},{\"id\":\"e6\",\"source\":\"b1_c1\",\"target\":\"b1_bn1\"},{\"id\":\"e7\",\"source\":\"b1_bn1\",\"target\":\"b1_r1\"},{\"id\":\"e8\",\"source\":\"b1_r1\",\"target\":\"b1_c2\"},{\"id\":\"e9\",\"source\":\"b1_c2\",\"target\":\"b1_bn2\"},{\"id\":\"e10\",\"source\":\"b1_bn2\",\"target\":\"b1_add\"},{\"id\":\"e11\",\"source\":\"stem_pool\",\"target\":\"b1_add\"},{\"id\":\"e12\",\"source\":\"b1_add\",\"target\":\"b1_r2\"},{\"id\":\"e13\",\"source\":\"b1_r2\",\"target\":\"b2_c1\"},{\"id\":\"e14\",\"source\":\"b2_c1\",\"target\":\"b2_bn1\"},{\"id\":\"e15\",\"source\":\"b2_bn1\",\"target\":\"b2_r1\"},{\"id\":\"e16\",\"source\":\"b2_r1\",\"target\":\"b2_c2\"},{\"id\":\"e17\",\"source\":\"b2_c2\",\"target\":\"b2_bn2\"},{\"id\":\"e18\",\"source\":\"b2_bn2\",\"target\":\"b2_add\"},{\"id\":\"e19\",\"source\":\"b1_r2\",\"target\":\"b2_add\"},{\"id\":\"e20\",\"source\":\"b2_add\",\"target\":\"b2_r2\"},{\"id\":\"e21\",\"source\":\"b2_r2\",\"target\":\"head_pool\"},{\"id\":\"e22\",\"source\":\"head_pool\",\"target\":\"head_flat\"},{\"id\":\"e23\",\"source\":\"head_flat\",\"target\":\"head_fc\"},{\"id\":\"e24\",\"source\":\"head_fc\",\"target\":\"out\",\"targetHandle\":\"p_y\"}]}"
+        }
+      }
+    },
+    {
+      "id": "train-pipeline",
+      "type": "preset:Training Pipeline",
+      "position": {
+        "x": 500,
+        "y": 200
+      },
+      "data": {
+        "params": {},
+        "internalParams": {
+          "dataset": {
+            "name": "CIFAR10",
+            "split": "train",
+            "data_dir": "./data"
+          },
+          "dataloader": {
+            "batch_size": 64,
+            "shuffle": true,
+            "num_workers": 0
+          },
+          "loss": {
+            "type": "CrossEntropyLoss"
+          },
+          "optimizer": {
+            "type": "SGD",
+            "lr": 0.1,
+            "weight_decay": 0.0001
+          },
+          "train_loop": {
+            "epochs": 3,
+            "device": "auto"
+          }
+        }
+      }
+    },
+    {
+      "id": "visualize-loss",
+      "type": "Visualize",
+      "position": {
+        "x": 950,
+        "y": 200
+      },
+      "data": {
+        "params": {
+          "title": "ResNet Training Loss",
+          "plot_type": "line"
+        }
+      }
+    },
+    {
+      "id": "ds-test",
+      "type": "Dataset",
+      "position": {
+        "x": 500,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "name": "CIFAR10",
+          "split": "test",
+          "data_dir": "./data"
+        }
+      }
+    },
+    {
+      "id": "eval",
+      "type": "EvaluateModel",
+      "position": {
+        "x": 900,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "batch_size": 256,
+          "device": "auto"
+        }
+      }
+    },
+    {
+      "id": "print-accuracy",
+      "type": "Print",
+      "position": {
+        "x": 1260,
+        "y": 640
+      },
+      "data": {
+        "params": {
+          "label": "Test accuracy"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "source": "model-builder",
+      "target": "train-pipeline",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-2",
+      "source": "model-builder",
+      "target": "train-pipeline",
+      "sourceHandle": "model",
+      "targetHandle": "model_for_opt"
+    },
+    {
+      "id": "e-3",
+      "source": "train-pipeline",
+      "target": "visualize-loss",
+      "sourceHandle": "losses",
+      "targetHandle": "data"
+    },
+    {
+      "id": "e-4",
+      "source": "ds-test",
+      "target": "eval",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-5",
+      "source": "train-pipeline",
+      "target": "eval",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-6",
+      "source": "eval",
+      "target": "print-accuracy",
+      "sourceHandle": "accuracy",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-trigger-1",
+      "source": "start-1",
+      "target": "model-builder",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-2",
+      "source": "start-1",
+      "target": "ds-test",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    }
+  ]
+}

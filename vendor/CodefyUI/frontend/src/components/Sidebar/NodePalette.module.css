@@ -1,0 +1,514 @@
+/* ── Sidebar shell: icon rail + content panel (#126) ── */
+.sidebar {
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  background: var(--surface-panel);
+  border-right: 1px solid var(--border-base);
+}
+
+/* Content panel. Width is an inline style driven by the persisted store value,
+   so it neither grows nor shrinks with the surrounding layout. Until the user
+   resizes it, that value is a rem-based default which grows with the type
+   (SIDEBAR_DEFAULT_WIDTH_CSS in uiStore.ts, #502). */
+.panel {
+  position: relative;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  border-left: 1px solid var(--border-base);
+}
+
+/* Drag strip on the sidebar's outer edge — a real layout column, invisible
+   until hovered. */
+.resizeHandle {
+  width: 4px;
+  flex-shrink: 0;
+  height: 100%;
+  cursor: col-resize;
+  background: transparent;
+  transition: background var(--transition-fast);
+}
+
+.resizeHandle:hover {
+  /* Stronger than --accent-wash (0.35 vs 0.12) — a drag handle needs to read
+     as clearly interactive, not just tinted. Kept literal; see report. */
+  background: rgba(34, 211, 238, 0.35);
+}
+
+/* Focusable (it is an operable splitter), so it needs a visible focus state —
+   the 4px strip is too thin for a conventional outline to read. */
+.resizeHandle:focus-visible {
+  background: var(--accent-deep);
+  outline: none;
+}
+
+/* ── Panel header ── */
+.header {
+  /* 8px above and 4px below the search, not 12 and 8 (phase 5). */
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  border-bottom: 1px solid var(--border-base);
+  flex-shrink: 0;
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.headerRow .headerTitle {
+  margin-bottom: 0;
+  flex: 1;
+  /* The Graphs tab names the project here, which can be long. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerTitle {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: var(--sp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Search input ── */
+.searchInput {
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.searchInput:focus {
+  border-color: var(--accent-dim);
+}
+
+/* ── Flexible middle region (list / states) ── */
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Category list scaffolding ── */
+.listWrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.listToolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  flex-shrink: 0;
+}
+
+.toolbarButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 24px, the smallest press target the UI allows (phase 5; was 20). */
+  width: var(--h-control-xs);
+  height: var(--h-control-xs);
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* The density toggle while "names only" is on: the state is in aria-pressed
+   and drawn as the accent wash, not by colour of the glyph alone. */
+.toolbarButtonOn {
+  color: var(--accent);
+  background: var(--accent-wash);
+  border-color: var(--accent-dim);
+}
+
+.toolbarButton:hover {
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border-color: var(--border-base);
+}
+
+.listBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+/* ── Scrollable content area ── */
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding-top: var(--sp-2);
+}
+
+/* ── Mini jump index pinned to the panel's inner edge ── */
+.jumpList {
+  flex-shrink: 0;
+  width: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  border-left: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.jumpDot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 10px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.jumpDotInner {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0.55;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.jumpDot:hover .jumpDotInner,
+.jumpDot:focus-visible .jumpDotInner {
+  opacity: 1;
+  transform: scale(1.35);
+}
+
+/* ── Category section ── */
+.categorySection {
+  margin-bottom: var(--sp-2);
+  scroll-margin-top: var(--sp-2);
+}
+
+.categoryButton {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  /* 30px with its 2px underline (phase 5; was ~35). */
+  min-height: var(--h-row-section);
+  padding: var(--sp-2) var(--sp-4);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.categoryDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.categoryName {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.05em;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoryCount {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.categoryChevron {
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  margin-left: var(--sp-2);
+  transition: color var(--transition-fast);
+}
+
+.categoryButton:hover .categoryChevron {
+  color: var(--text-secondary);
+}
+
+.categoryNodes {
+  padding-bottom: var(--sp-2);
+}
+
+/* ── Node item ──
+   Densest list in the app, and the one you scan a hundred rows of: the text
+   stays full size and the row gives up its vertical padding and its gap
+   instead. Rows now sit flush against each other — the hover wash is what
+   separates them, and only one row is ever hovered.
+
+   A two-column grid rather than the old column flex: the "needs pack" badge
+   has to sit beside the name, and wrapping the two in a row would have cost
+   the name its own ellipsis (text-overflow does not reach into an anonymous
+   flex item). The second track is `auto`, so it collapses to nothing on the
+   rows — nearly all of them — that carry no badge. */
+.nodeItem {
+  position: relative;
+  min-height: var(--h-row);
+  /* 2px above and below (phase 5): name, one description line and the 1px
+     hover border make a 39px row, from 66px when the description wrapped to
+     two lines. */
+  padding: var(--sp-1) var(--sp-4);
+  margin: 0 var(--sp-3);
+  border-radius: var(--radius);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  cursor: grab;
+  border: 1px solid transparent;
+  transition: all var(--transition-fast);
+  user-select: none;
+}
+
+.nodeItemName {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+  line-height: var(--lh-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Names-only density: one 28px line per node. */
+.nodeItemCompact {
+  min-height: var(--h-row-compact);
+}
+
+/* "Needs pack" chip beside the name. Warning ink on its own wash — the pair
+   check-contrast.mjs already measures — because a node that needs a download
+   is a note, not an error the reader caused. Width comes from the text, so
+   the English "Needs pack" and the shorter zh-TW "需要套件" both fit. */
+.nodeItemBadge {
+  align-self: center;
+  /* Its own margin rather than a `column-gap`, which would take those 4px off
+     every name in the library and not just the badged ones. */
+  margin-left: var(--sp-2);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-pill);
+  background: var(--warning-wash);
+  color: var(--status-warning);
+  white-space: nowrap;
+}
+
+/* One line of summary, cut with an ellipsis (phase 5). It used to wrap to a
+   second line in the default panel width, so most rows were 66px tall and a
+   13-inch screen showed five nodes. The whole text is in the hover tooltip
+   (or the row's title with tooltips off). 12px muted: the name is what the
+   eye scans for, the line under it is the reminder. */
+.nodeItemDesc {
+  /* Full width under the name + badge row. */
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Node tooltip (portal, fixed position to escape overflow clip) ── */
+.nodeTooltip {
+  position: fixed;
+  width: 220px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.nodeTooltipTitle {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.nodeTooltipDesc {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* The pack sentence, under the description it qualifies. */
+.nodeTooltipPack {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--status-warning);
+  line-height: var(--lh-normal);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* Which plugin registered the node — last, and muted rather than warning
+   coloured: it is where the node came from, not something to fix. */
+.nodeTooltipProvenance {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ── Preset item ── */
+/* Same rhythm as a node row above it — they share one scroll. */
+.presetItem {
+  padding: var(--sp-1) var(--sp-4);
+  margin: 0 var(--sp-3);
+  border-radius: var(--radius);
+  cursor: grab;
+  border: 1px solid transparent;
+  transition: all var(--transition-fast);
+  user-select: none;
+}
+
+.presetHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-1);
+}
+
+.presetName {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.presetDifficultyBadge {
+  font-size: var(--fs-2xs);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-weight: var(--fw-semibold);
+  flex-shrink: 0;
+}
+
+.presetDesc {
+  /* One line, as a node row's (phase 5); the row's title has it whole. */
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Names-only density: the name and its badge, on one 28px line. */
+.presetItemCompact {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-row-compact);
+}
+
+.presetItemCompact .presetHeader {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.presetNodeCount {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  margin-top: var(--sp-1);
+}
+
+/* ── Footer hint ── */
+.footer {
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--border-base);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ── Loading / error / empty states ── */
+.stateMessage {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.stateMessageMuted {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.errorWrapper {
+  padding: var(--sp-4);
+}
+
+.errorText {
+  font-size: var(--fs-sm);
+  color: var(--status-error);
+  margin-bottom: var(--sp-3);
+  line-height: var(--lh-normal);
+}
+
+.retryButton {
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+}

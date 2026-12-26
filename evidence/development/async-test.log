@@ -1,0 +1,94 @@
+sssssss.F...............................s.....s.....................                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_real_partial_reset_and_bootstrap _____________________
+
+cfg = Config(backend='gym', env_id='Pendulum-v1', num_envs=2, device='cpu', obs_key='observation', critic_key='', dt=0.0, se...ge_key='', max_steps=0, freeze_actor=False, freeze_critic=False, window='', shared_visual=False, inspect_updates=False)
+env = SerialEnv(
+	env=<torchrl.envs.common.EnvMetaData object at 0x7dcfc0ebcaa0>, 
+	batch_size=torch.Size([2]))
+kwargs = {}
+
+    @contextmanager
+    def experiment(cfg, env=None, **kwargs):
+        torch.manual_seed(37)
+        cfg.validate()
+        if env is None:
+            env = make_env(cfg)
+        try:
+            with TargetSource(cfg) as source:
+>               s = Sampler(env, cfg, source)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_core.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/rollout.py:147: in __init__
+    self.realtime = bool(getattr(env,"realtime",False))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:1909: in __getattr__
+    list_attr = [getattr(env, attr) for env in self._envs]
+                                               ^^^^^^^^^^
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:1909: in __getattr__
+    list_attr = [getattr(env, attr) for env in self._envs]
+                                               ^^^^^^^^^^
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:1909: in __getattr__
+    list_attr = [getattr(env, attr) for env in self._envs]
+                                               ^^^^^^^^^^
+E   RecursionError: maximum recursion depth exceeded
+!!! Recursion detected (same locals & position)
+
+During handling of the above exception, another exception occurred:
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-20/test_real_partial_reset_and_bo0')
+
+    def test_real_partial_reset_and_bootstrap(tmp_path):
+        file = tmp_path / "step.csv"
+        file.write_text("time_s,target\n0,0\n0.05,2\n0.10,4\n0.15,8\n")
+        cfg = Config(
+            num_envs=2,
+            env_id="Pendulum-v1",
+            model="gru",
+            steps=4,
+            epochs=1,
+            csv_path=str(file),
+            source="csv",
+            weight=0.5,
+        )
+        env = SerialEnv(
+            2, [lambda n=n: GymEnv("Pendulum-v1", max_episode_steps=n) for n in (2, 6)]
+        )
+>       with experiment(cfg, env) as (s, m):
+             ^^^^^^^^^^^^^^^^^^^^
+
+tests/test_core.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/contextlib.py:137: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+tests/test_core.py:33: in experiment
+    env.close()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = SerialEnv(
+	env=<torchrl.envs.common.EnvMetaData object at 0x7dcfc0ebcaa0>, 
+	batch_size=torch.Size([2]))
+raise_if_closed = True
+
+    def close(self, *, raise_if_closed: bool = True) -> None:
+        if self.is_closed:
+            if raise_if_closed:
+>               raise RuntimeError("trying to close a closed environment")
+E               RuntimeError: trying to close a closed environment
+
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:1498: RuntimeError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:1061: 1 warning
+tests/test_core.py: 8 warnings
+tests/test_external.py: 9 warnings
+tests/test_hardware.py: 2 warnings
+  /home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:1061: UserWarning: Can't initialize NVML
+    raw_cnt = _raw_device_count_nvml()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_core.py::test_real_partial_reset_and_bootstrap - RuntimeErr...
+1 failed, 58 passed, 9 skipped, 20 warnings, 22 subtests passed in 3.20s

@@ -1,0 +1,56 @@
+{
+  "name": "C3-1 Train LeNet on MNIST",
+  "description": "Five epochs, then 10,000 unseen digits",
+  "gallery": { "main_tag": "courses", "tags": ["vision", "cnn", "mnist"], "order": 320 },
+  "nodes": [
+    { "id": "start", "type": "Start", "position": { "x": -260, "y": 200 }, "data": { "params": {} } },
+    {
+      "id": "cnn", "type": "SequentialModel", "position": { "x": -20, "y": 200 },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"in\",\"type\":\"Input\",\"ports\":[{\"id\":\"p_x\",\"name\":\"x\"}]},{\"id\":\"c1\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":1,\"out_channels\":32,\"kernel_size\":3,\"padding\":1}},{\"id\":\"r1\",\"type\":\"ReLU\"},{\"id\":\"p1\",\"type\":\"MaxPool2d\",\"params\":{\"kernel_size\":2,\"stride\":2}},{\"id\":\"c2\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":32,\"out_channels\":64,\"kernel_size\":3,\"padding\":1}},{\"id\":\"r2\",\"type\":\"ReLU\"},{\"id\":\"p2\",\"type\":\"MaxPool2d\",\"params\":{\"kernel_size\":2,\"stride\":2}},{\"id\":\"f\",\"type\":\"Flatten\"},{\"id\":\"l1\",\"type\":\"Linear\",\"params\":{\"in_features\":3136,\"out_features\":128}},{\"id\":\"r3\",\"type\":\"ReLU\"},{\"id\":\"l2\",\"type\":\"Linear\",\"params\":{\"in_features\":128,\"out_features\":10}},{\"id\":\"out\",\"type\":\"Output\",\"ports\":[{\"id\":\"p_y\",\"name\":\"y\"}]}],\"edges\":[{\"id\":\"e1\",\"source\":\"in\",\"sourceHandle\":\"p_x\",\"target\":\"c1\"},{\"id\":\"e2\",\"source\":\"c1\",\"target\":\"r1\"},{\"id\":\"e3\",\"source\":\"r1\",\"target\":\"p1\"},{\"id\":\"e4\",\"source\":\"p1\",\"target\":\"c2\"},{\"id\":\"e5\",\"source\":\"c2\",\"target\":\"r2\"},{\"id\":\"e6\",\"source\":\"r2\",\"target\":\"p2\"},{\"id\":\"e7\",\"source\":\"p2\",\"target\":\"f\"},{\"id\":\"e8\",\"source\":\"f\",\"target\":\"l1\"},{\"id\":\"e9\",\"source\":\"l1\",\"target\":\"r3\"},{\"id\":\"e10\",\"source\":\"r3\",\"target\":\"l2\"},{\"id\":\"e11\",\"source\":\"l2\",\"target\":\"out\",\"targetHandle\":\"p_y\"}]}"
+        }
+      }
+    },
+    {
+      "id": "pipeline", "type": "preset:Training Pipeline", "position": { "x": 360, "y": 200 },
+      "data": {
+        "params": {},
+        "internalParams": {
+          "dataset":    { "name": "MNIST", "split": "train", "data_dir": "./data" },
+          "dataloader": { "batch_size": 64, "shuffle": true, "num_workers": 0 },
+          "loss":       { "type": "CrossEntropyLoss" },
+          "optimizer":  { "type": "Adam", "lr": 0.001, "weight_decay": 0.0 },
+          "train_loop": { "epochs": 5, "device": "cpu" }
+        }
+      }
+    },
+    { "id": "viz", "type": "Visualize", "position": { "x": 800, "y": 100 }, "data": { "params": { "title": "C3-1 LeNet loss curve", "plot_type": "line" } } },
+    { "id": "p_model", "type": "Print", "position": { "x": 800, "y": 300 }, "data": { "params": { "label": "Trained LeNet" } } },
+    { "id": "ds_test", "type": "Dataset",       "position": { "x": 360,  "y": 800 }, "data": { "params": { "name": "MNIST", "split": "test", "data_dir": "./data" } } },
+    { "id": "eval",    "type": "EvaluateModel", "position": { "x": 760,  "y": 800 }, "data": { "params": { "batch_size": 256, "device": "cpu" } } },
+    { "id": "p_acc",   "type": "Print",         "position": { "x": 1120, "y": 800 }, "data": { "params": { "label": "Test accuracy" } } },
+
+    { "id": "note-overview", "type": "note", "position": { "x": -680, "y": 200 },
+      "data": { "noteKind": "text",
+                "noteContent": "The chapter's LeNet-style stack trained for real: two convolution blocks, then two linear layers, 421,642 parameters. The Training Pipeline box runs five epochs over the 60,000 MNIST training images, and the tail below scores the result on the 10,000 test images it never saw.\n\nAfterwards, look at the loss curve and the Test accuracy Print. A healthy run lands near 99%; this machine measured 0.9876 in about 40 seconds on a CPU. MNIST ships with CodefyUI in backend/data, so no download is needed; in a project directory the first run downloads it into the project's assets/data.\n\nOpen the Training Pipeline box to change epochs, the optimizer or the learning rate.\n\n教材裡的 LeNet 堆疊真的跑一次訓練：兩組卷積區塊接兩層全連接，總共 421,642 個參數。Training Pipeline 方塊在 60,000 張 MNIST 訓練影像上跑五個 epoch，下面那條尾巴再用模型沒看過的 10,000 張測試影像評分。\n\n跑完之後看損失曲線和 Test accuracy 的 Print。正常大約落在 99% 附近；這台機器測到 0.9876，在 CPU 上約 40 秒。MNIST 隨 CodefyUI 附在 backend/data，所以不用下載；在專案目錄中，第一次執行會把它下載到專案的 assets/data。\n\n打開 Training Pipeline 方塊可以調 epochs、換 optimizer 或改學習率。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "start",
+                "boundOffset": { "x": -420, "y": 0 }, "noteWidth": 360 } },
+    { "id": "note-ds_test", "type": "note", "position": { "x": 0, "y": 800 },
+      "data": { "noteKind": "text",
+                "noteContent": "A second Dataset node, the same files, split set to test. EvaluateModel runs all 10,000 of them through the trained model and compares each argmax with the label, so the accuracy is measured on images the training loop never touched.\n\n這是第二個 Dataset 節點，讀同一份檔案，split 設成 test。EvaluateModel 把這 10,000 張全部送進訓練好的模型，逐筆比對 argmax 和標籤，所以準確率算在訓練迴圈完全沒碰過的影像上。",
+                "noteColor": "#3d3d1a", "boundToNodeId": "ds_test",
+                "boundOffset": { "x": -360, "y": 0 }, "noteWidth": 300 } }
+  ],
+  "edges": [
+    { "id": "et", "source": "start", "target": "cnn", "sourceHandle": "trigger", "type": "trigger" },
+    { "id": "e1", "source": "cnn",   "target": "pipeline", "sourceHandle": "model", "targetHandle": "model" },
+    { "id": "e2", "source": "cnn",   "target": "pipeline", "sourceHandle": "model", "targetHandle": "model_for_opt" },
+    { "id": "e3", "source": "pipeline", "target": "viz", "sourceHandle": "losses", "targetHandle": "data" },
+    { "id": "e4", "source": "pipeline", "target": "p_model", "sourceHandle": "model", "targetHandle": "value" },
+    { "id": "et2", "source": "start", "target": "ds_test", "sourceHandle": "trigger", "type": "trigger" },
+    { "id": "e5", "source": "ds_test",  "target": "eval",  "sourceHandle": "dataset",  "targetHandle": "dataset" },
+    { "id": "e6", "source": "pipeline", "target": "eval",  "sourceHandle": "model",    "targetHandle": "model" },
+    { "id": "e7", "source": "eval",     "target": "p_acc", "sourceHandle": "accuracy", "targetHandle": "value" }
+  ]
+}

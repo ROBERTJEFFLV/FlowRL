@@ -1,0 +1,140 @@
+.container {
+  position: fixed;
+  bottom: var(--sp-6);
+  right: var(--sp-6);
+  /* Above every modal backdrop (10000), the Plugin Center on its own rung
+     (10001), the diff window (10002), the shortcuts sheet (10003) and the
+     confirm dialog (10004). Neither ancestor makes a stacking context, so a
+     tie is broken by tree order and the Package Center — a later sibling —
+     painted its scrim over every
+     toast its own buttons fire. A click then hit the backdrop and closed the
+     panel. The diff window was the same trap and could not be argued out of
+     it: it is a portal appended when it opens, so it is ALWAYS the later
+     element, and while it shared this rung the sticky "graph changed on
+     disk" toast sat behind a blurred scrim with its Reload button
+     unclickable. Only the restart overlay (10006) is above this, and that
+     one is the single thing entitled to cover a toast. */
+  z-index: 10005;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--sp-3);
+  max-width: 420px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-4);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: slideIn 0.25s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Solid, saturated toast fills meant to carry white text — a different role
+   than --status-* (tuned for text contrast on dark surfaces). No matching
+   fill token exists yet, so these stay literal; see the migration report.
+   The left accent stripe is decorative rather than text, so it does use the
+   status token. */
+.success {
+  background: #2e7d32;
+  border-left: 4px solid var(--status-success);
+}
+
+.error {
+  background: #c62828;
+  border-left: 4px solid var(--status-error);
+}
+
+.info {
+  background: #1565c0;
+  border-left: 4px solid var(--status-info);
+}
+
+.warning {
+  background: #e65100;
+  border-left: 4px solid var(--status-warning);
+}
+
+.icon {
+  flex-shrink: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  margin-top: 1px;
+}
+
+.message {
+  flex: 1;
+  word-break: break-word;
+}
+
+/* The action button sits on the same saturated fill as the message, which
+   already carries --text-primary as ordinary text. So it borrows that ink and
+   draws itself as a translucent white wash of the fill underneath — the same
+   device .close below uses — rather than introducing a colour of its own: no
+   status or accent token is legible on all four fills, and a fifth literal
+   would be a fifth thing to keep in step with them. */
+.action {
+  flex-shrink: 0;
+  /* flex-start, like .close and .icon: on a message long enough to wrap, the
+     button belongs on the first line rather than floating halfway down it. */
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  padding: var(--sp-2) var(--sp-3);
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.action:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: var(--text-primary);
+}
+
+/* Both controls draw their own ring: the toast fills are saturated, and the
+   browser default (a thin blue outline on the deep red above) is hard to see
+   on exactly the toast a keyboard user most needs to reach — the error one,
+   which never times out and whose action is the offer to fix it. */
+.action:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.close {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  padding: 0 var(--sp-1);
+  margin-left: var(--sp-2);
+}
+
+.close:hover {
+  color: var(--text-primary);
+}

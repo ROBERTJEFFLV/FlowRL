@@ -1,0 +1,384 @@
+{
+  "name": "07_isaac_custom",
+  "description": "07  ·  Isaac Lab + 自定义网络与目标\n\n先跑 05，再运行此图。展开两个子图可编辑网络、奖励和附加 Loss。\n\n只使用可信脚本，函数工厂需要无外接输入、无副作用。",
+  "settings": {
+    "device": "cuda",
+    "seed": 7
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "Start",
+      "position": {
+        "x": -320,
+        "y": 42
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "intro",
+      "type": "note",
+      "position": {
+        "x": -375,
+        "y": 217
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "07  ·  Isaac Lab + 自定义网络与目标\n\n先跑 05，再运行此图。展开两个子图可编辑网络、奖励和附加 Loss。\n\n只使用可信脚本，函数工厂需要无外接输入、无副作用。",
+        "noteColor": "#1a373e",
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "env",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "backend": "isaac",
+          "env_id": "Isaac-Cartpole",
+          "obs_key": "policy",
+          "num_envs": 4
+        }
+      }
+    },
+    {
+      "id": "reference",
+      "type": "FlowRLTarget",
+      "position": {
+        "x": 0,
+        "y": 205
+      },
+      "data": {
+        "params": {
+          "source": "constant",
+          "target": 0.0,
+          "include_target": true
+        }
+      }
+    },
+    {
+      "id": "tracking",
+      "type": "FlowRLTracking",
+      "position": {
+        "x": 0,
+        "y": 722
+      },
+      "data": {
+        "params": {
+          "reward_mode": "metric",
+          "index": 0,
+          "weight": 0.0,
+          "scale": 1.0,
+          "aux_weight": 0.0
+        }
+      }
+    },
+    {
+      "id": "ppo",
+      "type": "FlowRLPPO",
+      "position": {
+        "x": 0,
+        "y": 941
+      },
+      "data": {
+        "params": {
+          "model": "mlp",
+          "steps": 16,
+          "updates": 1,
+          "epochs": 1,
+          "lr": 0.0003,
+          "hidden": 64
+        }
+      }
+    },
+    {
+      "id": "run",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 530,
+        "y": 346
+      },
+      "data": {
+        "params": {
+          "mode": "train",
+          "output": "runs",
+          "eval_steps": 8,
+          "checkpoint": ""
+        }
+      }
+    },
+    {
+      "id": "print-sample",
+      "type": "Print",
+      "position": {
+        "x": 930,
+        "y": 451
+      },
+      "data": {
+        "params": {
+          "label": "单步样本"
+        }
+      }
+    },
+    {
+      "id": "print-result",
+      "type": "Print",
+      "position": {
+        "x": 930,
+        "y": 711
+      },
+      "data": {
+        "params": {
+          "label": "实验结果"
+        }
+      }
+    },
+    {
+      "id": "models",
+      "type": "subgraph:networks",
+      "position": {
+        "x": -16,
+        "y": 386
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "callbacks",
+      "type": "subgraph:objectives",
+      "position": {
+        "x": -25,
+        "y": 553
+      },
+      "data": {
+        "params": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "begin",
+      "source": "start",
+      "target": "env",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "env-run-env-env",
+      "source": "env",
+      "target": "run",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "reference-run-reference-reference",
+      "source": "reference",
+      "target": "run",
+      "sourceHandle": "reference",
+      "targetHandle": "reference"
+    },
+    {
+      "id": "tracking-run-tracking-tracking",
+      "source": "tracking",
+      "target": "run",
+      "sourceHandle": "tracking",
+      "targetHandle": "tracking"
+    },
+    {
+      "id": "ppo-run-ppo-ppo",
+      "source": "ppo",
+      "target": "run",
+      "sourceHandle": "ppo",
+      "targetHandle": "ppo"
+    },
+    {
+      "id": "models-run-actor-actor",
+      "source": "models",
+      "target": "run",
+      "sourceHandle": "actor",
+      "targetHandle": "actor"
+    },
+    {
+      "id": "models-run-critic-critic",
+      "source": "models",
+      "target": "run",
+      "sourceHandle": "critic",
+      "targetHandle": "critic"
+    },
+    {
+      "id": "callbacks-run-reward_fn-reward_fn",
+      "source": "callbacks",
+      "target": "run",
+      "sourceHandle": "reward_fn",
+      "targetHandle": "reward_fn"
+    },
+    {
+      "id": "callbacks-run-loss_fn-loss_fn",
+      "source": "callbacks",
+      "target": "run",
+      "sourceHandle": "loss_fn",
+      "targetHandle": "loss_fn"
+    },
+    {
+      "id": "run-print-sample-sample-value",
+      "source": "run",
+      "target": "print-sample",
+      "sourceHandle": "sample",
+      "targetHandle": "value"
+    },
+    {
+      "id": "run-print-result-summary-value",
+      "source": "run",
+      "target": "print-result",
+      "sourceHandle": "summary",
+      "targetHandle": "value"
+    }
+  ],
+  "subgraphs": [
+    {
+      "id": "networks",
+      "name": "Actor · Critic",
+      "description": "双击展开，编辑后返回外层画布。",
+      "nodes": [
+        {
+          "id": "actor",
+          "type": "SequentialModel",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "params": {
+              "layers": "{\"version\":2,\"nodes\":[{\"id\":\"in\",\"type\":\"Input\",\"ports\":[{\"id\":\"p_x\",\"name\":\"x\"}]},{\"id\":\"h1\",\"type\":\"Linear\",\"params\":{\"in_features\":5,\"out_features\":64,\"bias\":true}},{\"id\":\"a1\",\"type\":\"Tanh\"},{\"id\":\"h2\",\"type\":\"Linear\",\"params\":{\"in_features\":64,\"out_features\":64,\"bias\":true}},{\"id\":\"a2\",\"type\":\"Tanh\"},{\"id\":\"head\",\"type\":\"Linear\",\"params\":{\"in_features\":64,\"out_features\":2,\"bias\":true}},{\"id\":\"out\",\"type\":\"Output\",\"ports\":[{\"id\":\"p_y\",\"name\":\"y\"}]}],\"edges\":[{\"id\":\"l0\",\"source\":\"in\",\"target\":\"h1\",\"sourceHandle\":\"p_x\"},{\"id\":\"l1\",\"source\":\"h1\",\"target\":\"a1\"},{\"id\":\"l2\",\"source\":\"a1\",\"target\":\"h2\"},{\"id\":\"l3\",\"source\":\"h2\",\"target\":\"a2\"},{\"id\":\"l4\",\"source\":\"a2\",\"target\":\"head\"},{\"id\":\"l5\",\"source\":\"head\",\"target\":\"out\",\"targetHandle\":\"p_y\"}]}"
+            }
+          }
+        },
+        {
+          "id": "critic",
+          "type": "SequentialModel",
+          "position": {
+            "x": 0,
+            "y": 250
+          },
+          "data": {
+            "params": {
+              "layers": "{\"version\":2,\"nodes\":[{\"id\":\"in\",\"type\":\"Input\",\"ports\":[{\"id\":\"p_x\",\"name\":\"x\"}]},{\"id\":\"h1\",\"type\":\"Linear\",\"params\":{\"in_features\":5,\"out_features\":64,\"bias\":true}},{\"id\":\"a1\",\"type\":\"Tanh\"},{\"id\":\"h2\",\"type\":\"Linear\",\"params\":{\"in_features\":64,\"out_features\":64,\"bias\":true}},{\"id\":\"a2\",\"type\":\"Tanh\"},{\"id\":\"head\",\"type\":\"Linear\",\"params\":{\"in_features\":64,\"out_features\":1,\"bias\":true}},{\"id\":\"out\",\"type\":\"Output\",\"ports\":[{\"id\":\"p_y\",\"name\":\"y\"}]}],\"edges\":[{\"id\":\"l0\",\"source\":\"in\",\"target\":\"h1\",\"sourceHandle\":\"p_x\"},{\"id\":\"l1\",\"source\":\"h1\",\"target\":\"a1\"},{\"id\":\"l2\",\"source\":\"a1\",\"target\":\"h2\"},{\"id\":\"l3\",\"source\":\"h2\",\"target\":\"a2\"},{\"id\":\"l4\",\"source\":\"a2\",\"target\":\"head\"},{\"id\":\"l5\",\"source\":\"head\",\"target\":\"out\",\"targetHandle\":\"p_y\"}]}"
+            }
+          }
+        },
+        {
+          "id": "why",
+          "type": "note",
+          "position": {
+            "x": -400,
+            "y": 0
+          },
+          "data": {
+            "noteKind": "text",
+            "noteContent": "上方 Actor 输出两列，分别是均值和变换前的尺度。下方 Critic 输出一列状态价值。\n\n双击网络编辑层与连线。此例有 4 维观测和 1 维外部目标。",
+            "noteColor": "#1a373e",
+            "noteWidth": 350
+          }
+        }
+      ],
+      "edges": [],
+      "interface": {
+        "inputs": [],
+        "outputs": [
+          {
+            "port": "actor",
+            "innerNode": "actor",
+            "innerPort": "model",
+            "data_type": "MODEL"
+          },
+          {
+            "port": "critic",
+            "innerNode": "critic",
+            "innerPort": "model",
+            "data_type": "MODEL"
+          }
+        ],
+        "triggerTargets": [
+          "actor",
+          "critic"
+        ]
+      }
+    },
+    {
+      "id": "objectives",
+      "name": "Reward · Loss",
+      "description": "双击展开，编辑后返回外层画布。",
+      "nodes": [
+        {
+          "id": "reward_fn",
+          "type": "PythonScript",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "params": {
+              "code": "def run(inputs, params):\n    def reward(ctx):\n        # [B, 1] • 在环境奖励和跟踪项之外，再惩罚大动作。\n        effort = ctx['action'].square().sum(-1, keepdim=True)\n        return ctx['reward'] - 0.01 * effort\n    return reward\n"
+            }
+          }
+        },
+        {
+          "id": "loss_fn",
+          "type": "PythonScript",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "params": {
+              "code": "def run(inputs, params):\n    def loss(ctx):\n        # 此例使用向量 MLP。用当前权重重算均值，保持梯度。\n        x = ctx['batch']['features']\n        raw = ctx['actor'](x.reshape(-1, x.shape[-1]))\n        mean = raw.chunk(2, dim=-1)[0]\n        return 0.001 * mean.square().mean()\n    return loss\n"
+            }
+          }
+        },
+        {
+          "id": "docs",
+          "type": "note",
+          "position": {
+            "x": -405,
+            "y": 0
+          },
+          "data": {
+            "noteKind": "text",
+            "noteContent": "上方函数在环境每个 step 后调用，返回最终奖励。\n\n下方函数在每次反向传播前调用，返回额外损失。点击相应的 PythonScript 修改 code，只运行可信代码。",
+            "noteColor": "#1a373e",
+            "noteWidth": 350
+          }
+        }
+      ],
+      "edges": [],
+      "interface": {
+        "inputs": [],
+        "outputs": [
+          {
+            "port": "reward_fn",
+            "innerNode": "reward_fn",
+            "innerPort": "out1",
+            "data_type": "ANY"
+          },
+          {
+            "port": "loss_fn",
+            "innerNode": "loss_fn",
+            "innerPort": "out1",
+            "data_type": "ANY"
+          }
+        ],
+        "triggerTargets": [
+          "reward_fn",
+          "loss_fn"
+        ]
+      }
+    }
+  ]
+}

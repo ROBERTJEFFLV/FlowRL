@@ -1,0 +1,201 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  /* Keeps the panel off the window edge in a narrow window or at high zoom. */
+  padding: var(--sp-4);
+}
+
+.modal {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-xl);
+  /* 480 px where the window has it, the window's width where it has not
+     (#490). `min-width: 0` keeps a long file name from holding the panel
+     wider than the window; it is cut with an ellipsis in its row. */
+  width: 480px;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  /* The panel takes focus as it opens, so the keyboard lands inside it. A
+     ring around the whole panel would mark nothing a user can act on; the
+     Package Center, the Plugin Center, the Template Gallery and node
+     details drop it the same way. */
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border-base);
+}
+
+.title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.closeButton {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  cursor: pointer;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+}
+
+.closeButton:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.error {
+  padding: var(--sp-3) var(--sp-5);
+  background: var(--danger-wash);
+  color: var(--status-error);
+  font-size: var(--fs-md);
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-3) 0;
+}
+
+.message {
+  padding: var(--sp-7) var(--sp-5);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.nodeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border-base);
+}
+
+.nodeRow:hover {
+  background: var(--surface-hover);
+}
+
+.nodeInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.nodeFilename {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodeNames {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.nodeActions {
+  display: flex;
+  gap: var(--sp-3);
+  flex-shrink: 0;
+  margin-left: var(--sp-4);
+}
+
+.toggleButton {
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* Green is the border and the wash, never the label. Pointing at a button
+   hovers its row, and --status-success on this wash over --surface-hover is
+   3.84:1, under the 4.5:1 that 12px text needs. The label already says the
+   state in words, and --text-primary reads 7.8:1 there. */
+.toggleOn {
+  color: var(--text-primary);
+  border-color: var(--status-success);
+  background: var(--success-wash);
+}
+
+.toggleOff {
+  color: var(--text-muted);
+  border-color: var(--border-strong);
+  background: transparent;
+}
+
+.deleteButton {
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* The destructive action marks itself where the pointer or the keyboard is,
+   as Source Control's `.dangerAction` does: a red border, and a label that
+   stays readable. A red label would sit on --surface-hover whenever the
+   pointer is on its row, and --status-error there is 3.92:1 (3.33:1 over
+   --danger-wash), under the 4.5:1 that 12px text needs. As a border it is a
+   graphic, which needs 3:1. */
+.deleteButton:hover,
+.deleteButton:focus-visible {
+  border-color: var(--status-error);
+  color: var(--text-primary);
+}
+
+.footer {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--border-base);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.uploadButton {
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--radius);
+  border: 1px solid var(--status-info);
+  color: var(--status-info);
+  background: var(--info-wash);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.uploadButton:hover {
+  /* rgb(106,169,255) mirrors --status-info; kept as a literal hover wash
+     since --info-wash's own alpha (0.14) is already used at rest above and
+     this hover state wants to read visibly stronger. */
+  background: rgba(106, 169, 255, 0.2);
+}

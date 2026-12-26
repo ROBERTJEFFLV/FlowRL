@@ -1,0 +1,83 @@
+{
+  "name": "Call a graph over HTTP",
+  "description": "Echo a message from a POST body",
+  "gallery": { "main_tag": "quickstart", "tags": ["api"], "order": 40 },
+  "nodes": [
+    {
+      "id": "note-overview",
+      "type": "note",
+      "position": { "x": -570, "y": 100 },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "GraphInput declares a named, typed input and GraphOutput a named output: together they are the graph's HTTP contract. On the canvas the input falls back to its default, so Run works with no caller.\n\nSave the graph first; the run API executes saved graphs by name. Then\n\nPOST http://127.0.0.1:8000/api/graph/run/<saved name>\nheader X-CodefyUI-Token: the token in ~/CodefyUI/.codefyui_dev/session.token\nbody {\"inputs\": {\"message\": \"hi\"}}\n\nThe reply is a run envelope, with the echoed value at outputs.echo. GET /api/graph/contract/<saved name> needs no token, so keep secrets out of a default value.\n\nGraphInput 宣告一個具名、有型別的輸入，GraphOutput 宣告一個具名的輸出；兩者合起來就是這張圖的 HTTP 介面。在畫布上執行時輸入會用自己的預設值，所以不需要任何呼叫端。\n\n請先存檔：run API 是用「存檔時取的名字」去執行圖的。接著\n\nPOST http://127.0.0.1:8000/api/graph/run/<存檔名稱>\n標頭 X-CodefyUI-Token：~/CodefyUI/.codefyui_dev/session.token 裡的 token\n內容 {\"inputs\": {\"message\": \"hi\"}}\n\n回應是一個 run envelope，回傳的值在 outputs.echo。GET /api/graph/contract/<存檔名稱> 會列出介面而且不需要 token，所以別把機密放進預設值。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "start-1",
+        "boundOffset": { "x": -420, "y": 0 },
+        "noteWidth": 360
+      }
+    },
+    {
+      "id": "start-1",
+      "type": "Start",
+      "position": { "x": -150, "y": 100 },
+      "data": { "params": {} }
+    },
+    {
+      "id": "input-message",
+      "type": "GraphInput",
+      "position": { "x": 80, "y": 100 },
+      "data": {
+        "params": {
+          "name": "message",
+          "type": "string",
+          "required": false,
+          "default": "hello from the canvas",
+          "description": "Text to echo back"
+        }
+      }
+    },
+    {
+      "id": "print-1",
+      "type": "Print",
+      "position": { "x": 340, "y": 100 },
+      "data": { "params": { "label": "Echoed message" } }
+    },
+    {
+      "id": "output-echo",
+      "type": "GraphOutput",
+      "position": { "x": 600, "y": 100 },
+      "data": {
+        "params": {
+          "name": "echo",
+          "description": "The message, passed through Print"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-trigger",
+      "source": "start-1",
+      "target": "input-message",
+      "sourceHandle": "trigger",
+      "targetHandle": "",
+      "type": "trigger"
+    },
+    {
+      "id": "e-data-1",
+      "source": "input-message",
+      "target": "print-1",
+      "sourceHandle": "value",
+      "targetHandle": "value",
+      "type": "data"
+    },
+    {
+      "id": "e-data-2",
+      "source": "print-1",
+      "target": "output-echo",
+      "sourceHandle": "value",
+      "targetHandle": "value",
+      "type": "data"
+    }
+  ]
+}

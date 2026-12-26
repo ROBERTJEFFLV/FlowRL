@@ -1,0 +1,172 @@
+{
+  "name": "External_Simulator_RL_Demo",
+  "description": "",
+  "nodes": [
+    {
+      "id": "be30c134-9353-4a41-9dc9-248f336b7d88",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 160,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "backend": "window",
+          "window": "{\"target\":\"\",\"crop\":[16,30,480,376],\"measure\":null,\"end_region\":null,\"end_threshold\":0.05,\"width\":84,\"height\":84,\"gray\":true,\"divisor\":255,\"actions\":{\"NOOP\":\"\",\"UP\":\"Up\",\"DOWN\":\"Down\",\"A\":\"f\",\"B\":\"d\",\"UP_A\":\"Up+f\",\"DOWN_A\":\"Down+f\"},\"frames_per_action\":3,\"timing\":\"sync\",\"hold_ms\":50,\"reset_delay_ms\":150,\"fps\":60,\"step_key\":\"backslash\",\"reset_key\":\"p\",\"counter\":[6,412,48,14],\"initial\":4522}",
+          "env_id": "InvertedPendulum-v5",
+          "num_envs": 1,
+          "obs_key": "observation",
+          "critic_key": "",
+          "image_key": "",
+          "shared_visual": false,
+          "dt": 0,
+          "max_steps": 4
+        }
+      }
+    },
+    {
+      "id": "b7bb7de4-ea72-4bb2-bb25-daaf8f345950",
+      "type": "FlowRLPPO",
+      "position": {
+        "x": 175,
+        "y": 157
+      },
+      "data": {
+        "params": {
+          "model": "mlp",
+          "hidden": 256,
+          "steps": 8,
+          "updates": 1,
+          "epochs": 1,
+          "lr": 0.0003,
+          "gamma": 0.99,
+          "gae_lambda": 0.95,
+          "clip": 0.2,
+          "entropy": 0,
+          "value_coef": 0.5,
+          "grad_clip": 1,
+          "freeze_actor": false,
+          "freeze_critic": false,
+          "inspect_updates": true
+        }
+      }
+    },
+    {
+      "id": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 441,
+        "y": 153
+      },
+      "data": {
+        "params": {
+          "mode": "train",
+          "eval_steps": 0,
+          "checkpoint": "",
+          "output": "runs"
+        }
+      }
+    },
+    {
+      "id": "475a2180-3927-4ad9-96a7-a8b84ebb5f2d",
+      "type": "SequentialModel",
+      "position": {
+        "x": 180,
+        "y": 391
+      },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"04b21d73-29e6-4f8f-b6c4-743fe6427dac\",\"type\":\"Input\",\"params\":{\"sample_shape\":\"1x84x84\"},\"ports\":[{\"id\":\"b31868e8-f14b-403a-aea8-e0dd0232d648\",\"name\":\"x\"}],\"position\":{\"x\":10,\"y\":0}},{\"id\":\"6fa896a3-7fac-4daf-a821-9154f092ef1e\",\"type\":\"Output\",\"params\":{},\"ports\":[{\"id\":\"00674c39-e685-4233-ae83-6863be7deff4\",\"name\":\"out\"}],\"position\":{\"x\":10,\"y\":1353}},{\"id\":\"1819a7e7-2c50-4ad3-86fc-553ed7ebd928\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":1,\"out_channels\":32,\"kernel_size\":8,\"stride\":4,\"padding\":0,\"dilation\":1,\"groups\":1,\"bias\":true},\"position\":{\"x\":10,\"y\":134}},{\"id\":\"1e148280-edbf-4126-a2dd-3ef45f3c7448\",\"type\":\"ReLU\",\"params\":{},\"position\":{\"x\":10,\"y\":307}},{\"id\":\"4dd8e0ea-25d1-4a6e-9183-8225a7cab61f\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":32,\"out_channels\":64,\"kernel_size\":4,\"stride\":2,\"padding\":0,\"dilation\":1,\"groups\":1,\"bias\":true},\"position\":{\"x\":10,\"y\":404}},{\"id\":\"3f1971d5-2d53-40a1-8544-c0279f190ebd\",\"type\":\"ReLU\",\"params\":{},\"position\":{\"x\":10,\"y\":577}},{\"id\":\"5fb4848c-9e23-4f1f-b50c-84a432bb296f\",\"type\":\"Conv2d\",\"params\":{\"in_channels\":64,\"out_channels\":64,\"kernel_size\":3,\"stride\":1,\"padding\":0,\"dilation\":1,\"groups\":1,\"bias\":true},\"position\":{\"x\":10,\"y\":674}},{\"id\":\"3716bae6-2e91-4c4d-97d9-14dba5e50ceb\",\"type\":\"ReLU\",\"params\":{},\"position\":{\"x\":10,\"y\":847}},{\"id\":\"822d02e7-262f-4f5a-b39d-c4af9fb219ae\",\"type\":\"Flatten\",\"params\":{},\"position\":{\"x\":10,\"y\":944}},{\"id\":\"1adb5db2-ac02-4cea-b35f-783f57790ffd\",\"type\":\"Linear\",\"params\":{\"in_features\":3136,\"out_features\":256},\"position\":{\"x\":10,\"y\":1041}},{\"id\":\"5f59ee00-8f77-47bd-aa10-28d194789616\",\"type\":\"ReLU\",\"params\":{},\"position\":{\"x\":0,\"y\":1181}}],\"edges\":[{\"id\":\"96c3bd90-99e2-4751-bc9f-528d52a30d7d\",\"source\":\"04b21d73-29e6-4f8f-b6c4-743fe6427dac\",\"sourceHandle\":\"b31868e8-f14b-403a-aea8-e0dd0232d648\",\"target\":\"1819a7e7-2c50-4ad3-86fc-553ed7ebd928\",\"targetHandle\":null},{\"id\":\"9883facc-9077-4b6c-96aa-2ab134d0c340\",\"source\":\"1819a7e7-2c50-4ad3-86fc-553ed7ebd928\",\"sourceHandle\":null,\"target\":\"1e148280-edbf-4126-a2dd-3ef45f3c7448\",\"targetHandle\":null},{\"id\":\"e6fc0c9b-5b3d-4e59-9ed5-68af17214fa2\",\"source\":\"1e148280-edbf-4126-a2dd-3ef45f3c7448\",\"sourceHandle\":null,\"target\":\"4dd8e0ea-25d1-4a6e-9183-8225a7cab61f\",\"targetHandle\":null},{\"id\":\"71b2ab5e-1fd5-455f-8639-1378db23a988\",\"source\":\"4dd8e0ea-25d1-4a6e-9183-8225a7cab61f\",\"sourceHandle\":null,\"target\":\"3f1971d5-2d53-40a1-8544-c0279f190ebd\",\"targetHandle\":null},{\"id\":\"97493737-5ff0-455a-9682-cd941ef3998c\",\"source\":\"3f1971d5-2d53-40a1-8544-c0279f190ebd\",\"sourceHandle\":null,\"target\":\"5fb4848c-9e23-4f1f-b50c-84a432bb296f\",\"targetHandle\":null},{\"id\":\"c9086b88-a17b-4df5-9210-2fd8931db878\",\"source\":\"5fb4848c-9e23-4f1f-b50c-84a432bb296f\",\"sourceHandle\":null,\"target\":\"3716bae6-2e91-4c4d-97d9-14dba5e50ceb\",\"targetHandle\":null},{\"id\":\"abea49cf-7d5d-41a3-96b7-cfac3e5142d6\",\"source\":\"3716bae6-2e91-4c4d-97d9-14dba5e50ceb\",\"sourceHandle\":null,\"target\":\"822d02e7-262f-4f5a-b39d-c4af9fb219ae\",\"targetHandle\":null},{\"id\":\"ca846a3f-5fd8-4961-b2db-c7ddd0c100df\",\"source\":\"822d02e7-262f-4f5a-b39d-c4af9fb219ae\",\"sourceHandle\":null,\"target\":\"1adb5db2-ac02-4cea-b35f-783f57790ffd\",\"targetHandle\":null},{\"id\":\"7b3845d3-360d-4d23-b21c-e72514da588b\",\"source\":\"1adb5db2-ac02-4cea-b35f-783f57790ffd\",\"sourceHandle\":null,\"target\":\"5f59ee00-8f77-47bd-aa10-28d194789616\",\"targetHandle\":null},{\"id\":\"8f981a18-1b1e-433d-896b-c8765976bfb9\",\"source\":\"5f59ee00-8f77-47bd-aa10-28d194789616\",\"sourceHandle\":null,\"target\":\"6fa896a3-7fac-4daf-a821-9154f092ef1e\",\"targetHandle\":\"00674c39-e685-4233-ae83-6863be7deff4\"}]}"
+        },
+        "label": "CNN Encoder"
+      }
+    },
+    {
+      "id": "108382f6-ba86-4fe5-8f5e-539fe206cdaa",
+      "type": "SequentialModel",
+      "position": {
+        "x": 181,
+        "y": 553
+      },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"9888fee0-b57b-40ef-abba-96eaf8f64555\",\"type\":\"Input\",\"params\":{\"sample_shape\":\"256\"},\"ports\":[{\"id\":\"9f2e39f1-9c8e-4567-b267-9690e0d4bfe0\",\"name\":\"x\"}],\"position\":{\"x\":10,\"y\":0}},{\"id\":\"1b2a4824-a373-4c80-bc72-4c5666c782b0\",\"type\":\"Output\",\"params\":{},\"ports\":[{\"id\":\"c4e32e5f-0235-4701-8f10-7ca2ea1457fb\",\"name\":\"out\"}],\"position\":{\"x\":10,\"y\":306}},{\"id\":\"5158e936-9055-4d52-85d2-8235aedeede1\",\"type\":\"Linear\",\"params\":{\"in_features\":256,\"out_features\":7},\"position\":{\"x\":0,\"y\":134}}],\"edges\":[{\"id\":\"208e7e3d-c46e-4b98-946f-c605dff88215\",\"source\":\"9888fee0-b57b-40ef-abba-96eaf8f64555\",\"sourceHandle\":\"9f2e39f1-9c8e-4567-b267-9690e0d4bfe0\",\"target\":\"5158e936-9055-4d52-85d2-8235aedeede1\",\"targetHandle\":null},{\"id\":\"ce9c9a84-04d1-4b18-a183-ad92654d9614\",\"source\":\"5158e936-9055-4d52-85d2-8235aedeede1\",\"sourceHandle\":null,\"target\":\"1b2a4824-a373-4c80-bc72-4c5666c782b0\",\"targetHandle\":\"c4e32e5f-0235-4701-8f10-7ca2ea1457fb\"}]}"
+        },
+        "label": "Actor"
+      }
+    },
+    {
+      "id": "b1f653ec-5cf7-470a-8293-716adaafae6f",
+      "type": "SequentialModel",
+      "position": {
+        "x": 181,
+        "y": 715
+      },
+      "data": {
+        "params": {
+          "layers": "{\"version\":2,\"nodes\":[{\"id\":\"7dc78044-973e-42e4-8cea-f76232276f70\",\"type\":\"Input\",\"params\":{\"sample_shape\":\"256\"},\"ports\":[{\"id\":\"3b1fd6cf-2ffa-4233-b809-179348f6d355\",\"name\":\"x\"}],\"position\":{\"x\":10,\"y\":0}},{\"id\":\"6f108820-d640-426b-9a23-f4a5418cac1c\",\"type\":\"Output\",\"params\":{},\"ports\":[{\"id\":\"c61737a2-af79-47af-99a5-19851f4f9f55\",\"name\":\"out\"}],\"position\":{\"x\":10,\"y\":306}},{\"id\":\"d7049899-df7c-4d20-9459-86d050e2e8b3\",\"type\":\"Linear\",\"params\":{\"in_features\":256,\"out_features\":1},\"position\":{\"x\":0,\"y\":134}}],\"edges\":[{\"id\":\"91a5efb0-8c37-44db-9ec8-865974e9c69b\",\"source\":\"7dc78044-973e-42e4-8cea-f76232276f70\",\"sourceHandle\":\"3b1fd6cf-2ffa-4233-b809-179348f6d355\",\"target\":\"d7049899-df7c-4d20-9459-86d050e2e8b3\",\"targetHandle\":null},{\"id\":\"c8fb4d28-acde-45d8-8fad-507ed1c7e99f\",\"source\":\"d7049899-df7c-4d20-9459-86d050e2e8b3\",\"sourceHandle\":null,\"target\":\"6f108820-d640-426b-9a23-f4a5418cac1c\",\"targetHandle\":\"c61737a2-af79-47af-99a5-19851f4f9f55\"}]}"
+        },
+        "label": "Critic"
+      }
+    },
+    {
+      "id": "92c9df10-83bb-48c8-9d21-a9e0dabc5fb2",
+      "type": "Start",
+      "position": {
+        "x": 0,
+        "y": 42
+      },
+      "data": {
+        "params": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "07dd589d-4fb0-4300-ac47-bd64eb8ca6f0",
+      "source": "be30c134-9353-4a41-9dc9-248f336b7d88",
+      "target": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "9ba3b126-5fcc-416f-838d-da3a33ad2340",
+      "source": "b7bb7de4-ea72-4bb2-bb25-daaf8f345950",
+      "target": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "sourceHandle": "ppo",
+      "targetHandle": "ppo"
+    },
+    {
+      "id": "dd41450f-a38f-4b8d-8dff-b7fbd78ee62a",
+      "source": "475a2180-3927-4ad9-96a7-a8b84ebb5f2d",
+      "target": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "sourceHandle": "model",
+      "targetHandle": "encoder"
+    },
+    {
+      "id": "3e60d1f0-bd90-488c-8907-e33d5b1f1de7",
+      "source": "108382f6-ba86-4fe5-8f5e-539fe206cdaa",
+      "target": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "sourceHandle": "model",
+      "targetHandle": "actor"
+    },
+    {
+      "id": "cd5f8efc-4f6c-402a-b549-3360844823d0",
+      "source": "b1f653ec-5cf7-470a-8293-716adaafae6f",
+      "target": "2517dc40-d0f1-4570-b247-ac20faae1b59",
+      "sourceHandle": "model",
+      "targetHandle": "critic"
+    },
+    {
+      "id": "ccbcf5b7-a65e-44aa-ba1b-19613b81af83",
+      "source": "92c9df10-83bb-48c8-9d21-a9e0dabc5fb2",
+      "target": "be30c134-9353-4a41-9dc9-248f336b7d88",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": []
+}

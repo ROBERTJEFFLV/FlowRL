@@ -1,0 +1,60 @@
+/* Matches the shared-plot wrapper used by HistogramPlot and ScatterPlot, so a
+   chart output entry sits in the panel like every other plot in the app. */
+.wrapper {
+  display: inline-block;
+  max-width: 100%;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm);
+}
+
+.title {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-secondary);
+  margin-bottom: var(--sp-1);
+}
+
+.note {
+  font-size: var(--fs-xs);
+  font-style: italic;
+  color: var(--text-muted);
+  margin-bottom: var(--sp-2);
+}
+
+/* Wide charts scroll inside the card rather than widening the panel. */
+.body {
+  overflow-x: auto;
+  max-width: 100%;
+  /* Keep the plot against the card's leading edge; HeatmapPlot's own grid
+     otherwise centres itself in whatever width it is handed. */
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Plain HTML text (not SVG), so it moves onto the type scale rather than
+   keeping a raw px value — these are short axis min/max tags, not prose. */
+.axes {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-top: var(--sp-2);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+
+.axisY {
+  font-style: italic;
+}
+
+.axisX {
+  margin-left: auto;
+}
+
+.unknown {
+  padding: var(--sp-4) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-style: italic;
+  color: var(--text-muted);
+}

@@ -1,0 +1,184 @@
+/* The frame (backdrop, panel, header, footer, primary action) is shared
+   with the other compact form dialog: shared/DialogFrame.module.css. */
+.backdrop {
+  composes: backdrop from '../shared/DialogFrame.module.css';
+}
+
+.dialog {
+  composes: dialog from '../shared/DialogFrame.module.css';
+}
+
+/* The header and the footer stay in view while the body scrolls (#841):
+   with a target picker and a parameter or two, Start was below the fold. */
+.header {
+  composes: header from '../shared/DialogFrame.module.css';
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.close {
+  composes: close from '../shared/DialogFrame.module.css';
+}
+
+.footer {
+  composes: footer from '../shared/DialogFrame.module.css';
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.primary {
+  composes: primary from '../shared/DialogFrame.module.css';
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+
+.pair,
+.rangeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.rangeGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* The shared target picker (#777) sits in `.target` and keeps its own
+   styles: the rules below stop at it, so New sweep renders it exactly as
+   Queue on... does (#841). `display: contents` leaves its parts as items
+   of `.body`, spaced by its gap as before. The exclusion sits in
+   `:where()`, which adds no specificity, so `.check` and the other rules
+   below still override these as before. */
+.target {
+  display: contents;
+}
+
+.body label:where(:not(.target *)),
+.domain legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.body input:where(:not(.target *)),
+.body select:where(:not(.target *)),
+.body textarea:where(:not(.target *)) {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--h-control-sm);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: var(--fw-normal);
+}
+
+.body textarea {
+  resize: vertical;
+}
+
+.domain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.domains {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* A row that wraps: the parameter takes what is left, and on a narrow dialog
+   Domain and Remove move under it. A grid gave Remove the Domain column
+   whenever a bool or select param had no Domain, stretching it. */
+.domainHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: flex-end;
+}
+
+.paramSelect {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.mode {
+  flex: 0 1 9rem;
+}
+
+.remove,
+.add {
+  flex: 0 0 auto;
+  min-height: var(--h-control-sm);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.check {
+  flex-direction: row !important;
+  align-items: center;
+  color: var(--text-secondary) !important;
+}
+
+.check input {
+  width: auto;
+  min-height: auto;
+}
+
+.preview,
+.warning,
+.error,
+.muted {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.preview {
+  color: var(--status-success);
+}
+
+.warning {
+  color: var(--status-warning);
+}
+
+.error {
+  color: var(--status-error);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+@media (max-width: 859px) {
+  .pair,
+  .rangeGrid {
+    grid-template-columns: 1fr;
+  }
+}

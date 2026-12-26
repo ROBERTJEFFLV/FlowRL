@@ -1,0 +1,692 @@
+/* ── Node container base ── */
+.node {
+  position: relative;
+  background: var(--surface-raised);
+  border-radius: var(--radius-lg);
+  min-width: 160px;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  /* Dynamic border is injected via --border-color custom property */
+  border: 1px solid var(--border-color, var(--border-base));
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+/* ── Bypassed / muted (core#128) ──
+   Faded and struck through so a muted node reads as "still here, not running"
+   at a glance, without being mistaken for a disabled control: the card stays
+   fully clickable, because selecting it is how you un-mute it. The opacity
+   sits on the card only — handles keep their own so edges into and out of a
+   bypassed node stay grabbable. */
+.bypassed {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+
+.bypassed .headerLabel {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.bypassed .portLabel {
+  text-decoration: line-through;
+}
+
+.bypassed .portHandle {
+  opacity: 1 !important;
+}
+
+.bypassBadge {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: 0.08em;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  /* Deliberately lighter-weight than --surface-scrim (a full modal backdrop) —
+     just enough to keep the badge legible over any header hue. */
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* "Needs a pack" chip in the header — the bypass badge's metrics, in the
+   warning pair check-contrast.mjs already measures rather than that badge's
+   literal scrim. Sized by its text, so 'PACK' and the shorter zh-TW '需套件'
+   both fit; the button resets keep it looking like the chip it is. */
+.packBadge {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: 0.08em;
+  padding: 0 var(--sp-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--warning-wash);
+  color: var(--status-warning);
+  font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.packBadge:hover {
+  background: var(--status-warning);
+  color: var(--surface-raised);
+}
+
+.packBadge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--sp-1);
+}
+
+/* ── Hover tooltip ── */
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  z-index: 300;
+  pointer-events: none;
+}
+
+.tooltipTitle {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  color: var(--text-primary);
+  margin-bottom: var(--sp-2);
+}
+
+.tooltipDesc {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: var(--lh-normal);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ── Header ── */
+.header {
+  /* Dynamic: background set via inline style — a tint of the category hue
+     mixed into --surface-raised (see BaseNode.tsx), not the raw hue. */
+  /* 4px above and below, not 8 (phase 5). */
+  padding: var(--sp-2) var(--sp-4);
+  /* card radius (--radius-lg) minus the 1px card border, so the header's
+     top corners nest flush inside it. */
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.headerLabel {
+  /* Inherits var(--text-primary) from .node — 9.2:1-11.7:1 on every
+     category's tinted header fill (was raw-hue-background + unconditional
+     #eeeeee, 1.85:1-2.69:1 on twelve of fourteen categories). */
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerCategory {
+  /* NOT the category hue. Drawing the hue on an 18% tint of that same hue
+     caps out near 4:1 for every hue and every tint strength — it is
+     unreadable by construction, not by tuning. The category stays
+     identifiable through the accent bar (a graphic, 3:1) while the label
+     itself is ordinary text and gets the text bar. Worst case across all
+     fourteen categories: 5.11:1.
+     Before that it was opacity: 0.65 over the title colour, at 1.47-1.78:1. */
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-tight);
+  background: transparent;
+  padding: var(--sp-1) 0;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Ports area ── */
+.portsArea {
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
+}
+
+/* ── Port row ── */
+/* The vertical padding is sized by the dot, not by the label: at
+   --handle-size 20px a 4px pad left only 4px of clear space between one
+   port's dot and the next one's, which is exactly the miss-the-target
+   problem the bigger dot was meant to fix. 8px put the row pitch at ~32px;
+   phase 5 took it to --sp-port-row (6px): a ~28px pitch, 11px between the
+   17px dots and 8px between their 20px press rings. 4px would leave the
+   rings 3-4px apart. */
+.portRowInput {
+  position: relative;
+  padding: var(--sp-port-row) var(--sp-4) var(--sp-port-row) var(--sp-5);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.portRowOutput {
+  position: relative;
+  padding: var(--sp-port-row) var(--sp-5) var(--sp-port-row) var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.portLabel {
+  /* Dynamic: color set via inline style (getPortColor) */
+  font-size: var(--fs-sm);
+  /* Was line-height: 1 — the tightest value CSS allows, on every port name
+     of every node. */
+  line-height: var(--lh-tight);
+}
+
+.portOptional {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+
+/* ── Port handle base ── */
+/* Note: background is injected inline because it depends on data_type. */
+.portHandle {
+  width: var(--handle-size) !important;
+  height: var(--handle-size) !important;
+  border: 2px solid var(--surface-raised) !important;
+  border-radius: 50% !important;
+  cursor: crosshair !important;
+}
+
+/* Half the dot hangs outside the card edge (the extra 0.5px keeps the old
+   hairline overhang), so its size and its offset stay tied to one token. */
+.portHandleInput {
+  left: calc(var(--handle-size) / -2 - 0.5px) !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+.portHandleOutput {
+  right: calc(var(--handle-size) / -2 - 0.5px) !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+/* ── Divider ── */
+.divider {
+  height: 1px;
+  background: var(--border-base);
+  margin: var(--sp-2) 0;
+}
+
+/* ── Params section ── */
+.paramsSection {
+  border-top: 1px solid var(--border-base);
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.paramRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+}
+
+.paramName {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--text-muted);
+}
+
+/* Holds the value and, when it needs one, its "needs pack" marker — so the
+   value keeps its own ellipsis and the marker is never what gets truncated. */
+.paramValueCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.paramValue {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--text-secondary);
+  font-family: monospace;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The value is there and readable; this only says it will not load yet. */
+.paramNeedsPack {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-pill);
+  background: var(--warning-wash);
+  color: var(--status-warning);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── CODE param preview (core#131) ── */
+.codePreview {
+  margin: var(--sp-2) 0 var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--accent-deep);
+  border-radius: var(--radius-sm);
+  /* Darkening wash over the card, not a flat surface fill — no token covers
+     this (distinct role from the modal-level --surface-scrim). */
+  background: rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.codePreviewLine {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-xs);
+  /* Single line per row (overflow hidden + ellipsis) — tight leading reads
+     fine since it can never wrap. */
+  line-height: var(--lh-tight);
+  color: var(--text-secondary);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.codePreviewMore {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-tight);
+  color: var(--text-muted);
+  padding-top: var(--sp-1);
+}
+
+.codePreviewEmpty {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--text-muted);
+  font-style: italic;
+  padding: var(--sp-2) 0;
+}
+
+/* ── SequentialModel layer summary (opens the layers editor) ── */
+.layersSection {
+  border-top: 1px solid var(--border-base);
+  padding: var(--sp-3) var(--sp-4);
+  text-align: center;
+}
+
+.layersRow {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.layersCount {
+  color: var(--status-error);
+  font-weight: var(--fw-semibold);
+}
+
+.layersHint {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+  color: var(--text-muted);
+  margin-top: var(--sp-1);
+}
+
+/* ── Status footer base ── */
+.statusFooter {
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  border-top: 1px solid var(--border-base);
+}
+
+.statusError {
+  color: var(--status-error);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusRunning {
+  color: var(--status-running);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.statusRunningDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-running);
+  animation: pulse 1s infinite;
+}
+
+/* Running footer of a node that writes text (#486): its latest lines, in
+   place of the dot and "Running...". The amber border still says the node is
+   running, so the text is in the secondary text colour, not the status one. */
+.statusStreaming {
+  color: var(--text-secondary);
+  line-height: var(--lh-snug);
+  text-align: left;
+  /* The extra leading of --lh-snug over the footer's --lh-tight, taken back
+     out of the padding: one line of text stands exactly as tall as
+     "Running..." did, so the card does not move when the first text arrives.
+     In em, so it holds at every font size. */
+  padding-block: calc(var(--sp-2) - 0.5em * (var(--lh-snug) - var(--lh-tight)));
+  /* The card keeps the width its ports and params gave it. A React Flow node
+     is shrink-to-fit, so without this the whole answer on one line would set
+     the card's width. */
+  contain: inline-size;
+}
+
+/* At most three lines, newest at the bottom. line-clamp keeps the head, and a
+   character count cannot know where CJK and Latin lines break, so the column
+   is anchored at its end and the older lines clip off the top. */
+.streamingText {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(3em * var(--lh-snug));
+  overflow: hidden;
+}
+
+/* Newlines show, and a long unbroken token wraps instead of overflowing. */
+.streamingText > span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* "Running..." for a screen reader while the streamed text takes its place on
+   screen. Off screen rather than `display: none`, which assistive tech
+   ignores. The same rule set as `.srOnly` in SourceControl.module.css and
+   PackCenterModal.module.css. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.statusCompleted {
+  color: var(--status-completed);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.downloadBtn {
+  /* --success-wash exists but is paired with --status-success (a slightly
+     different green than --status-completed); this button sits inside the
+     .statusCompleted footer and stays hue-matched to that sibling text
+     instead, so the wash is hand-derived from --status-completed's own
+     rgb() rather than switching tokens. */
+  background: rgba(76, 175, 80, 0.18);
+  border: 1px solid var(--status-completed);
+  border-radius: var(--radius-sm);
+  color: var(--status-completed);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  padding: var(--sp-1) var(--sp-3);
+  cursor: pointer;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.downloadBtn:hover:not(:disabled) {
+  background: rgba(76, 175, 80, 0.28);
+  color: var(--text-primary);
+}
+
+.downloadBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.statusCached {
+  color: var(--status-cached);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.statusCachedDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-cached);
+}
+
+.statusSkipped {
+  color: var(--status-skipped);
+  text-align: center;
+}
+
+/* ── Progress bar (training) ── */
+.progressContainer {
+  width: 100%;
+}
+
+.progressInfo {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-tight);
+  margin-bottom: var(--sp-2);
+  color: var(--status-running);
+}
+
+.progressBarTrack {
+  width: 100%;
+  height: 4px;
+  background: var(--border-base);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progressBarFill {
+  height: 100%;
+  background: var(--status-running);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* ── Port connection-drag highlighting ── */
+.portCompatible {
+  /* Hue matches --status-completed's rgb() exactly. --glow-running and
+     --glow-accent exist as premade glow shadows but neither is green;
+     --success-wash is green but at 0.14 alpha, too weak for this ring.
+     Kept as a hand-tuned literal, hue-matched to the border below. */
+  box-shadow: 0 0 6px 2px rgba(76, 175, 80, 0.6);
+  border-color: var(--status-completed) !important;
+}
+
+.portIncompatible {
+  opacity: 0.3;
+}
+
+/* Origin handle of an in-progress edge-reconnect drag — red ring + glow
+   warning that dropping on empty space deletes the edge. Applied INSTEAD of
+   portCompatible/portIncompatible on that handle (the origin may also
+   qualify as a compatible drop target), so it always wins there while the
+   green compat glow stays on the other candidate handles. */
+.portDetaching {
+  border-color: var(--status-error) !important;
+  /* rgb(255,107,99) is --status-error's own rgb() — --danger-wash exists but
+     at 0.14 alpha, too weak for this warning ring; hand-tuned alpha keeps
+     the ring's original strength while matching the token's hue exactly. */
+  box-shadow: 0 0 0 3px rgba(255, 107, 99, 0.3), 0 0 10px 2px rgba(255, 107, 99, 0.45) !important;
+}
+
+/* ── Pulse animation (re-declared here so it is self-contained) ── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* ── Trigger target handle (top-left, hidden until dragging from Start) ── */
+.triggerHandle {
+  /* Normally invisible and non-interactive */
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  opacity: 0;
+  pointer-events: none;
+  top: 0 !important;
+  left: -6px !important;
+  transform: rotate(45deg) !important;
+  border-radius: 2px !important;
+  transition: all var(--transition-fast);
+}
+
+/* This handle exists on every node but is 0x0 and invisible until a trigger
+   drag starts, while React Flow still marks it connectable (pointer-events:
+   all). The global press ring in App.css would therefore park an invisible
+   28px hotspot on every node's top-left corner and swallow drags there, so
+   the ring is withheld until the diamond is actually on screen. */
+.triggerHandle::before {
+  display: none;
+}
+
+.triggerHandleActive::before,
+.triggerHandleDetaching::before {
+  display: block;
+}
+
+.triggerHandleActive {
+  /* Visible when user drags from Start trigger. var(--flow-trigger) is the app's
+     recurring "trigger / control-flow" green (Start node, entry-point
+     marker) — a deliberately different hue from --status-completed's green,
+     and tokens.css has no dedicated trigger-flow colour yet (see migration
+     report). */
+  width: var(--handle-size-trigger) !important;
+  height: var(--handle-size-trigger) !important;
+  min-width: var(--handle-size-trigger) !important;
+  min-height: var(--handle-size-trigger) !important;
+  background: var(--flow-trigger) !important;
+  border: 2px solid var(--text-primary) !important;
+  opacity: 1;
+  pointer-events: all;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+}
+
+/* Red variant of the trigger diamond while its edge is being detached —
+   mirrors .triggerHandleActive geometry with a warning red border/glow and a
+   dark fill. Declared AFTER .triggerHandleActive so it wins the cascade when
+   both apply (during a trigger reconnect every node shows the green diamond;
+   the originally-connected one must show red instead). */
+.triggerHandleDetaching {
+  width: var(--handle-size-trigger) !important;
+  height: var(--handle-size-trigger) !important;
+  min-width: var(--handle-size-trigger) !important;
+  min-height: var(--handle-size-trigger) !important;
+  background: var(--surface-raised) !important;
+  border: 2px solid var(--status-error) !important;
+  opacity: 1;
+  pointer-events: all;
+  /* rgb(255,107,99) is --status-error's own rgb() — see .portDetaching. */
+  box-shadow: 0 0 8px rgba(255, 107, 99, 0.6);
+}
+
+/* ── Node glow when it is a valid trigger drop target ── */
+/* The trigger outlines from here down are !important: App.css takes the
+   outline off a selected card (`.react-flow__node.selected > div`, more
+   specific than one class), which hid them on the card just clicked (#619). */
+.triggerDropTarget {
+  outline: 2px solid rgba(34, 197, 94, 0.6) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.25), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Entry point marker — applied when node is a trigger target (connected from Start) */
+.entryPoint {
+  outline: 2px solid var(--flow-trigger) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.18), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.entryPoint::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 18px;
+  height: 18px;
+  background-color: var(--flow-trigger);
+  border-radius: 50%;
+  border: 2px solid var(--surface-canvas);
+  background-image: url("./flag-icon.svg");
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  background-position: center;
+  color: var(--text-primary);
+  z-index: 10;
+}
+
+/* The card a trigger wire is being pulled off (#619): the entry-point marker
+   turns red. The red diamond alone is a few pixels at the zoom a fitted graph
+   opens at, among the green ones every card shows during a trigger drag. On
+   the card, not on the wire, which would read red over the card bodies where
+   a drop connects it (#579). Declared after .triggerDropTarget and
+   .entryPoint so it wins over both; the shadow is !important to beat
+   .triggerDropTarget's and the card's inline one. rgb(255,107,99) is
+   --status-error's own rgb() — see .portDetaching. */
+.entryPointDetaching {
+  outline: 3px solid var(--status-error) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(255, 107, 99, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+.entryPointDetaching::before {
+  background-color: var(--status-error);
+}

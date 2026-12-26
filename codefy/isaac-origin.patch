@@ -1,0 +1,33 @@
+--- a/backend/app/nodes/utility/sequential_node.py
++++ b/backend/app/nodes/utility/sequential_node.py
+@@ -245,6 +245,10 @@
+     ) -> dict[str, Any]:
+         resumed = self._weights_are_persisted(context, params)
+         model = self.get_or_build_module(context, params)
++        # Local FlowRL change (2026-12-26): rebuild this model in a Lab process.
++        import os
++        if os.getenv("FLOWRL_ORIGIN_TAGS") == "1":
++            model._flowrl_layers = params.get("layers")
+ 
+         total = sum(p.numel() for p in model.parameters())
+         layer_count = len(model.layers)
+--- a/backend/app/nodes/utility/python_script_node.py
++++ b/backend/app/nodes/utility/python_script_node.py
+@@ -648,7 +648,16 @@
+         # statements on its way to being reported.
+         validate_script_source(code)
+         raw, captured = self._invoke(code, inputs, params, context=context)
+-        return self._shape_outputs(raw, params, captured)
++        outputs = self._shape_outputs(raw, params, captured)
++        # Local FlowRL change (2026-12-26): remember the validated factory
++        # of an unconnected PythonScript. Never pickle functions or globals.
++        import os
++        import types
++        if os.getenv("FLOWRL_ORIGIN_TAGS") == "1" and not any(v is not None for v in inputs.values()):
++            for key, result in outputs.items():
++                if isinstance(result, types.FunctionType) and result.__module__ == "codefyui_script":
++                    result._flowrl_factory = (key, dict(params))
++        return outputs
+ 
+     def _invoke(
+         self,

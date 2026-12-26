@@ -1,0 +1,120 @@
+{
+  "name": "Confusion matrix as a heatmap",
+  "description": "True against predicted, 45 iris rows",
+  "gallery": { "main_tag": "courses", "tags": ["tabular", "confusion-matrix", "iris"], "order": 630 },
+  "nodes": [
+    {
+      "id": "start-1",
+      "type": "Start",
+      "position": { "x": -260, "y": 60 },
+      "data": { "params": {} }
+    },
+    {
+      "id": "csv",
+      "type": "CSVReader",
+      "position": { "x": 0, "y": 0 },
+      "data": {
+        "params": {
+          "path": "data/samples/iris.csv",
+          "target_column": "species",
+          "include_columns": "",
+          "skip_header": true
+        }
+      }
+    },
+    {
+      "id": "split",
+      "type": "TrainTestSplit",
+      "position": { "x": 300, "y": 0 },
+      "data": {
+        "params": { "test_size": 0.3, "seed": 42, "stratify": true }
+      }
+    },
+    {
+      "id": "tree",
+      "type": "DecisionTreeClassifier",
+      "position": { "x": 600, "y": 0 },
+      "data": {
+        "params": { "max_depth": 3, "criterion": "gini", "random_state": 42 }
+      }
+    },
+    {
+      "id": "cm",
+      "type": "stats:Stats-ConfusionMatrix",
+      "position": { "x": 900, "y": 0 },
+      "data": {
+        "params": {
+          "normalize": "none",
+          "class_names": "",
+          "title": "Iris - decision tree, held-out 30%"
+        }
+      }
+    },
+    {
+      "id": "view",
+      "type": "stats:Stats-TableView",
+      "position": { "x": 1220, "y": 120 },
+      "data": {
+        "params": { "max_rows": 10, "precision": 0, "title": "Counts (rows = true, columns = predicted)" }
+      }
+    },
+    {
+      "id": "note-overview",
+      "type": "note",
+      "position": { "x": -680, "y": 60 },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "An accuracy says how often the model is right; a confusion matrix says what it is wrong about. The tree is fitted on 105 rows of iris and scored on the 45 it never saw: 44 land on the diagonal, and the single miss is a versicolor called virginica -- the two species that overlap in this dataset. Rows are the true class, columns the predicted one. The node draws the heatmap itself, and the counts are printed beside it. Set normalize to true to read per-class recall off the diagonal instead of counts.\n\n準確率只講對了多少，混淆矩陣才講錯在哪裡。這棵樹用 iris 的 105 列訓練，再對沒看過的 45 列評分：44 列落在對角線上，唯一一次失誤是把 versicolor 判成 virginica - 這兩個品種在這份資料裡本來就有重疊。列是真實類別，行是預測類別。熱圖由節點自己畫出來，計數則印在旁邊。把 normalize 改成 true，對角線上讀到的就從計數變成每一類的召回率。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "start-1",
+        "boundOffset": { "x": -420, "y": 0 },
+        "noteWidth": 360
+      }
+    },
+    {
+      "id": "note-split",
+      "type": "note",
+      "position": { "x": 260, "y": -390 },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "stratify keeps each class's share, so the held-out 30% is exactly 15 setosa, 15 versicolor and 15 virginica and a single row of the matrix is worth reading on its own. seed 42 fixes which rows those are, so the matrix is the same on every run.\n\nstratify 會維持各類別的比例，所以保留的 30% 剛好是 15 筆 setosa、15 筆 versicolor、15 筆 virginica，矩陣裡單獨一列才值得看。seed 42 固定了是哪些列，所以每次跑出來的矩陣都一樣。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "split",
+        "boundOffset": { "x": -40, "y": -390 },
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "note-cm",
+      "type": "note",
+      "position": { "x": 900, "y": -400 },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "The node also hands out accuracy, 0.9778 here, on a port nothing in this graph reads: connect a Print to it when the single number is what you want. class_names is empty, so the classes are every one seen in either input, sorted.\n\n這個節點還會從一個埠輸出 accuracy，這裡是 0.9778，只是這張圖沒有接走它：想要那個單一數字，接一個 Print 就好。class_names 留空，類別就是兩邊輸入裡出現過的全部，依序排好。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "cm",
+        "boundOffset": { "x": 0, "y": -400 },
+        "noteWidth": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "trig",
+      "source": "start-1",
+      "target": "csv",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    { "id": "s_f", "source": "csv", "target": "split", "sourceHandle": "tensor", "targetHandle": "features" },
+    { "id": "s_l", "source": "csv", "target": "split", "sourceHandle": "labels", "targetHandle": "labels" },
+    { "id": "t_x", "source": "split", "target": "tree", "sourceHandle": "x_train", "targetHandle": "x_train" },
+    { "id": "t_y", "source": "split", "target": "tree", "sourceHandle": "y_train", "targetHandle": "y_train" },
+    { "id": "t_q", "source": "split", "target": "tree", "sourceHandle": "x_test", "targetHandle": "x_query" },
+    { "id": "m_p", "source": "tree", "target": "cm", "sourceHandle": "predictions", "targetHandle": "predictions" },
+    { "id": "m_l", "source": "split", "target": "cm", "sourceHandle": "y_test", "targetHandle": "labels" },
+    { "id": "v_t", "source": "cm", "target": "view", "sourceHandle": "matrix", "targetHandle": "table" },
+    { "id": "v_c", "source": "cm", "target": "view", "sourceHandle": "columns", "targetHandle": "columns" },
+    { "id": "v_r", "source": "cm", "target": "view", "sourceHandle": "row_labels", "targetHandle": "row_labels" }
+  ]
+}

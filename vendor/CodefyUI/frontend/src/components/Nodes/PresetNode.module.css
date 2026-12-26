@@ -1,0 +1,153 @@
+/* PresetNode.module.css */
+
+.node {
+  background: var(--surface-raised);
+  border-radius: var(--radius-lg);
+  min-width: 180px;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+/* Gold gradient header — PresetNode's own fixed brand treatment, not a
+   category hue, so it is not part of the mixColor/--surface-raised tint fix
+   applied to BaseNode's headers. Dark-on-gold text below is its own
+   contrast pair and is not part of the dark-surface token system. */
+.header {
+  background: linear-gradient(135deg, #B8860B, #D4A017, #C5941A);
+  /* 4px above and below, as BaseNode's (phase 5). */
+  padding: var(--sp-2) var(--sp-4);
+  /* card radius (--radius-lg) minus the 1px card border, so it nests flush. */
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.headerLabel {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1a1a1a;
+}
+
+.headerBadge {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-tight);
+  background: rgba(0, 0, 0, 0.3);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--text-primary);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.05em;
+}
+
+/* Ports area */
+.portsArea {
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
+}
+
+/* Vertical padding matches BaseNode's port rows — see the comment there for
+   why the dot, not the label, sets it. */
+.inputRow {
+  position: relative;
+  padding: var(--sp-port-row) var(--sp-4) var(--sp-port-row) var(--sp-5);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.outputRow {
+  position: relative;
+  padding: var(--sp-port-row) var(--sp-5) var(--sp-port-row) var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.portLabel {
+  font-size: var(--fs-sm);
+  /* Was line-height: 1 — same bug as BaseNode's .portLabel. */
+  line-height: var(--lh-tight);
+}
+
+.portDivider {
+  height: 1px;
+  background: var(--border-base);
+  margin: var(--sp-2) 0;
+}
+
+/* Footer: node count hint */
+.footer {
+  border-top: 1px solid var(--border-base);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--text-muted);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.footerCount {
+  color: var(--status-preset);
+}
+
+/* Status sections */
+.statusBase {
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  border-top: 1px solid var(--border-base);
+}
+
+.statusError {
+  color: var(--status-error);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusRunning {
+  color: var(--status-running);
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.statusRunningDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-running);
+  animation: pulse 1s infinite;
+}
+
+.statusCompleted {
+  color: var(--status-completed);
+  text-align: center;
+}
+
+.statusCached {
+  color: var(--status-cached);
+  text-align: center;
+}
+
+.statusSkipped {
+  color: var(--status-skipped);
+  text-align: center;
+}

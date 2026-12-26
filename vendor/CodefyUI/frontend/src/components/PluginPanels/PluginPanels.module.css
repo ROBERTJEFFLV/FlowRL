@@ -1,0 +1,67 @@
+/* PluginPanels.module.css — host chrome around plugin-owned elements.
+ *
+ * These rules style the CONTAINER only. What a plugin renders inside is its
+ * own; the host deliberately sets no colours, fonts or resets on the panel
+ * element's children, so a plugin's stylesheet is never fighting ours. */
+
+/* ── bottom dock ─────────────────────────────────────────────────────────── */
+
+.dockBody {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* ── right dock ──────────────────────────────────────────────────────────── */
+
+.rightColumn {
+  width: 300px;
+  flex-shrink: 0;
+  background: var(--surface-panel);
+  border-left: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--border-base);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.icon {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+  color: var(--accent-dim);
+}
+
+.sectionTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionBody {
+  padding: var(--sp-3) var(--sp-4);
+  overflow: auto;
+  min-height: 0;
+}

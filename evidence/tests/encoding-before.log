@@ -1,0 +1,40 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________________ test_window_ppo_contract ___________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-27/test_window_ppo_contract0')
+visual = None
+
+    def test_window_ppo_contract(tmp_path, visual):
+        cfg = config(tmp_path)
+        nets = networks()
+        before = [next(m.parameters()).clone() for m in nets.values()]
+        report = run(cfg, **nets)
+        assert report["distribution"] == "Categorical"
+        assert report["history"][0]["ratio_error"] < 1e-4
+        assert report["history"][0]["truncated"] == 2
+        assert report["history"][0]["reward"] == pytest.approx(30 / 255)
+        assert report["bindings"]["image"]["consumer"] == "actor+critic"
+>       assert report["bindings"]["image"]["encoder_dtype"] == "torch.float32"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'encoder_dtype'
+
+tests/test_external.py:106: KeyError
+_________________ test_encoder_input_matches_image_diagnostics _________________
+
+    def test_encoder_input_matches_image_diagnostics():
+>       from flowrl.models import encoder_input
+E       ImportError: cannot import name 'encoder_input' from 'flowrl.models' (/home/rob/RL_platform/FlowRL-cu128/flowrl/models.py)
+
+tests/test_external.py:127: ImportError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:1061
+tests/test_external.py::test_window_ppo_contract
+  /home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:1061: UserWarning: Can't initialize NVML
+    raw_cnt = _raw_device_count_nvml()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_external.py::test_window_ppo_contract - KeyError: 'encoder_...
+FAILED tests/test_external.py::test_encoder_input_matches_image_diagnostics
+2 failed, 9 deselected, 2 warnings in 1.57s

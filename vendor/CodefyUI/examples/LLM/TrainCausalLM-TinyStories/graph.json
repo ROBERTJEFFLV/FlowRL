@@ -1,0 +1,530 @@
+{
+  "name": "Pretrain an LM on TinyStories",
+  "description": "From random weights to a short story",
+  "gallery": { "main_tag": "llm", "tags": ["nlp", "pretraining", "transformer"], "order": 10 },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "Start",
+      "position": {
+        "x": -360,
+        "y": 560
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "ds-train",
+      "type": "TextCorpusDataset",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "source": "huggingface",
+          "dataset_name": "roneneldan/TinyStories",
+          "subset": "",
+          "split": "train",
+          "text_column": "text",
+          "split_lines": false,
+          "max_rows": 0
+        }
+      }
+    },
+    {
+      "id": "tok",
+      "type": "LMTokenizer",
+      "position": {
+        "x": 0,
+        "y": 560
+      },
+      "data": {
+        "params": {
+          "encoding": "gpt2"
+        }
+      }
+    },
+    {
+      "id": "ds-val",
+      "type": "TextCorpusDataset",
+      "position": {
+        "x": 0,
+        "y": 760
+      },
+      "data": {
+        "params": {
+          "source": "huggingface",
+          "dataset_name": "roneneldan/TinyStories",
+          "subset": "",
+          "split": "validation",
+          "text_column": "text",
+          "split_lines": false,
+          "max_rows": 0
+        }
+      }
+    },
+    {
+      "id": "model",
+      "type": "CausalLMModel",
+      "position": {
+        "x": 0,
+        "y": 1320
+      },
+      "data": {
+        "params": {
+          "vocab_size": 50257,
+          "d_model": 1024,
+          "n_layers": 12,
+          "n_heads": 16,
+          "d_ff": 4096,
+          "max_seq_len": 1024,
+          "tie_embeddings": true,
+          "positional": "learned",
+          "norm": "layernorm",
+          "activation": "gelu",
+          "dropout": 0.0,
+          "gradient_checkpointing": false,
+          "init_std": 0.02,
+          "seed": 0
+        }
+      }
+    },
+    {
+      "id": "pack-train",
+      "type": "LMTokenizedDataset",
+      "position": {
+        "x": 360,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "seq_len": 1024,
+          "append_eos": true,
+          "max_tokens": 20000000,
+          "cache": true,
+          "cache_dir": ""
+        }
+      }
+    },
+    {
+      "id": "pack-val",
+      "type": "LMTokenizedDataset",
+      "position": {
+        "x": 360,
+        "y": 760
+      },
+      "data": {
+        "params": {
+          "seq_len": 1024,
+          "append_eos": true,
+          "max_tokens": 2000000,
+          "cache": true,
+          "cache_dir": ""
+        }
+      }
+    },
+    {
+      "id": "opt",
+      "type": "Optimizer",
+      "position": {
+        "x": 360,
+        "y": 1320
+      },
+      "data": {
+        "params": {
+          "type": "AdamW",
+          "lr": 0.0003,
+          "weight_decay": 0.1,
+          "betas": "0.9, 0.95",
+          "eps": 1e-08,
+          "amsgrad": false
+        }
+      }
+    },
+    {
+      "id": "dl-train",
+      "type": "DataLoader",
+      "position": {
+        "x": 720,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "batch_size": 8,
+          "shuffle": true,
+          "num_workers": 0,
+          "pin_memory": true,
+          "drop_last": true,
+          "persistent_workers": false,
+          "prefetch_factor": 2
+        }
+      }
+    },
+    {
+      "id": "loss",
+      "type": "LMCrossEntropyLoss",
+      "position": {
+        "x": 720,
+        "y": 1320
+      },
+      "data": {
+        "params": {
+          "ignore_index": -100,
+          "label_smoothing": 0.0
+        }
+      }
+    },
+    {
+      "id": "train",
+      "type": "TrainingLoop",
+      "position": {
+        "x": 1080,
+        "y": 400
+      },
+      "data": {
+        "params": {
+          "epochs": 1,
+          "device": "auto",
+          "early_stopping_patience": 0,
+          "monitor": "val_loss",
+          "checkpoint_every": 0,
+          "grad_clip_norm": 1.0,
+          "batch_metrics": true,
+          "precision": "bf16",
+          "accumulate_steps": 4,
+          "max_steps": 0,
+          "log_interval": 10,
+          "deterministic": false,
+          "tensorboard": false
+        }
+      }
+    },
+    {
+      "id": "ppl",
+      "type": "PerplexityEvaluate",
+      "position": {
+        "x": 1440,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "batch_size": 8,
+          "max_batches": 0,
+          "device": "auto",
+          "precision": "bf16"
+        }
+      }
+    },
+    {
+      "id": "gen",
+      "type": "TextGenerate",
+      "position": {
+        "x": 1440,
+        "y": 460
+      },
+      "data": {
+        "params": {
+          "prompt": "Once upon a time",
+          "max_new_tokens": 200,
+          "temperature": 0.8,
+          "top_k": 50,
+          "top_p": 0.95,
+          "seed": 1234,
+          "device": "auto"
+        }
+      }
+    },
+    {
+      "id": "ckpt",
+      "type": "CheckpointSaver",
+      "position": {
+        "x": 1440,
+        "y": 980
+      },
+      "data": {
+        "params": {
+          "path": "tinystories-lm/causal_lm_204m.pt",
+          "epoch": 1
+        }
+      }
+    },
+    {
+      "id": "viz",
+      "type": "Visualize",
+      "position": {
+        "x": 1440,
+        "y": 1400
+      },
+      "data": {
+        "params": {
+          "title": "TinyStories LM training loss",
+          "plot_type": "line"
+        }
+      }
+    },
+    {
+      "id": "out-perplexity",
+      "type": "GraphOutput",
+      "position": {
+        "x": 1800,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "name": "perplexity",
+          "description": "Validation perplexity on the held-out TinyStories split, lower is better."
+        }
+      }
+    },
+    {
+      "id": "out-sample",
+      "type": "GraphOutput",
+      "position": {
+        "x": 1800,
+        "y": 460
+      },
+      "data": {
+        "params": {
+          "name": "sample",
+          "description": "Text the trained model wrote when asked to continue 'Once upon a time'."
+        }
+      }
+    },
+    {
+      "id": "note-overview",
+      "type": "note",
+      "position": {
+        "x": -780,
+        "y": 560
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "Pretraining from scratch, not fine-tuning: the weights start random and the only thing this graph is given is text. TinyStories is short children's stories in a small vocabulary, which is what lets a 204M-parameter decoder write readable English after a single pass.\nOne epoch is 2,441 micro-batches at bf16, about 610 optimizer steps -- under an hour on the 16 GB GPU it requires, because the corpus is capped at 20M tokens. The first run downloads the corpus.\nAfterwards read the two graph outputs: perplexity on the held-out split, lower being better, and the story the model wrote from \"Once upon a time\". README.md has the recipe, the budgets and the memory levers.\n\n這是從零開始的預訓練，不是微調：權重一開始是隨機的，這張圖唯一拿到的東西就是文字。TinyStories 是用小字彙寫成的短篇童話，所以 204M 參數的 decoder 只跑一輪就能寫出看得懂的英文。\n一個 epoch 是 2,441 個 micro-batch（bf16），約 610 次 optimizer 更新；在它需要的 16 GB GPU 上不到一小時，因為語料被限制在 2,000 萬個 token。第一次執行會下載語料。\n跑完看兩個 graph output：保留分割上的 perplexity（越低越好），以及模型從 \"Once upon a time\" 續寫的故事。配方、預算與記憶體調整方式都在旁邊的 README.md。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "start",
+        "boundOffset": {
+          "x": -420,
+          "y": 0
+        },
+        "noteWidth": 360
+      }
+    },
+    {
+      "id": "note-pack-train",
+      "type": "note",
+      "position": {
+        "x": 360,
+        "y": -330
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "max_tokens is the whole run-length control: 20,000,000 tokens cut into 1,024-token blocks is what makes one epoch under an hour. Raise it to train longer on the same corpus; the loss is still falling when the budget runs out.\n\nmax_tokens 是控制整趟執行長度的參數：2,000 萬個 token 切成 1,024 個 token 一塊，才讓一個 epoch 不到一小時。想在同一份語料上訓練更久就把它調大；預算用完時損失其實還在下降。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "pack-train",
+        "boundOffset": {
+          "x": 0,
+          "y": -330
+        },
+        "noteWidth": 300
+      }
+    },
+    {
+      "id": "note-gen",
+      "type": "note",
+      "position": {
+        "x": 1680,
+        "y": 840
+      },
+      "data": {
+        "noteKind": "text",
+        "noteContent": "The sample is drawn, not computed: temperature, top_k and top_p decide how adventurous it is, and seed makes one run's story repeatable. Lower the temperature for safer, flatter text; change the prompt to ask for something else.\n\n這段文字是抽樣抽出來的，不是算出來的：temperature、top_k 與 top_p 決定它有多敢冒險，seed 則讓同一次設定能重現同一篇故事。想要穩一點但平淡一點就把 temperature 調低；想問別的就改 prompt。",
+        "noteColor": "#3d3d1a",
+        "boundToNodeId": "gen",
+        "boundOffset": {
+          "x": 240,
+          "y": 380
+        },
+        "noteWidth": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-trigger-ds-train",
+      "source": "start",
+      "target": "ds-train",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-tok",
+      "source": "start",
+      "target": "tok",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-ds-val",
+      "source": "start",
+      "target": "ds-val",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-model",
+      "source": "start",
+      "target": "model",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-trigger-loss",
+      "source": "start",
+      "target": "loss",
+      "sourceHandle": "trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "e-corpus-train",
+      "source": "ds-train",
+      "target": "pack-train",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-tok-train",
+      "source": "tok",
+      "target": "pack-train",
+      "sourceHandle": "tokenizer",
+      "targetHandle": "tokenizer"
+    },
+    {
+      "id": "e-corpus-val",
+      "source": "ds-val",
+      "target": "pack-val",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-tok-val",
+      "source": "tok",
+      "target": "pack-val",
+      "sourceHandle": "tokenizer",
+      "targetHandle": "tokenizer"
+    },
+    {
+      "id": "e-blocks-loader",
+      "source": "pack-train",
+      "target": "dl-train",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-loader-train",
+      "source": "dl-train",
+      "target": "train",
+      "sourceHandle": "dataloader",
+      "targetHandle": "dataloader"
+    },
+    {
+      "id": "e-model-train",
+      "source": "model",
+      "target": "train",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-model-opt",
+      "source": "model",
+      "target": "opt",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-opt-train",
+      "source": "opt",
+      "target": "train",
+      "sourceHandle": "optimizer",
+      "targetHandle": "optimizer"
+    },
+    {
+      "id": "e-loss-train",
+      "source": "loss",
+      "target": "train",
+      "sourceHandle": "loss_fn",
+      "targetHandle": "loss_fn"
+    },
+    {
+      "id": "e-train-ckpt-model",
+      "source": "train",
+      "target": "ckpt",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-opt-ckpt",
+      "source": "opt",
+      "target": "ckpt",
+      "sourceHandle": "optimizer",
+      "targetHandle": "optimizer"
+    },
+    {
+      "id": "e-train-ckpt-losses",
+      "source": "train",
+      "target": "ckpt",
+      "sourceHandle": "losses",
+      "targetHandle": "losses"
+    },
+    {
+      "id": "e-train-ppl",
+      "source": "train",
+      "target": "ppl",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-blocks-ppl",
+      "source": "pack-val",
+      "target": "ppl",
+      "sourceHandle": "dataset",
+      "targetHandle": "dataset"
+    },
+    {
+      "id": "e-train-gen",
+      "source": "train",
+      "target": "gen",
+      "sourceHandle": "model",
+      "targetHandle": "model"
+    },
+    {
+      "id": "e-tok-gen",
+      "source": "tok",
+      "target": "gen",
+      "sourceHandle": "tokenizer",
+      "targetHandle": "tokenizer"
+    },
+    {
+      "id": "e-ppl-out",
+      "source": "ppl",
+      "target": "out-perplexity",
+      "sourceHandle": "perplexity",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-gen-out",
+      "source": "gen",
+      "target": "out-sample",
+      "sourceHandle": "text",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-train-viz",
+      "source": "train",
+      "target": "viz",
+      "sourceHandle": "losses",
+      "targetHandle": "data"
+    }
+  ]
+}

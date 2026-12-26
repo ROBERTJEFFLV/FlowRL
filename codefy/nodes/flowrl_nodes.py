@@ -1,0 +1,618 @@
+"""Trusted CodefyUI custom nodes for FlowRL. Nothing is stepped on a browser wire."""
+
+from __future__ import annotations
+
+import json
+import os
+import base64
+from pathlib import Path
+
+from app.core.loop_control import interrupted_result, stop_checker
+from app.core.node_base import (
+    BaseNode,
+    DataType as D,
+    MEDIA_CHART,
+    MEDIA_IMAGE,
+    ParamDefinition as Param,
+    ParamType as T,
+    PortDefinition as Port,
+)
+from flowrl.config import Config, example_csv
+
+
+def field(name, label, *, choices=None, **kwargs):
+    """Use runtime defaults and types in the editor as well."""
+    value = getattr(Config, name)
+    kind = {str: T.STRING, int: T.INT, float: T.FLOAT, bool: T.BOOL}[type(value)]
+    return Param(
+        name,
+        T.SELECT if choices else kind,
+        value,
+        label,
+        options=choices or [],
+        **kwargs,
+    )
+
+
+def values(cls, params):
+    return {p.name: params.get(p.name, p.default) for p in cls.define_params()}
+
+
+class _Settings(BaseNode):
+    CATEGORY = "FlowRL"
+    cacheable = False
+
+    @classmethod
+    def define_inputs(cls):
+        return []
+
+    @classmethod
+    def define_outputs(cls):
+        return [Port(cls.port, D.ANY, cls.DESCRIPTION)]
+
+    def execute(self, inputs, params):
+        # ANY is CodefyUI's port type for a dict. Refuse an accidental swap at the sink.
+        return {self.port: {self.port: values(self, params)}}
+
+
+class FlowRLEnv(_Settings):
+    NODE_NAME = "FlowRLEnv"
+    port = "env"
+    DESCRIPTION = (
+        "环境输入 · Window Capture 外部窗口捕获、Gymnasium / MuJoCo、Isaac Lab。"
+    )
+    DETAILS = (
+        "Gymnasium 包括 MuJoCo。Isaac Lab 需单独安装并指定解释器。"
+        "时间步按每个动作对应的控制周期计算。选 window 后打开窗口与画面，检查输入和控制。"
+    )
+
+    @classmethod
+    def define_params(cls):
+        native = {"backend": ["gym", "isaac"]}
+        return [
+            field("backend", "环境入口", choices=["gym", "isaac", "window"]),
+            field(
+                "window",
+                "选择本机 X11 窗口、画面与控制",
+                visible_when={"backend": "window"},
+            ),
+            field("env_id", "已注册的任务 ID", visible_when=native),
+            field("num_envs", "并行环境数", min_value=1, visible_when=native),
+            field("obs_key", "决策时可用的向量观测键", visible_when=native),
+            field(
+                "critic_key",
+                "Critic 专用观测键，留空沿用 obs_key",
+                advanced=True,
+                visible_when=native,
+            ),
+            field(
+                "image_key",
+                "可选图像键。CNN 默认供 Actor 使用，启用 shared_visual 后与 Critic 共享。"
+                "输入按 CHW 转为 float32，uint8 除以 255，浮点图像保留原范围。",
+                advanced=True,
+                visible_when=native,
+            ),
+            field(
+                "shared_visual",
+                "共享 CNN 与可选 GRU，原始向量仅用于奖励",
+                advanced=True,
+                visible_when={"backend": "gym"},
+            ),
+            field(
+                "dt",
+                "控制周期（秒），0 表示自动读取",
+                min_value=0,
+                advanced=True,
+                visible_when=native,
+            ),
+            field(
+                "max_steps",
+                "回合步数上限，0 沿用任务默认",
+                min_value=0,
+                advanced=True,
+                visible_when={"backend": ["gym", "window"]},
+            ),
+        ]
+
+    def execute(self, inputs, params):
+        result = super().execute(inputs, params)
+        env = result[self.port][self.port]
+        if env["backend"] == "window":
+            env.update(
+                env_id="X11",
+                num_envs=1,
+                obs_key="signals",
+                critic_key="",
+                image_key="pixels",
+                dt=0.0,
+                shared_visual=True,
+            )
+        else:
+            env["window"] = ""
+        if env["backend"] == "isaac":
+            env["max_steps"] = 0
+            env["shared_visual"] = False
+        return result
+
+
+class FlowRLTarget(_Settings):
+    NODE_NAME = "FlowRLTarget"
+    port = "reference"
+    DESCRIPTION = "外部目标。动作前锁定，供策略输入、奖励及指标使用。"
+    DETAILS = (
+        "CSV 按仿真时间读取，列为 time_s、target 或 target_x_m。"
+        "UDP 只接收本机单环境流。include_target 决定是否让模型看见目标，"
+        "改变奖励请到 FlowRLTracking。"
+    )
+
+    @classmethod
+    def define_params(cls):
+        return [
+            field("source", "目标来源", choices=["constant", "csv", "udp"]),
+            field("include_target", "把当前目标追加到 Actor 和 Critic 输入"),
+            field("target", "常量值", visible_when={"source": "constant"}),
+            Param(
+                "csv_path",
+                T.DATA_FILE,
+                "",
+                "上传 CSV 或留空使用 examples/targets.csv",
+                visible_when={"source": "csv"},
+            ),
+            field(
+                "udp_port",
+                "本机监听端口",
+                min_value=1,
+                max_value=65535,
+                visible_when={"source": "udp"},
+            ),
+            field(
+                "timeout",
+                "超时即停（秒）",
+                min_value=0.001,
+                visible_when={"source": "udp"},
+            ),
+        ]
+
+    def execute(self, inputs, params):
+        result = super().execute(inputs, params)
+        ref = result[self.port][self.port]
+        if ref["source"] == "csv":
+            from app.config import settings
+
+            path = Path(ref["csv_path"] or example_csv()).expanduser()
+            if path.name == str(path):
+                path = settings.DATA_FILES_DIR / path.name
+            ref["csv_path"] = str(path.resolve())
+        else:
+            ref["csv_path"] = ""
+        return result
+
+
+class FlowRLTracking(_Settings):
+    NODE_NAME = "FlowRLTracking"
+    port = "tracking"
+    DESCRIPTION = "比较本步目标与动作后的观测，选择计分、奖励或辅助损失。"
+
+    @classmethod
+    def define_params(cls):
+        return [
+            field("index", "从 0 开始的观测分量下标", min_value=0),
+            field(
+                "reward_mode",
+                "add 叠加 / replace 替换 / metric 只记录",
+                choices=["add", "replace", "metric"],
+            ),
+            field(
+                "weight",
+                "跟踪奖励权重",
+                min_value=0,
+                visible_when={"reward_mode": ["add", "replace"]},
+            ),
+            field("scale", "误差归一化尺度，必须大于 0", min_value=1e-12),
+            field("aux_weight", "辅助预测损失权重，0 关闭", min_value=0),
+        ]
+
+
+class FlowRLReward(BaseNode):
+    NODE_NAME = "FlowRLReward"
+    CATEGORY = "FlowRL"
+    DESCRIPTION = "Reward 奖励分解 · 观测运算、结束标志和可选 Python 函数加权求和。"
+    DETAILS = (
+        "接到 FlowRLRun.reward_fn。在运行结果的样本与奖励中核对原始值、权重和加权值。"
+        "window 的 index 为 0 画面变化、1 亮度、2 秒、3 可选测量区亮度。"
+        "delta 为动作后减动作前，square_error 为动作后与目标的平方误差。"
+        "可选 formula 接 PythonScript 返回的函数，使用 ctx['next_observation'] 等张量，返回 [B,1] 浮点值。"
+    )
+    cacheable = False
+
+    @classmethod
+    def define_inputs(cls):
+        return [Port("formula", D.ANY, "附加项，函数 ctx → [B,1]", optional=True)]
+
+    @classmethod
+    def define_outputs(cls):
+        return [Port("reward_fn", D.ANY, "加权奖励 → FlowRLRun.reward_fn")]
+
+    @classmethod
+    def define_params(cls):
+        return [
+            Param("base_weight", T.FLOAT, 1.0, "基础奖励权重（含跟踪设置）"),
+            field("index", "观测列，从 0 开始。窗口测量区为 3", min_value=0),
+            Param(
+                "operation",
+                T.SELECT,
+                "next",
+                "下一值、差、差的绝对值、目标平方误差",
+                options=["next", "delta", "abs_delta", "square_error"],
+            ),
+            Param("feature_weight", T.FLOAT, 0.0, "观测运算权重"),
+            Param("end_weight", T.FLOAT, 0.0, "结束项权重（不含时间截断）"),
+            Param("custom_weight", T.FLOAT, 1.0, "formula 函数权重"),
+        ]
+
+    def execute(self, inputs, params):
+        from flowrl.rewards import WeightedReward
+
+        return {
+            "reward_fn": WeightedReward(
+                **values(type(self), params), formula=inputs.get("formula")
+            )
+        }
+
+
+class FlowRLAuxLoss(BaseNode):
+    NODE_NAME = "FlowRLAuxLoss"
+    CATEGORY = "FlowRL"
+    DESCRIPTION = (
+        "辅助 Loss · 动作条件下预测下一特征，支持 Stop Gradient 和参数组选择。"
+    )
+    DETAILS = (
+        "source 和 target 都接当前共享 CNN，分别计算动作前、动作后复位前的特征。"
+        "predictor 接独立网络，输入为特征与动作拼接（离散动作用 one-hot），输出与特征同宽。"
+        "criterion 接 Loss 的 MSELoss 等回归损失。加权后与 PPO 一起更新。"
+        "关闭 learn_encoder 切断此项到 CNN 的两条路径，保留 PPO 自身的梯度。"
+    )
+    cacheable = False
+
+    @classmethod
+    def define_inputs(cls):
+        return [
+            Port("source", D.MODEL, "动作前特征，连接 FlowRLRun.encoder 使用的 CNN"),
+            Port("target", D.MODEL, "复位前的下一特征，连接同一个 CNN"),
+            Port("predictor", D.MODEL, "预测头 [特征宽度 + 动作数] → [特征宽度]"),
+            Port("criterion", D.LOSS_FN, "Loss，选择 MSELoss 等回归准则"),
+        ]
+
+    @classmethod
+    def define_outputs(cls):
+        return [Port("auxiliary", D.ANY, "接入 FlowRLRun.auxiliary")]
+
+    @classmethod
+    def define_params(cls):
+        return [
+            Param("weight", T.FLOAT, 0.1, "辅助损失系数", min_value=1e-12),
+            Param("stop_gradient", T.BOOL, True, "Stop Gradient · 对下一特征停止反传"),
+            Param("learn_encoder", T.BOOL, True, "允许此损失训练共享编码器"),
+            Param("learn_predictor", T.BOOL, True, "训练预测头，关闭时冻结该组参数"),
+        ]
+
+    def execute(self, inputs, params):
+        from flowrl.models import FeaturePrediction
+
+        modules = {p.name: inputs[p.name] for p in self.define_inputs()}
+        return {"auxiliary": FeaturePrediction(**modules, **values(type(self), params))}
+
+
+class FlowRLPPO(_Settings):
+    NODE_NAME = "FlowRLPPO"
+    port = "ppo"
+    DESCRIPTION = "TorchRL PPO。选择网络、采样长度、更新方式和梯度控制。"
+    DETAILS = (
+        "一次 update 先收集每个环境连续 steps 步，再更新 epochs 遍。"
+        "gru 在 Actor 输出网络之前插入 GRUCell，保留回合边界，按采样窗口反传。"
+    )
+
+    @classmethod
+    def define_params(cls):
+        return [
+            field("model", "内置 Actor 特征处理", choices=["mlp", "gru"]),
+            field("hidden", "默认网络和 GRU 隐层宽度", min_value=1),
+            field("steps", "每个环境每批步数", min_value=1),
+            field("updates", "收集与学习的轮数", min_value=1),
+            field("epochs", "每批更新遍数", min_value=1),
+            field("lr", "学习率", min_value=1e-12),
+            field("gamma", "折扣系数", min_value=0, max_value=1, advanced=True),
+            field("gae_lambda", "GAE 系数", min_value=0, max_value=1, advanced=True),
+            field(
+                "clip",
+                "PPO 裁剪范围",
+                min_value=1e-9,
+                max_value=0.999999,
+                advanced=True,
+            ),
+            field("entropy", "熵正则系数", min_value=0, advanced=True),
+            field("value_coef", "价值损失权重", min_value=0, advanced=True),
+            field("grad_clip", "梯度范数上限", min_value=1e-9, advanced=True),
+            field("freeze_actor", "冻结 Actor", advanced=True),
+            field("freeze_critic", "冻结 Critic", advanced=True),
+            Param(
+                "inspect_updates",
+                T.BOOL,
+                True,
+                "逐批检查序列、梯度路径与参数变化（额外计算）",
+                advanced=True,
+            ),
+        ]
+
+
+def summarize(report):
+    history = report.get("history", [])
+    summary = {
+        k: report.get(k)
+        for k in (
+            "run_dir",
+            "checkpoint",
+            "mode",
+            "hardware",
+            "physics",
+            "process_peak_cuda_mib",
+            "control_dt",
+            "source",
+            "actor_inputs",
+            "bindings",
+            "trainable_groups",
+            "process_peak_rss_mib",
+            "critic_inputs",
+            "image_channels",
+            "distribution",
+            "raw_actor_outputs",
+            "restored_update",
+            "trainable",
+        )
+    }
+    summary["last_update"] = history[-1] if history else None
+    summary["evaluation"] = report.get("evaluation")
+    summary["transitions"] = report.get("transitions", [])[:16]
+    if summary["physics"] and "resets" in summary["physics"]:
+        summary["physics"] = {
+            **summary["physics"],
+            "resets": summary["physics"]["resets"][:16],
+        }
+    result = {
+        "summary": json.dumps(summary, ensure_ascii=False, indent=2),
+        "sample": json.dumps(report.get("sample"), ensure_ascii=False, indent=2),
+        "checkpoint": report.get("checkpoint") or "",
+        # CodefyUI records an empty port as 'no value this run'. Omitting it
+        # would make the inspector report an expired run for a fresh preview.
+        "camera": None,
+        "curves": None,
+        "__log__": str(report.get("run_dir", "")),
+    }
+    if report.get("first_frame"):
+        frame = Path(report["run_dir"]) / "first_frame.png"
+        result["camera"] = base64.b64encode(frame.read_bytes()).decode("ascii")
+    if history:
+        # Keep persisted events bounded and retain the final update in the chart.
+        rows = history[:: -max(1, (len(history) + 249) // 250)][::-1]
+        result["curves"] = {
+            "kind": "line",
+            "title": "PPO",
+            "x_label": "update",
+            "series": [
+                {
+                    "name": name,
+                    "points": [
+                        [r["update"], r[name]] for r in rows if r.get(name) is not None
+                    ],
+                }
+                for name in (
+                    "env_reward",
+                    "tracking",
+                    "reward",
+                    "loss",
+                    "custom_loss",
+                    "aux_loss",
+                )
+                if any(name in r for r in rows)
+            ],
+        }
+    return result
+
+
+class FlowRLRun(BaseNode):
+    NODE_NAME = "FlowRLRun"
+    CATEGORY = "FlowRL"
+    DESCRIPTION = "真实单步预览、PPO 训练或评估。只交换摘要和路径。"
+    DETAILS = (
+        "先 preview 检查样本。actor / critic 接 SequentialModel，空着会自动建网。"
+        "reward_fn 在采样时替换最终奖励，loss_fn 在学习时附加可微标量。"
+        "设备和随机种子在图设置里配置。"
+    )
+    cacheable = False
+    align_inputs = False
+
+    @classmethod
+    def define_inputs(cls):
+        return [
+            Port("env", D.ANY, "FlowRLEnv 的配置"),
+            Port("reference", D.ANY, "FlowRLTarget 的配置", optional=True),
+            Port("tracking", D.ANY, "FlowRLTracking 的配置", optional=True),
+            Port("ppo", D.ANY, "FlowRLPPO 的配置", optional=True),
+            Port("actor", D.MODEL, "连续动作输出 2A，离散动作输出 A", optional=True),
+            Port(
+                "critic",
+                D.MODEL,
+                "输入 critic_features，输出一列状态价值",
+                optional=True,
+            ),
+            Port(
+                "encoder",
+                D.MODEL,
+                "图像 CNN 输入 [N,C,H,W]，输出 [N,F]。接 GRU 或直接并入策略。",
+                optional=True,
+            ),
+            Port("reward_fn", D.ANY, "函数 ctx → [B,1]，覆盖最终奖励", optional=True),
+            Port("auxiliary", D.ANY, "FlowRLAuxLoss 特征预测", optional=True),
+            Port(
+                "loss_fn", D.ANY, "函数 ctx → 可微标量，额外加入总损失", optional=True
+            ),
+            Port(
+                "load_from",
+                D.STRING,
+                "上游训练的检查点路径，要求相同模型结构",
+                optional=True,
+            ),
+        ]
+
+    @classmethod
+    def define_outputs(cls):
+        return [
+            Port("sample", D.STRING, "一条实际采样记录 JSON"),
+            Port("summary", D.STRING, "结果目录、末次更新和评估 JSON"),
+            Port("checkpoint", D.STRING, "检查点路径，预览时为空"),
+            Port(
+                "camera",
+                D.STRING,
+                "环境 0 的第一帧图像",
+                optional=True,
+                media=MEDIA_IMAGE,
+            ),
+            Port("curves", D.ANY, "训练统计", optional=True, media=MEDIA_CHART),
+        ]
+
+    @classmethod
+    def define_params(cls):
+        return [
+            Param(
+                "mode",
+                T.SELECT,
+                "preview",
+                "预览 / 训练 / 评估",
+                options=["preview", "train", "eval"],
+            ),
+            field(
+                "eval_steps",
+                "评估步数",
+                min_value=0,
+                visible_when={"mode": ["train", "eval"]},
+            ),
+            field("checkpoint", "与当前网络匹配的检查点路径"),
+            field("output", "输出根目录", advanced=True),
+        ]
+
+    def execute(self, inputs, params, progress_callback=None, *, context=None):
+        opts = values(type(self), params)
+        mode = opts.pop("mode")
+        if inputs.get("load_from") is not None:
+            if not inputs["load_from"]:
+                raise ValueError("load_from 路径为空，预览不产生检查点。")
+            if opts["checkpoint"] and opts["checkpoint"] != inputs["load_from"]:
+                raise ValueError("load_from 与 checkpoint 同时指定了不同的文件。")
+            opts["checkpoint"] = inputs["load_from"]
+        for cls in (FlowRLEnv, FlowRLTarget, FlowRLTracking, FlowRLPPO):
+            v = inputs.get(cls.port)
+            if v is None and cls is not FlowRLEnv:
+                continue
+            if (
+                not isinstance(v, dict)
+                or list(v) != [cls.port]
+                or not isinstance(v[cls.port], dict)
+            ):
+                raise ValueError(
+                    f"FlowRLRun.{cls.port} 请连接 {cls.NODE_NAME}.{cls.port}"
+                )
+            expected = {p.name for p in cls.define_params()}
+            if expected != set(v[cls.port]):
+                raise ValueError(
+                    f"FlowRLRun.{cls.port} 配置项有误，请检查 {cls.NODE_NAME}"
+                )
+            opts.update(v[cls.port])
+        if opts["shared_visual"] and inputs.get("reference") is None:
+            opts["include_target"] = False
+        # CodefyUI can substitute CPU or the current GPU before a node is called.
+        # Check that the editor selected the card requested at launch.
+        import torch
+
+        requested = os.environ.get("FLOWRL_DEVICE")
+        active = str(getattr(context, "device", "cpu"))
+        if requested:
+
+            def canonical(device):
+                if device == "cuda" and torch.cuda.is_available():
+                    return torch.device("cuda", torch.cuda.current_device())
+                return torch.device(device)
+
+            if canonical(requested) != canonical(active):
+                raise RuntimeError(
+                    f"FlowRL 要求 {requested}，画布实际选择 {active}，已阻止设备替换。"
+                    "请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。"
+                )
+        seed = getattr(context, "seed", None)
+        cfg = Config(
+            device=str(getattr(context, "device", "cpu")),
+            seed=Config.seed if seed is None else seed,
+            **opts,
+        )
+        cfg.validate()
+        callbacks = {k: inputs.get(k) for k in ("reward_fn", "loss_fn")}
+        for key, fn in callbacks.items():
+            if fn is not None and not callable(fn):
+                raise ValueError(
+                    f"{key} 应接收函数。PythonScript 的 run 须返回函数本身。"
+                )
+        modules = dict(
+            actor_net=inputs.get("actor"),
+            critic_net=inputs.get("critic"),
+            encoder_net=inputs.get("encoder"),
+            **callbacks,
+        )
+        if inputs.get("auxiliary") is not None:
+            if cfg.backend == "isaac":
+                raise ValueError("Isaac 跨进程接口暂不支持 FlowRLAuxLoss")
+            modules["prediction"] = inputs["auxiliary"]
+        stop = stop_checker(context)
+        last = 0
+        completed = 0
+
+        def progress(row):
+            nonlocal last, completed
+            if "update" not in row:
+                return
+            last = int(row["update"])
+            completed += 1
+            if context is not None:
+                for k in ("reward", "grad_norm", "ratio_error"):
+                    if row.get(k) is not None:
+                        context.log_metric(k, row[k], last)
+            if progress_callback:
+                progress_callback(
+                    {
+                        "event": "epoch",
+                        "epoch": completed,
+                        "total_epochs": cfg.updates,
+                        "loss": row.get("loss"),
+                        "text": f"PPO {completed}/{cfg.updates}",
+                    }
+                )
+
+        try:
+            if cfg.backend == "isaac":
+                from codefy.isaac_job import launch
+
+                report = launch(cfg, mode, progress, stop, **modules)
+            else:
+                from flowrl import run
+
+                report = run(
+                    cfg, mode=mode, **modules, progress=progress, cancelled=stop
+                )
+        except InterruptedError:
+            if not stop():
+                raise
+            return interrupted_result(epoch=last, phase="rollout")
+        snapshot = getattr(context, "flowrl_snapshot", None)
+        if snapshot:
+            (Path(report["run_dir"]) / "graph.json").write_text(
+                snapshot + "\n", encoding="utf-8"
+            )
+        return summarize(report)

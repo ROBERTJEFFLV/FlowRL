@@ -1,0 +1,565 @@
+/* RunsPanel.module.css — the Runs tab of the bottom dock (#124).
+   Palette matches ResultsPanel.module.css: --surface-panel base,
+   --border-base rules, --surface-active for the selected row,
+   --border-focus for keyboard focus, and --accent-deep as the one
+   teal accent for "live". */
+
+.runsBody {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.listCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Columns respond to the LIST's own width, not the viewport's: the dock
+     halves when a detail opens, so a 1280px laptop gives the table ~600px
+     and a viewport breakpoint would never fire. */
+  container-type: inline-size;
+}
+
+/* ── toolbar ── */
+
+/* Wraps rather than squeezing: on a narrow list the actions take a line of
+   their own under the filter chips, instead of pinning the chips into a
+   column one chip wide that grew the toolbar over the whole list. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+
+.filterBtn {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  min-height: var(--h-control-xs);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.filterBtn:hover {
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+}
+
+.filterActive {
+  color: var(--text-secondary);
+  background: var(--surface-input);
+  border-color: var(--border-base);
+}
+
+/* Wraps too, so it is never wider than the list: beside an open run on a
+   phone the list is 178 px and this group alone was 194. */
+.toolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.newSweepBtn {
+  color: var(--accent-deep);
+  border-color: var(--accent-glow);
+  background: var(--accent-wash);
+}
+
+.countText {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-family: monospace;
+}
+
+/* ── table ── */
+
+.table {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  font-size: var(--fs-sm);
+}
+
+/* The data columns are capped and the ACTIONS column takes the slack, so a
+   wide dock leaves empty space between the numbers and the buttons rather
+   than stretching a run's name half a screen away from its status chip. */
+.row {
+  display: grid;
+  grid-template-columns:
+    minmax(90px, 240px)   /* name */
+    108px                 /* status chip: DISCONNECTED is the widest */
+    minmax(70px, 120px)   /* worker (+ why it waits) */
+    minmax(70px, 150px)   /* devices + queue position */
+    104px                 /* memory budget (#788); "21.8 GiB est." (#794) */
+    68px                  /* started */
+    72px                  /* duration */
+    80px                  /* final loss */
+    minmax(140px, 1fr);   /* actions, right-aligned */
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--surface-hover);
+}
+
+.rowSelected {
+  background: var(--surface-active);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.rowHeader {
+  color: var(--text-muted);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: var(--fs-2xs);
+  border-bottom: 1px solid var(--border-base);
+  cursor: default;
+  position: sticky;
+  top: 0;
+  background: var(--surface-panel);
+  z-index: 1;
+}
+
+.rowHeader:hover {
+  background: var(--surface-panel);
+}
+
+.nameCell {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "This project / All projects", set apart from the status filters. */
+.scopeGroup {
+  padding-right: var(--sp-3);
+  margin-right: var(--sp-2);
+  border-right: 1px solid var(--border-base);
+}
+
+/* A run of another project, in the "All projects" view (phase 4A). */
+.otherProject {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.mono {
+  font-family: monospace;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line of its own under the device (#841): it names the queue now
+   ("Any queue #1"), too long to share the device's line. */
+.queuePos {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent-deep);
+}
+
+.workerCell {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Why a queued run waits (#772), or how long its worker has been away
+   (#783): a line of its own under the row, from the status chip to the
+   final loss, wrapping rather than cut (#841). */
+.queueReason {
+  grid-column: 2 / -2;
+  margin-top: calc(-1 * var(--sp-2));
+  color: var(--status-warning);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.listError {
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--danger-wash);
+  color: var(--status-error);
+  font-size: var(--fs-sm);
+  flex-shrink: 0;
+}
+
+/* ── status chips ── */
+
+.chip {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: var(--radius-sm);
+  border: 1px solid;
+  padding: var(--sp-1) var(--sp-2);
+  text-align: center;
+  white-space: nowrap;
+  justify-self: start;
+}
+
+.chip_running {
+  color: var(--accent-deep);
+  border-color: var(--accent-glow);
+  background: var(--accent-wash);
+}
+
+.chip_queued {
+  color: var(--status-warning);
+  border-color: var(--status-warning);
+  background: var(--warning-wash);
+}
+
+.chip_succeeded {
+  color: var(--status-success);
+  border-color: var(--status-success);
+  background: var(--success-wash);
+}
+
+.chip_failed {
+  color: var(--status-error);
+  border-color: var(--status-error);
+  background: var(--danger-wash);
+}
+
+/* Cancelled is a decision; interrupted is a crash that left a row behind.
+   Reading the same would hide the one the user needs to act on. */
+.chip_cancelled {
+  color: var(--text-muted);
+  border-color: var(--border-base);
+  background: var(--surface-raised);
+}
+
+/* Still running on its worker, which is unreachable (#783): a warning, not
+   yet a loss. */
+.chip_disconnected {
+  color: var(--status-warning);
+  border-color: var(--status-warning);
+  background: var(--warning-wash);
+  border-style: dashed;
+}
+
+.chip_interrupted {
+  color: var(--status-interrupted);
+  border-color: var(--status-interrupted);
+  background: var(--warning-wash);
+}
+
+/* ── row actions ── */
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.rowBtn {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  /* 24px tall: small enough for a dense table, large enough to hit. */
+  min-height: var(--h-control-xs);
+  padding: var(--sp-1) var(--sp-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rowBtn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.rowBtn:disabled {
+  color: var(--text-disabled);
+  border-color: var(--border-base);
+  cursor: not-allowed;
+}
+
+/* The destructive action marks itself where the pointer or the keyboard is,
+   with a red border, as Source Control's `.dangerAction` does, and the label
+   every row action here has. Never a red label: its row turns --surface-hover
+   under the pointer, and --surface-active once expanded, where --status-error
+   is 3.92:1 and 3.25:1 (3.33:1 over --danger-wash) -- under the 4.5:1 that
+   12px text needs. --status-error-strong, which Source Control's label uses,
+   is still 3.98:1 on --surface-active. As a border it is a graphic, which
+   needs 3:1. */
+.rowBtnDanger:hover:not(:disabled),
+.rowBtnDanger:focus-visible {
+  border-color: var(--status-error);
+  color: var(--text-primary);
+}
+
+/* ── detail ── */
+
+.detail {
+  flex: 1.1;
+  min-width: 0;
+  border-left: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 0 var(--sp-3);
+}
+
+.detailHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--border-base);
+  background: var(--surface-raised);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.detailTitle {
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detailMeta {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.detailClose {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-tight);
+  cursor: pointer;
+  padding: 0 var(--sp-1);
+}
+
+.detailClose:hover {
+  color: var(--text-primary);
+}
+
+/* A sweep child's way back to its sweep, on a line under the header. */
+.detailParent {
+  padding: var(--sp-2) var(--sp-4) 0;
+}
+
+.detailError {
+  margin: var(--sp-3) var(--sp-4) 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--danger-wash);
+  color: var(--status-error);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  word-break: break-word;
+}
+
+.detailSection {
+  padding: var(--sp-2) var(--sp-4);
+}
+
+/* Section title on the left, its one action on the right. Baseline-aligned
+   rather than centred so the small-caps title and the button read as one
+   line. */
+.sectionHeaderRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.sectionHeader {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: var(--sp-3) 0 var(--sp-2);
+}
+
+.detailEmpty {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+/* artifacts */
+
+.artifactList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.artifactRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+}
+
+.artifactKind {
+  color: var(--accent-deep);
+  font-family: monospace;
+  flex-shrink: 0;
+}
+
+.artifactPath {
+  color: var(--text-secondary);
+  font-family: monospace;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+/* log tail */
+
+.logList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: monospace;
+}
+
+.logLine {
+  display: flex;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+}
+
+.logTime {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.logText {
+  word-break: break-word;
+}
+
+.tone_info .logText {
+  color: var(--text-secondary);
+}
+
+.tone_success .logText {
+  color: var(--status-success);
+}
+
+.tone_error .logText {
+  color: var(--status-error);
+}
+
+.tone_warning .logText {
+  color: var(--status-warning);
+}
+
+/* ── narrow dock ──────────────────────────────────────────────────────
+   With the detail open, a 1280px laptop leaves the table roughly 600px
+   against a ~730px minimum (with the worker column, #775), which clips the actions column off the right
+   edge. Drop the least load-bearing columns instead: `started` is also in
+   the detail header, and the device is repeated on the chip row there. */
+
+@container (max-width: 780px) {
+  .row {
+    grid-template-columns:
+      minmax(80px, 200px) 108px minmax(60px, 100px) minmax(70px, 130px) 68px 76px minmax(120px, 1fr);
+  }
+
+  /* The memory budget (#788) goes first, with `started`. */
+  .colStarted,
+  .colBudget {
+    display: none;
+  }
+}
+
+/* A list squeezed beside an open run on a phone. Wrapped chips stood three
+   rows high and left no room for a single run, so they scroll sideways in
+   one row; the listed count goes, and the two actions share one line. */
+@container (max-width: 320px) {
+  .filters {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .countText {
+    display: none;
+  }
+
+  .toolbarRight {
+    gap: var(--sp-2);
+  }
+}
+
+@container (max-width: 560px) {
+  /* Five tracks for the five cells still visible here (name, status,
+     duration, loss, actions) — `started` is gone from the rule above and
+     `worker` and `devices` from this one. Final loss stays because it is the one number
+     that says what the run achieved; a sixth dropped column is cheaper than
+     losing it, and 70+84+68+76+110 plus gaps still fits inside 560px. */
+  .row {
+    grid-template-columns: minmax(70px, 1fr) 108px 68px 76px minmax(110px, auto);
+  }
+
+  .colDevice,
+  .colWorker {
+    display: none;
+  }
+}

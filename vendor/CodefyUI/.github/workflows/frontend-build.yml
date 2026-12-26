@@ -1,0 +1,116 @@
+name: Frontend Build Check
+
+# Verify the frontend builds + types + tests cleanly on every PR and on
+# every push to main. Catches regressions before they hit a release tag,
+# so `release-build.yml` is never the first place to discover a broken build.
+on:
+  # No path filter on pull_request: this check is required by the main
+  # branch ruleset, and a filtered-out workflow never reports, which would
+  # leave the PR's merge button waiting forever. Every PR runs everything.
+  pull_request:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      # Frontend tests read these, so a change to them can break this check
+      # with no frontend file touched at all. That is not hypothetical: a
+      # PR editing only example graphs broke `graphSerialization.test.ts`,
+      # and the pull_request run (which has no path filter) was the only
+      # thing that caught it -- had it been pushed straight to main, this
+      # workflow would have been skipped and main would have gone green on
+      # a frontend suite that was red.
+      #   examples/**                     graphSerialization.test.ts,
+      #                                   resnetOverlap.test.ts,
+      #                                   SmartDataEdge.overlap.test.tsx
+      #   backend/tests/fixtures/**       subgraph.contract.test.ts
+      #   docs/i18n/zh-TW/**              presetTerm.test.ts
+      - 'examples/**'
+      - 'backend/tests/fixtures/**'
+      - 'docs/i18n/zh-TW/**'
+      - '.github/workflows/frontend-build.yml'
+  workflow_dispatch:
+
+# Cancel in-flight runs for the same ref when a new commit lands.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token: the job builds and tests, it writes nothing back.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: pnpm build + tsc + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # Pinned to the major matching frontend/pnpm-lock.yaml's
+          # `lockfileVersion: '9.0'`. `latest` would silently jump to a new
+          # major and break `pnpm install --frozen-lockfile`.
+          version: 9
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install (frozen lockfile)
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        working-directory: frontend
+        run: pnpm exec tsc -b
+
+      - name: Build
+        working-directory: frontend
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee "$RUNNER_TEMP/vite-build.log"
+          # vite.config.ts keeps build.chunkSizeWarningLimit at its default so
+          # the 500 kB warning stays the tripwire for the chunk layout. A chunk
+          # past the limit fails here, where the output is read, instead of
+          # scrolling by in a green job. A `!`-negated command is exempt from
+          # errexit, hence the explicit exit.
+          if grep -Eq 'Some chunks are larger than|Circular chunk' "$RUNNER_TEMP/vite-build.log"; then
+            echo 'vite build printed a chunk warning; see the chunk layout in vite.config.ts' >&2
+            exit 1
+          fi
+
+      - name: Verify dist contents
+        working-directory: frontend
+        run: |
+          test -f dist/index.html
+          test -d dist/assets
+          ls -la dist/assets
+
+      - name: Test
+        working-directory: frontend
+        # Also the act() warnings gate (#505), in the same run: vitest exits 1
+        # when a test file prints more "not wrapped in act(...)" warnings than
+        # scripts/act-warnings.baseline.json allows (scripts/act-warnings.mjs).
+        run: pnpm test
+
+      - name: Summarize
+        if: always()
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          {
+            echo "### Frontend build summary"
+            echo ""
+            echo "- Commit: \`$SHA\`"
+            echo "- Ref:    \`$REF\`"
+            echo "- Event:  \`$EVENT\`"
+          } >> "$GITHUB_STEP_SUMMARY"

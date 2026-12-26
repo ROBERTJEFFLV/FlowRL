@@ -1,0 +1,38 @@
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/executors.py", line 338, in _execute
+    await execute_graph(
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3798, in execute_graph
+    await _execute_single_node(level[0])
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3668, in _execute_single_node
+    raise last_error
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 3557, in _execute_single_node
+    result = await _await_node_call(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2833, in _await_node_call
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/backend/app/core/graph_engine.py", line 2475, in invoke_node
+    return instance.execute(inputs, params, **call_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/nodes/flowrl_nodes.py", line 499, in execute
+    report = run(
+             ^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 202, in run
+    return _run(
+           ^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 398, in _run
+    stats = policy.update(data, loss_fn)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/models.py", line 327, in update
+    custom = loss_fn(
+             ^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: MSELoss.forward() missing 1 required positional argument: 'target'

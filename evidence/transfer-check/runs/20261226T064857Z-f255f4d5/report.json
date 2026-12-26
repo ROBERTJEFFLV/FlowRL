@@ -1,0 +1,1117 @@
+{
+  "run_dir": "/tmp/flowrl-res/fresh2/FlowRL-cu128/runs/20261226T064857Z-f255f4d5",
+  "mode": "train",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "hardware": {
+    "requested_device": "cpu",
+    "device": "cpu",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": false,
+    "gpu_count": 0,
+    "gpu_name": null,
+    "cuda_smoke": false,
+    "parameter_devices": [
+      "cpu"
+    ],
+    "loss_buffer_devices": [
+      "cpu"
+    ],
+    "observation_device": "cpu",
+    "image_device": "cpu",
+    "gradient_devices": [
+      "cpu"
+    ],
+    "loss_device": "cpu"
+  },
+  "status": "completed",
+  "checkpoint": "/tmp/flowrl-res/fresh2/FlowRL-cu128/runs/20261226T064857Z-f255f4d5/latest.pt",
+  "config": {
+    "backend": "window",
+    "env_id": "X11",
+    "num_envs": 1,
+    "device": "cpu",
+    "obs_key": "signals",
+    "critic_key": "",
+    "dt": 0.0,
+    "seed": 7,
+    "steps": 5,
+    "updates": 2,
+    "epochs": 1,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "entropy": 0,
+    "value_coef": 0.5,
+    "grad_clip": 1,
+    "hidden": 256,
+    "model": "gru",
+    "include_target": false,
+    "source": "constant",
+    "target": 0.0,
+    "csv_path": "",
+    "udp_port": 9876,
+    "timeout": 2.0,
+    "index": 0,
+    "weight": 0.0,
+    "scale": 1.0,
+    "reward_mode": "add",
+    "aux_weight": 0.0,
+    "output": "runs",
+    "checkpoint": "",
+    "eval_steps": 0,
+    "image_key": "pixels",
+    "max_steps": 4,
+    "freeze_actor": false,
+    "freeze_critic": false,
+    "window": "{\"target\":\"400006/183689/1328697\",\"crop\":[16,30,480,376],\"measure\":[24,264,16,16],\"end_region\":[432,38,16,18],\"end_threshold\":0.05,\"width\":84,\"height\":84,\"gray\":true,\"divisor\":255,\"actions\":{\"NOOP\":\"\",\"UP\":\"Up\",\"DOWN\":\"Down\",\"A\":\"f\",\"B\":\"d\",\"UP_A\":\"Up+f\",\"DOWN_A\":\"Down+f\"},\"frames_per_action\":3,\"timing\":\"sync\",\"hold_ms\":50,\"reset_delay_ms\":150,\"fps\":60,\"step_key\":\"backslash\",\"reset_key\":\"p\",\"counter\":[6,412,48,14],\"initial\":1328}",
+    "shared_visual": true,
+    "inspect_updates": true
+  },
+  "history": [
+    {
+      "loss": 0.04156510531902313,
+      "grad_norm": 0.6695655584335327,
+      "ratio_error": 1.1920928955078125e-07,
+      "loss_objective": 1.668930025289228e-07,
+      "loss_critic": 0.04104279354214668,
+      "aux_loss": 0.002610712079331279,
+      "auxiliary": {
+        "criterion": "MSELoss",
+        "reduction": "mean",
+        "weight": 0.2,
+        "target_shape": [
+          1,
+          5,
+          256
+        ],
+        "input_width": 263,
+        "source_grad": true,
+        "target_grad": false,
+        "stop_gradient": true,
+        "predictor_grad": true
+      },
+      "weighted_aux": 0.0005221424158662558,
+      "gradients": {
+        "encoder": {
+          "trainable": 874912,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.1267535537481308,
+            "loss_critic": 0.0435393750667572,
+            "aux": 0.000730189960449934
+          },
+          "norm": 0.1415230836619952,
+          "change": 0.14851530346139133
+        },
+        "gru": {
+          "trainable": 394752,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.21458733081817627,
+            "loss_critic": 0.07876022160053253
+          },
+          "norm": 0.2400458937912266,
+          "change": 0.15697239616263975
+        },
+        "actor": {
+          "trainable": 1799,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.5760748982429504
+          },
+          "norm": 0.5760749087220407,
+          "change": 0.012722847564409575
+        },
+        "critic": {
+          "trainable": 257,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_critic": 0.1969856321811676
+          },
+          "norm": 0.19698563315432382,
+          "change": 0.004809097430275271
+        },
+        "aux": {
+          "trainable": 67584,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "aux": 0.001255533192306757
+          },
+          "norm": 0.001255533171612931,
+          "change": 0.05261688535107332
+        }
+      },
+      "optimizer_unique": true,
+      "grad_clip": 1,
+      "sequence": {
+        "batch_error": 7.450580596923828e-09,
+        "carry_error": 0.0,
+        "zero_memory_delta": 0.047722719609737396,
+        "rows": [
+          {
+            "episode": 0,
+            "step": 0,
+            "reset": true,
+            "in_norm": 0.0,
+            "out_norm": 0.31215348839759827,
+            "zero_delta": 4.6566128730773926e-09
+          },
+          {
+            "episode": 0,
+            "step": 1,
+            "reset": false,
+            "in_norm": 0.31215348839759827,
+            "out_norm": 0.46956345438957214,
+            "zero_delta": 0.02413327619433403
+          },
+          {
+            "episode": 0,
+            "step": 2,
+            "reset": false,
+            "in_norm": 0.46956345438957214,
+            "out_norm": 0.5520500540733337,
+            "zero_delta": 0.038415826857089996
+          },
+          {
+            "episode": 0,
+            "step": 3,
+            "reset": false,
+            "in_norm": 0.5520500540733337,
+            "out_norm": 0.5963518023490906,
+            "zero_delta": 0.047722719609737396
+          },
+          {
+            "episode": 1,
+            "step": 0,
+            "reset": true,
+            "in_norm": 0.0,
+            "out_norm": 0.31215348839759827,
+            "zero_delta": 4.6566128730773926e-09
+          }
+        ],
+        "shape": [
+          1,
+          5,
+          256
+        ],
+        "detached": true
+      },
+      "frames": 5,
+      "episodes": 1,
+      "mean_return": 0.680385172367096,
+      "env_reward": 0.0009345015278086066,
+      "reward": 0.17014861106872559,
+      "mae": 0.0009345015278086066,
+      "tracking": 0.0,
+      "truncated": 1,
+      "terminated": 0,
+      "update": 1,
+      "sample_seconds": 0.4311750099986966,
+      "update_seconds": 0.03918030299973907,
+      "sample_fps": 11.596219363490277
+    },
+    {
+      "loss": 0.02249184437096119,
+      "grad_norm": 0.3053523302078247,
+      "ratio_error": 1.1920928955078125e-07,
+      "loss_objective": -2.3841858265427618e-08,
+      "loss_critic": 0.021979043260216713,
+      "aux_loss": 0.0025641294196248055,
+      "auxiliary": {
+        "criterion": "MSELoss",
+        "reduction": "mean",
+        "weight": 0.2,
+        "target_shape": [
+          1,
+          5,
+          256
+        ],
+        "input_width": 263,
+        "source_grad": true,
+        "target_grad": false,
+        "stop_gradient": true,
+        "predictor_grad": true
+      },
+      "weighted_aux": 0.0005128258839249611,
+      "gradients": {
+        "encoder": {
+          "trainable": 874912,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.05832253769040108,
+            "loss_critic": 0.026281898841261864,
+            "aux": 0.0006648370763286948
+          },
+          "norm": 0.06354565977941116,
+          "change": 0.11081025646204685
+        },
+        "gru": {
+          "trainable": 394752,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.11435382068157196,
+            "loss_critic": 0.05361334979534149
+          },
+          "norm": 0.12431490893568609,
+          "change": 0.11577180416433859
+        },
+        "actor": {
+          "trainable": 1799,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_objective": 0.22650747001171112
+          },
+          "norm": 0.22650747210983305,
+          "change": 0.00932990992598419
+        },
+        "critic": {
+          "trainable": 257,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "loss_critic": 0.14980190992355347
+          },
+          "norm": 0.1498019162482934,
+          "change": 0.004619194809246442
+        },
+        "aux": {
+          "trainable": 67584,
+          "frozen": 0,
+          "unused": 0,
+          "paths": {
+            "aux": 0.0012431093491613865
+          },
+          "norm": 0.0012431093887395098,
+          "change": 0.044641277016239024
+        }
+      },
+      "optimizer_unique": true,
+      "grad_clip": 1,
+      "sequence": {
+        "batch_error": 7.450580596923828e-09,
+        "carry_error": 0.0,
+        "zero_memory_delta": 0.05160364508628845,
+        "rows": [
+          {
+            "episode": 1,
+            "step": 1,
+            "reset": false,
+            "in_norm": 0.31215348839759827,
+            "out_norm": 0.4756002426147461,
+            "zero_delta": 0.023784633725881577
+          },
+          {
+            "episode": 1,
+            "step": 2,
+            "reset": false,
+            "in_norm": 0.4756002426147461,
+            "out_norm": 0.563092827796936,
+            "zero_delta": 0.040683697909116745
+          },
+          {
+            "episode": 1,
+            "step": 3,
+            "reset": false,
+            "in_norm": 0.563092827796936,
+            "out_norm": 0.6106566786766052,
+            "zero_delta": 0.05160364508628845
+          },
+          {
+            "episode": 2,
+            "step": 0,
+            "reset": true,
+            "in_norm": 0.0,
+            "out_norm": 0.318689227104187,
+            "zero_delta": 7.450580596923828e-09
+          },
+          {
+            "episode": 2,
+            "step": 1,
+            "reset": false,
+            "in_norm": 0.318689227104187,
+            "out_norm": 0.4805257022380829,
+            "zero_delta": 0.025047138333320618
+          }
+        ],
+        "shape": [
+          1,
+          5,
+          256
+        ],
+        "detached": true
+      },
+      "frames": 5,
+      "episodes": 1,
+      "mean_return": 0.6187506914138794,
+      "env_reward": 0.0015205118106678128,
+      "reward": 0.15777985751628876,
+      "mae": 0.0015205118106678128,
+      "tracking": 0.0,
+      "truncated": 1,
+      "terminated": 0,
+      "update": 2,
+      "sample_seconds": 0.43559758300034446,
+      "update_seconds": 0.03369793699857837,
+      "sample_fps": 11.47848425962466
+    }
+  ],
+  "evaluation": {},
+  "sample": {
+    "env_index": 0,
+    "step": 0,
+    "episode": 0,
+    "time_s": 0.0,
+    "observation": [
+      0.0,
+      0.051848605275154114,
+      0.0,
+      0.565604567527771
+    ],
+    "target": 0.0,
+    "action": [
+      4
+    ],
+    "value": -0.008303751237690449,
+    "log_prob": -1.9732164144515991,
+    "next_observation": [
+      0.0005159226711839437,
+      0.051848605275154114,
+      0.05000000074505806,
+      0.565604567527771
+    ],
+    "actual": 0.0005159226711839437,
+    "env_reward": 0.0005159226711839437,
+    "reward": 0.169939324259758,
+    "terms": {
+      "base": {
+        "raw": 0.0005159226711839437,
+        "weight": 0.5,
+        "value": 0.0002579613355919719
+      },
+      "next[3]": {
+        "raw": 0.565604567527771,
+        "weight": 0.30000001192092896,
+        "value": 0.1696813702583313
+      },
+      "terminated": {
+        "raw": 0.0,
+        "weight": -1.0,
+        "value": -0.0
+      }
+    },
+    "tracking": 0.0,
+    "terminated": false,
+    "truncated": false
+  },
+  "resume": "new_episode",
+  "physics": {
+    "backend": "X11",
+    "device": "external",
+    "mode": "visible-counter",
+    "actions": [
+      "NOOP",
+      "UP",
+      "DOWN",
+      "A",
+      "B",
+      "UP_A",
+      "DOWN_A"
+    ],
+    "frame_rate": 60.0,
+    "signals": [
+      "mean_abs_pixel_delta",
+      "brightness",
+      "elapsed_s",
+      "region_brightness"
+    ],
+    "end_threshold": 0.05,
+    "score": null,
+    "progress": null,
+    "death": null,
+    "resets": [
+      {
+        "after": 1328,
+        "released": true
+      },
+      {
+        "after": 1328,
+        "released": true
+      },
+      {
+        "after": 1328,
+        "released": true
+      }
+    ]
+  },
+  "transitions": [
+    {
+      "action": 4,
+      "name": "B",
+      "keys": [
+        "d"
+      ],
+      "released": true,
+      "before": 1328,
+      "after": 1331,
+      "observed": [
+        1329,
+        1330,
+        1331
+      ],
+      "sent_ns": 13380202014472,
+      "release_ns": 13380242046288,
+      "duration_ms": 40.031816,
+      "next_capture_ns": 13380240979523,
+      "capture_ns": 13380192787132,
+      "step_ms": 41.540929,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.527839,
+      "capture_ms": 0.3107,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380198846617,
+      "inference_end_ns": 13380200426826,
+      "inference_ms": 1.580209,
+      "data_age_ms": 9.22734,
+      "reward": 0.169939324259758,
+      "episode": 0,
+      "step": 0,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0005159226711839437,
+          "weight": 0.5,
+          "value": 0.0002579613355919719
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.0
+    },
+    {
+      "action": 4,
+      "name": "B",
+      "keys": [
+        "d"
+      ],
+      "released": true,
+      "before": 1331,
+      "after": 1334,
+      "observed": [
+        1332,
+        1333,
+        1334
+      ],
+      "sent_ns": 13380248751527,
+      "release_ns": 13380294099027,
+      "duration_ms": 45.3475,
+      "next_capture_ns": 13380293223581,
+      "capture_ns": 13380240979523,
+      "step_ms": 46.539179,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 2.083427,
+      "capture_ms": 0.317865,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380246381597,
+      "inference_end_ns": 13380247542906,
+      "inference_ms": 1.161309,
+      "data_age_ms": 7.772004,
+      "reward": 0.169939324259758,
+      "episode": 0,
+      "step": 1,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0005159226711839437,
+          "weight": 0.5,
+          "value": 0.0002579613355919719
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.05
+    },
+    {
+      "action": 2,
+      "name": "DOWN",
+      "keys": [
+        "Down"
+      ],
+      "released": true,
+      "before": 1334,
+      "after": 1337,
+      "observed": [
+        1335,
+        1336,
+        1337
+      ],
+      "sent_ns": 13380301073022,
+      "release_ns": 13380358584543,
+      "duration_ms": 57.511521,
+      "next_capture_ns": 13380357532405,
+      "capture_ns": 13380293223581,
+      "step_ms": 58.610598,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.691781,
+      "capture_ms": 0.241616,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380298629447,
+      "inference_end_ns": 13380299955093,
+      "inference_ms": 1.325646,
+      "data_age_ms": 7.849441,
+      "reward": 0.17035791277885437,
+      "episode": 0,
+      "step": 2,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0013530802680179477,
+          "weight": 0.5,
+          "value": 0.0006765401340089738
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.1
+    },
+    {
+      "action": 5,
+      "name": "UP_A",
+      "keys": [
+        "Up",
+        "f"
+      ],
+      "released": true,
+      "before": 1337,
+      "after": 1340,
+      "observed": [
+        1338,
+        1339,
+        1340
+      ],
+      "sent_ns": 13380364937736,
+      "release_ns": 13380425480553,
+      "duration_ms": 60.542817,
+      "next_capture_ns": 13380424350881,
+      "capture_ns": 13380357532405,
+      "step_ms": 61.682525,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.548108,
+      "capture_ms": 0.257565,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380362487083,
+      "inference_end_ns": 13380363780423,
+      "inference_ms": 1.29334,
+      "data_age_ms": 7.405331,
+      "reward": 0.17014862596988678,
+      "episode": 0,
+      "step": 3,
+      "terminated": false,
+      "truncated": true,
+      "terms": {
+        "base": {
+          "raw": 0.0009345014696009457,
+          "weight": 0.5,
+          "value": 0.00046725073480047286
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.15000000000000002
+    },
+    {
+      "action": 6,
+      "name": "DOWN_A",
+      "keys": [
+        "Down",
+        "f"
+      ],
+      "released": true,
+      "before": 1328,
+      "after": 1331,
+      "observed": [
+        1329,
+        1330,
+        1331
+      ],
+      "sent_ns": 13380580134651,
+      "release_ns": 13380625125143,
+      "duration_ms": 44.990492,
+      "next_capture_ns": 13380623884960,
+      "capture_ns": 13380572948405,
+      "step_ms": 46.267618,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.735989,
+      "capture_ms": 0.207228,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380577475864,
+      "inference_end_ns": 13380578829666,
+      "inference_ms": 1.353802,
+      "data_age_ms": 7.186246,
+      "reward": 0.17035791277885437,
+      "episode": 1,
+      "step": 0,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0013530802680179477,
+          "weight": 0.5,
+          "value": 0.0006765401340089738
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.0
+    },
+    {
+      "action": 6,
+      "name": "DOWN_A",
+      "keys": [
+        "Down",
+        "f"
+      ],
+      "released": true,
+      "before": 1331,
+      "after": 1334,
+      "observed": [
+        1332,
+        1333,
+        1334
+      ],
+      "sent_ns": 13380681290942,
+      "release_ns": 13380725101864,
+      "duration_ms": 43.810922,
+      "next_capture_ns": 13380723570265,
+      "capture_ns": 13380623884960,
+      "step_ms": 45.053188,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.580687,
+      "capture_ms": 0.235274,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380678570996,
+      "inference_end_ns": 13380680030475,
+      "inference_ms": 1.459479,
+      "data_age_ms": 57.405982,
+      "reward": 0.17056719958782196,
+      "episode": 1,
+      "step": 1,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0017716590082272887,
+          "weight": 0.5,
+          "value": 0.0008858295041136444
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.05
+    },
+    {
+      "action": 2,
+      "name": "DOWN",
+      "keys": [
+        "Down"
+      ],
+      "released": true,
+      "before": 1334,
+      "after": 1337,
+      "observed": [
+        1335,
+        1336,
+        1337
+      ],
+      "sent_ns": 13380731311982,
+      "release_ns": 13380776704739,
+      "duration_ms": 45.392757,
+      "next_capture_ns": 13380775808019,
+      "capture_ns": 13380723570265,
+      "step_ms": 46.547654,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.543121,
+      "capture_ms": 0.430393,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380728733689,
+      "inference_end_ns": 13380730136926,
+      "inference_ms": 1.403237,
+      "data_age_ms": 7.741717,
+      "reward": 0.17056719958782196,
+      "episode": 1,
+      "step": 2,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0017716590082272887,
+          "weight": 0.5,
+          "value": 0.0008858295041136444
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.1
+    },
+    {
+      "action": 6,
+      "name": "DOWN_A",
+      "keys": [
+        "Down",
+        "f"
+      ],
+      "released": true,
+      "before": 1337,
+      "after": 1340,
+      "observed": [
+        1338,
+        1339,
+        1340
+      ],
+      "sent_ns": 13380782729934,
+      "release_ns": 13380843561045,
+      "duration_ms": 60.831111,
+      "next_capture_ns": 13380842578719,
+      "capture_ns": 13380775808019,
+      "step_ms": 62.018666,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.625607,
+      "capture_ms": 0.203509,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380780326798,
+      "inference_end_ns": 13380781524278,
+      "inference_ms": 1.19748,
+      "data_age_ms": 6.921915,
+      "reward": 0.1072583794593811,
+      "episode": 1,
+      "step": 3,
+      "terminated": false,
+      "truncated": true,
+      "terms": {
+        "base": {
+          "raw": 0.0017716590082272887,
+          "weight": 0.5,
+          "value": 0.0008858295041136444
+        },
+        "next[3]": {
+          "raw": 0.35457515716552734,
+          "weight": 0.30000001192092896,
+          "value": 0.10637255012989044
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.15000000000000002
+    },
+    {
+      "action": 1,
+      "name": "UP",
+      "keys": [
+        "Up"
+      ],
+      "released": true,
+      "before": 1328,
+      "after": 1331,
+      "observed": [
+        1329,
+        1330,
+        1331
+      ],
+      "sent_ns": 13380997523161,
+      "release_ns": 13381057504261,
+      "duration_ms": 59.9811,
+      "next_capture_ns": 13381056287634,
+      "capture_ns": 13380991233170,
+      "step_ms": 61.094776,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 1.780235,
+      "capture_ms": 0.275213,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13380995102059,
+      "inference_end_ns": 13380996391670,
+      "inference_ms": 1.289611,
+      "data_age_ms": 6.289991,
+      "reward": 0.17035791277885437,
+      "episode": 2,
+      "step": 0,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0013530802680179477,
+          "weight": 0.5,
+          "value": 0.0006765401340089738
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.0
+    },
+    {
+      "action": 3,
+      "name": "A",
+      "keys": [
+        "f"
+      ],
+      "released": true,
+      "before": 1331,
+      "after": 1334,
+      "observed": [
+        1332,
+        1333,
+        1334
+      ],
+      "sent_ns": 13381064144286,
+      "release_ns": 13381109235138,
+      "duration_ms": 45.090852,
+      "next_capture_ns": 13381108308206,
+      "capture_ns": 13381056287634,
+      "step_ms": 46.229687,
+      "region_delta": 0.0,
+      "elapsed_s": 0.05,
+      "preprocess_ms": 2.191831,
+      "capture_ms": 0.252047,
+      "h2d_bytes": 0,
+      "transfer_ms": 0.0,
+      "evaluation": false,
+      "inference_start_ns": 13381061639820,
+      "inference_end_ns": 13381062982053,
+      "inference_ms": 1.342233,
+      "data_age_ms": 7.856652,
+      "reward": 0.17014862596988678,
+      "episode": 2,
+      "step": 1,
+      "terminated": false,
+      "truncated": false,
+      "terms": {
+        "base": {
+          "raw": 0.0009345014696009457,
+          "weight": 0.5,
+          "value": 0.00046725073480047286
+        },
+        "next[3]": {
+          "raw": 0.565604567527771,
+          "weight": 0.30000001192092896,
+          "value": 0.1696813702583313
+        },
+        "terminated": {
+          "raw": 0.0,
+          "weight": -1.0,
+          "value": -0.0
+        }
+      },
+      "update_boundary": false,
+      "discount": 0.99,
+      "time_s": 0.05
+    }
+  ],
+  "restored_update": 0,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "control_dt": 0.05,
+  "eval_seed": 10007,
+  "actor_inputs": 256,
+  "critic_inputs": 256,
+  "distribution": "Categorical",
+  "raw_actor_outputs": 7,
+  "trainable": 1339304,
+  "action_spec": "Categorical(\n    shape=torch.Size([]),\n    space=CategoricalBox(n=7),\n    device=cpu,\n    dtype=torch.int64,\n    domain=discrete)",
+  "image_channels": 1,
+  "sample_limit": "first 64 values per vector",
+  "bindings": {
+    "observation": {
+      "key": "signals",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "reward",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "signals",
+      "shape": [
+        1,
+        4
+      ],
+      "consumer": "reward"
+    },
+    "image": {
+      "key": "pixels",
+      "shape": [
+        1,
+        1,
+        84,
+        84
+      ],
+      "dtype": "torch.float32",
+      "minimum": 0.0,
+      "maximum": 0.9882352948188782,
+      "mean": 0.05209917947649956,
+      "consumer": "actor+critic"
+    },
+    "target": {
+      "shape": [
+        1,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": false,
+      "reward_mode": "add"
+    },
+    "actual": {
+      "key": "signals",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": true,
+    "custom_loss": false,
+    "feature_prediction": true
+  },
+  "trainable_groups": {
+    "actor": 1271463,
+    "critic": 257,
+    "aux": 67584
+  },
+  "first_frame": "first_frame.png",
+  "process_peak_rss_mib": 1000.984375
+}

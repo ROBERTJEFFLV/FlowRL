@@ -1,0 +1,76 @@
+/* =========================================================
+   App.module.css
+   Root application layout — static styles only.
+   ========================================================= */
+
+/* ----- App shell ----- */
+.root {
+  width: 100vw;
+  height: 100vh;
+  background: var(--surface-app);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+/* ----- Everything under the tab bar: the editor, then the side dock ----- */
+.workArea {
+  flex: 1;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.workArea > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ----- Per-tab content wrapper ----- */
+/*
+  Only the active tab's content is mounted (#125), so "display" is a static
+  flex here. It used to be toggled inline between "flex" and "none" because
+  every tab rendered one of these at once.
+*/
+.tabContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ----- Inner row: sidebar + canvas + right column ----- */
+.tabInner {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ----- Canvas host (fills remaining horizontal space) ----- */
+.canvasHost {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+
+/* ----- Canvas fill ----- */
+.canvasFill {
+  width: 100%;
+  height: 100%;
+}
+
+/* ----- Right column: config panel (+ optional Inspector side by side) ----- */
+.rightColumn {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  background: var(--surface-panel);
+  border-left: 1px solid var(--border-base);
+  overflow: hidden;
+  min-height: 0;
+}
