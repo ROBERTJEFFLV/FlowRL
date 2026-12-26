@@ -149,3 +149,47 @@ describe('label serialization — a node collapsed into a block', () => {
     expect(opened.find((n) => n.id === second.id)!.data.label).toBe('Dataset');
   });
 });
+
+it('keeps per-instance aliases across shared edits, nesting and reload', () => {
+  store().addNode(DEF, { x: 0, y: 0 });
+  store().addNode(DEF, { x: 200, y: 0 });
+  const selectAll = () => store().setNodes(store().getActiveTab().nodes.map(n => ({ ...n, selected: true })));
+  selectAll();
+  expect(store().collapseSelectionToSubgraph('Cell').ok).toBe(true);
+  const first = store().getActiveTab().nodes[0];
+  store().duplicateNode(first.id);
+  store().renameNode(first.id, 'Encoder');
+  const graph = store().getSerializedGraph();
+  expect(graph.nodes.map(n => n.data.label)).toEqual(['Encoder', undefined]);
+  const restored = resolveSerializedNodes(graph.nodes, [DEF], [], graph.subgraphs);
+  expect(restored.map(n => n.data.label)).toEqual(['Encoder', 'Cell']);
+  store().setNodes(restored);
+  expect(store().enterSubgraph(first.id)).toBe(true);
+  store().renameNode(store().getActiveTab().nodes[0].id, 'Shared input');
+  store().exitSubgraph();
+  expect(store().getActiveTab().nodes.map(n => n.data.label)).toEqual(['Encoder', 'Cell']);
+  selectAll();
+  expect(store().collapseSelectionToSubgraph('Outer').ok).toBe(true);
+  expect(store().enterSubgraph(store().getActiveTab().nodes[0].id)).toBe(true);
+  expect(store().getActiveTab().nodes.map(n => n.data.label)).toEqual(['Encoder', 'Cell']);
+});
+
+it('warns when removing a boundary node from a shared instance', async () => {
+  const { useToastStore } = await import('./toastStore');
+  store().addNode(DEF, { x: 0, y: 0 });
+  const first = store().getActiveTab().nodes[0];
+  store().setNodes([{...first, selected: true}]);
+  const result = store().collapseSelectionToSubgraph('Cell', true);
+  if (!result.ok) throw Error(result.reason);
+  const block = store().getActiveTab().subgraphs[0];
+  store().setSubgraphs([{...block, interface: {...block.interface,
+    outputs: [{innerNode:first.id,innerPort:'out',port:'y',data_type:'ANY'}]}}]);
+  store().duplicateNode(result.instanceId);
+  store().renameNode(result.instanceId, 'Decoder');
+  expect(store().enterSubgraph(result.instanceId)).toBe(true);
+  store().deleteNode(first.id);
+  const message = useToastStore.getState().toasts.slice(-1)[0]?.message;
+  expect(message).toContain('Decoder');
+  expect(message).toContain('Cell');
+  expect(message).toContain('y');
+});

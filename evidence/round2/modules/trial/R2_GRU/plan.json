@@ -1,0 +1,111 @@
+[
+  {
+    "id": "39911d4b-4020-4668-a064-ed84fd1e6ea8",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "5f45adcd-f183-471d-8406-ee7bdba4d507",
+    "op": "RLLayer",
+    "params": {
+      "kind": "cnn",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "39911d4b-4020-4668-a064-ed84fd1e6ea8.pixels"
+    }
+  },
+  {
+    "id": "78c45461-5cdc-4f44-adae-7ac96c1069e4",
+    "op": "RLGRU",
+    "params": {
+      "hidden": 8,
+      "layers": 2,
+      "initial": 0,
+      "bptt": 2,
+      "sequence": 4,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "5f45adcd-f183-471d-8406-ee7bdba4d507.out"
+    }
+  },
+  {
+    "id": "d01b7ed8-e8d0-4363-b477-6ba1e6373eb3",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "78c45461-5cdc-4f44-adae-7ac96c1069e4.y"
+    }
+  },
+  {
+    "id": "de6ce889-a8dc-40b2-b511-7ed8c63631bf",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "78c45461-5cdc-4f44-adae-7ac96c1069e4.y"
+    }
+  },
+  {
+    "id": "3b1fd958-8c73-49c0-a5f4-4296b24bf66c",
+    "op": "RLSample",
+    "params": {
+      "steps": 10,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "d01b7ed8-e8d0-4363-b477-6ba1e6373eb3.out",
+      "critic": "de6ce889-a8dc-40b2-b511-7ed8c63631bf.out"
+    }
+  },
+  {
+    "id": "5f41361d-c8e6-496b-91bc-9c3c77368706",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "3b1fd958-8c73-49c0-a5f4-4296b24bf66c.batch"
+    }
+  },
+  {
+    "id": "c82ed035-f92a-4d7f-b481-14c9d829a12c",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "5f41361d-c8e6-496b-91bc-9c3c77368706.policy",
+      "b": "5f41361d-c8e6-496b-91bc-9c3c77368706.value",
+      "c": "5f41361d-c8e6-496b-91bc-9c3c77368706.entropy"
+    }
+  },
+  {
+    "id": "43f80abb-e01b-4c6a-8718-891f4cdc081a",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 1,
+      "lr": 0.001,
+      "clip": 0.25,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "c82ed035-f92a-4d7f-b481-14c9d829a12c.out"
+    }
+  }
+]

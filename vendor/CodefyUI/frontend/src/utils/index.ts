@@ -473,7 +473,8 @@ export function resolveSerializedNodes(
         type: 'subgraphNode',
         position,
         data: {
-          label: definition?.name || subgraphId,
+          label: typeof raw.data?.label === 'string' && raw.data.label
+            ? raw.data.label : definition?.name || subgraphId,
           type: nodeType,
           params: {},
           definition: definition

@@ -1,0 +1,24 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_reparameterized_action_tracks_critic_gradient ______________
+
+    def test_reparameterized_action_tracks_critic_gradient():
+        from types import SimpleNamespace
+        src=op("RLInput","input")
+        node=op("RLAction","draw",x=src["vector"])
+        node.params["deterministic"]=False
+        x=torch.ones(1,1,requires_grad=True)
+        learner=SimpleNamespace(discrete=False,record=lambda *args:None,distribution=lambda z:torch.distributions.Independent(torch.distributions.Normal(z,torch.ones_like(z)),1))
+        td=TensorDict(dict(observation=x,critic_features=x,goal=x,is_init=x.bool()),[1])
+        frame=Frame(learner,td,"learn")
+        a=frame.get(node["action"])
+>       assert frame.actions==[a]
+E       assert [] == [tensor([[0.2...ddBackward0>)]
+E         
+E         Right contains one more item: tensor([[0.2296]], grad_fn=<AddBackward0>)
+E         Use -v to get more diff
+
+tests/test_round2.py:385: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_reparameterized_action_tracks_critic_gradient
+1 failed in 1.51s

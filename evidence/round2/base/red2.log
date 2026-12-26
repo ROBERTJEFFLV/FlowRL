@@ -1,0 +1,67 @@
+.....F.F..                                                               [100%]
+=================================== FAILURES ===================================
+_________________________ test_transfer_and_semantics __________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-50/test_transfer_and_semantics0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x77abf4782000>
+
+    def test_transfer_and_semantics(tmp_path,monkeypatch):
+        from flowrl.canvas import CanvasLearner
+        cfg=config(tmp_path)
+        g,*_=simple()
+        first=run(cfg,graph=g)
+        file=Path(first["checkpoint"])
+        ck=torch.load(file,weights_only=True)
+        new=tmp_path/"mutated.pt"
+        for key,value in [("vector",[[5],"torch.float32"]),("control_seconds",0.25),("fields",{"field":"other"})]:
+            damaged=dict(ck,semantics=dict(ck["semantics"],input=dict(ck["semantics"]["input"],**{key:value})))
+            torch.save(damaged,new)
+            with pytest.raises(ValueError,match=key):
+                run(replace(cfg,checkpoint=str(new)),graph=g)
+        preview=run(replace(cfg,checkpoint=str(new)),graph=Graph(g.root,g.end,restore_mode="transfer_preview"))
+        assert preview["restore"]["differences"]
+        transferred=run(replace(cfg,checkpoint=str(new)),graph=Graph(g.root,g.end,restore_mode="transfer"))
+        assert transferred["restored_update"]==0 and transferred["checkpoint"]!=str(file)
+        assert run(replace(cfg,checkpoint=str(file)),graph=g)["restored_update"]==1
+        ck["optim"]["opt"]["param_groups"][0]["params"].reverse()
+        torch.save(ck,new)
+        with monkeypatch.context() as m:
+            def no_load(*args,**kw):
+                pytest.fail("mutated optimizer reached parameter write")
+            m.setattr(torch.nn.Module,"load_state_dict",no_load)
+>           with pytest.raises(ValueError,match="顺序"):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: Regex pattern did not match.
+E             Expected regex: '顺序'
+E             Actual message: 'opt 优化器张量形状不匹配'
+
+tests/test_round2.py:148: AssertionError
+__________________________ test_diagnostics_and_hook ___________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-50/test_diagnostics_and_hook0')
+
+    def test_diagnostics_and_hook(tmp_path):
+        from bench_round2 import compare
+        compare("cpu",16,3)
+        g,s,*_=simple()
+        class NonPure(torch.autograd.Function):
+            hits=0
+            @staticmethod
+            def forward(ctx,x):
+                return x
+            @staticmethod
+            def backward(ctx,grad):
+                NonPure.hits+=1
+                return grad
+        old=s.inputs["x"]
+        node=op("RLFunction","custom",fn=lambda a:NonPure.apply(a),a=s["out"])
+        g.sample.inputs["actor"].node.inputs["x"]=node["out"]
+>       with pytest.raises(ValueError,match="backward"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_round2.py:185: Failed
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_transfer_and_semantics - AssertionError: Re...
+FAILED tests/test_round2.py::test_diagnostics_and_hook - Failed: DID NOT RAIS...
+2 failed, 8 passed in 2.40s

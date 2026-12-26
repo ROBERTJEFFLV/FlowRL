@@ -1,0 +1,63 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 3347 个可训练参数 · 20261226T140110Z-c857a06c
+关闭结果
+训练与梯度
+执行图
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+更新
+1
+总损失
+1.70639
+初始概率比最大误差
+0
+裁剪前梯度
+0.672312
+采样毫秒
+3.75351
+更新毫秒
+37.8614
+回合结束
+0
+时间截断
+1
+zero_grad → backward → clip → step · RLOptimize · e175f6
+参数版本
+1
+总目标
+1.70639
+累积真实步数
+0
+想象动作梯度
+缺失
+总反传裁剪前
+0.672312
+裁剪后
+0.25
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · f672dc.policy	RLSum · cca054.a	1.49012e-8	1	1.49012e-8
+RLClip · f672dc.value	RLSum · cca054.b	3.41737	0.5	1.70869
+RLClip · f672dc.entropy	RLSum · cca054.c	-1.72506	0.01	-0.0172506
+Error · b53b53.out	RLSum · cca054.d	0.0997016	0.15	0.0149552
+梯度分项 
+全部损失
+RLClip · f672dc.policy
+RLClip · f672dc.value
+RLClip · f672dc.entropy
+Error · b53b53.out
+ 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+ModelA · 6a0eef	已求导	0.0139857	RLClip · f672dc.policy → 0.0078571 · RLClip · f672dc.value → 0.0240487 · RLClip · f672dc.entropy → 0.0275347 · Error · b53b53.out → 0.176214
+ModelB · 3aaf42	已求导	0.0121126	RLClip · f672dc.policy → 0.0115842 · RLClip · f672dc.value → 0.0925908 · RLClip · f672dc.entropy → 0.0198995 · Error · b53b53.out → 无路径
+TailA · def19c	已求导	0.0129698	RLClip · f672dc.policy → 0.0188482 · RLClip · f672dc.value → 0.198594 · RLClip · f672dc.entropy → 0.0453826 · Error · b53b53.out → 无路径
+TailB · df6ed4	已求导	0.0135341	RLClip · f672dc.policy → 0.00517296 · RLClip · f672dc.value → 0.00258549 · RLClip · f672dc.entropy → 0.0179962 · Error · b53b53.out → 无路径
+RLGRU · c1ca96	已求导	0.0232801	RLClip · f672dc.policy → 0.0734699 · RLClip · f672dc.value → 0.221951 · RLClip · f672dc.entropy → 0.112693 · Error · b53b53.out → 无路径
+RLLSTM · 5a6296	已求导	0.0355402	RLClip · f672dc.policy → 0.0804218 · RLClip · f672dc.value → 0.202251 · RLClip · f672dc.entropy → 0.115498 · Error · b53b53.out → 无路径
+Actor · 33906a	已求导	0.00648068	RLClip · f672dc.policy → 0.237513 · RLClip · f672dc.value → 无路径 · RLClip · f672dc.entropy → 0.583457 · Error · b53b53.out → 无路径
+Critic · 3ce7d7	已求导	0.00458257	RLClip · f672dc.policy → 无路径 · RLClip · f672dc.value → 1.17573 · RLClip · f672dc.entropy → 无路径 · Error · b53b53.out → 无路径
+Predictor · 9aeb8c	已求导	0.00447053	RLClip · f672dc.policy → 无路径 · RLClip · f672dc.value → 无路径 · RLClip · f672dc.entropy → 无路径 · Error · b53b53.out → 0.315283
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140110Z-c857a06c

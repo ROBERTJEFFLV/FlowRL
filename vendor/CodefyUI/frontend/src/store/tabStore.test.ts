@@ -3514,3 +3514,22 @@ describe('tabHasContent / tabNodeCount (#331)', () => {
     ).toBe(false);
   });
 });
+
+describe('copies on a measured canvas', () => {
+  beforeEach(resetToSingleTab);
+  it.each(['duplicate','paste'])('places the %s outside the original card', (method) => {
+    store().addNode(makeDef(),{x:10,y:20});
+    const original = activeTab().nodes[0];
+    store().setNodes([{...original,selected:true,measured:{width:160,height:258}}]);
+    if (method==='paste') {
+      store().copySelectedNodes();
+      store().pasteNodes();
+    } else {
+      store().duplicateNode(original.id);
+    }
+    const { position } = activeTab().nodes[1];
+    expect(Math.abs(position.x-10)>=160 || Math.abs(position.y-20)>=258).toBe(true);
+    store().undo();
+    expect(activeTab().nodes).toHaveLength(1);
+  });
+});

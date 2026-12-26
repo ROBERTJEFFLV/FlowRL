@@ -102,13 +102,13 @@ expression(
     "RLCall",
     "x model",
     "out",
-    "调用 RLLayer.model 或 RLNetwork.model，权重共享，输入独立。",
+    "调用 RLLayer.model 或 RLNetwork.model，权重共享，输入独立。保留特征轴，卷积后可继续分支，进入记忆前请显式 Flatten。",
 )
 expression(
     "RLNetwork",
     "network",
     "model",
-    "连接可编辑 SequentialModel，输出可重复调用的模型引用。",
+    "连接可编辑 SequentialModel。各阶段使用 eval，BatchNorm 统计固定、Dropout 关闭。freeze 仅冻结参数，输入仍可求导。",
     freeze=False,
 )
 expression(
@@ -121,7 +121,13 @@ expression(
     width=32,
     height=0,
 )
-expression("RLJoin", "a b", "out", "依次拼接最后一维，保留环境和时间轴。")
+expression(
+    "RLJoin",
+    "a b",
+    "out",
+    "按 a、b 顺序拼接。last 选末轴，channel 选批次之后的第一特征轴。其余轴必须相同。",
+    axis="last|channel",
+)
 expression(
     "RLDetach",
     "x",
@@ -134,7 +140,7 @@ expression(
     "RLFunction",
     "fn a b?",
     "out second",
-    "PythonScript 返回局部函数 fn(a[, b])，返回一个或两个同设备张量。",
+    "PythonScript 返回局部函数 fn(a[, b])，输出一个或两个同设备同精度张量。保留环境与时间轴，损失可返回标量。",
 )
 expression(
     "RLState",
@@ -153,14 +159,21 @@ expression(
 for cell in ("RLGRU", "RLLSTM"):
     expression(
         cell,
-        "x h_in? reset? " + ("c_in?" if cell == "RLLSTM" else "cell?"),
-        "y h_out" + (" c_out" if cell == "RLLSTM" else ""),
-        "独立记忆。默认按回合重置。h_in / c_in 接 RLState。bptt 与 sequence 为 0 时使用整个采样段。",
+        "x h_in? reset? share? " + ("c_in?" if cell == "RLLSTM" else "cell?"),
+        "y h_out model" + (" c_out" if cell == "RLLSTM" else ""),
+        "model 接参数组或同类 share，权重共享，状态独立。freeze 仅冻结参数。h_in / c_in 接 RLState。"
+        "bptt 和 sequence 默认整段。"
+        + (
+            "LSTMCell 按层堆叠，暂不支持逐门编辑。"
+            if cell == "RLLSTM"
+            else "cell 可接门公式子图。"
+        ),
         hidden=16,
         layers=1,
         initial=0.0,
         bptt=0,
         sequence=0,
+        freeze=False,
     )
 expression(
     "RLSample",
@@ -264,7 +277,11 @@ expression(
 
 expression(
     "RLParameters",
-    "first second third?",
+    "first second? third? fourth?",
     "group",
-    "选择不重复的参数模块，接 RLOptimize.parameters。",
+    "各输入接模型的 model。学习率 -1 继承 RLOptimize.lr，正数独立设定。同一优化步骤只反传一次；按顺序多步请使用 previous。",
+    lr_first=-1.0,
+    lr_second=-1.0,
+    lr_third=-1.0,
+    lr_fourth=-1.0,
 )

@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________________ test_script_captures _____________________________
+
+    def test_script_captures():
+        from flowrl.checkpoint import _function_id
+        def make(factor):
+            return lambda x: x*factor
+        assert _function_id(make(2))==_function_id(make(2))
+>       assert _function_id(make(2))!=_function_id(make(3))
+E       AssertionError: assert '0a3e9fb2ff81f88868b84101ac8c3a7db59b64d3c13936d27313287767b11c99' != '0a3e9fb2ff81f88868b84101ac8c3a7db59b64d3c13936d27313287767b11c99'
+E        +  where '0a3e9fb2ff81f88868b84101ac8c3a7db59b64d3c13936d27313287767b11c99' = <function _function_id at 0x7f005531d260>(<function test_script_captures.<locals>.make.<locals>.<lambda> at 0x7f005534cf40>)
+E        +    where <function test_script_captures.<locals>.make.<locals>.<lambda> at 0x7f005534cf40> = <function test_script_captures.<locals>.make at 0x7f005534ce00>(2)
+E        +  and   '0a3e9fb2ff81f88868b84101ac8c3a7db59b64d3c13936d27313287767b11c99' = <function _function_id at 0x7f005531d260>(<function test_script_captures.<locals>.make.<locals>.<lambda> at 0x7f005534cea0>)
+E        +    where <function test_script_captures.<locals>.make.<locals>.<lambda> at 0x7f005534cea0> = <function test_script_captures.<locals>.make at 0x7f005534ce00>(3)
+
+tests/test_round2.py:303: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_script_captures - AssertionError: assert '0...
+1 failed in 1.52s

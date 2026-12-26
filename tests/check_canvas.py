@@ -31,7 +31,7 @@ def check(a, b):
     return err
 
 
-def detach():
+def detach(historical=True):
     ids = names("P0")
     cases = (
         "base",
@@ -45,7 +45,7 @@ def detach():
     )
     rows = {case: report("P0-" + case)["history"][0]["steps"][0] for case in cases}
     results = {
-        case: load(next((R / ("P0-" + case)).glob("grad-*.pt"))) for case in cases
+        case: load(sorted((R / ("P0-" + case)).glob("grad-*.pt"))[0]) for case in cases
     }
     for case in cases[1:6]:
         assert rows[case]["terms"] == rows["base"]["terms"]
@@ -82,6 +82,8 @@ def detach():
             assert not torch.count_nonzero(results["zero"][key]["raw"])
             assert results["omitted"][key]["raw"] is None
         differences[key] = path_errors
+    if not historical:
+        return differences
     custom = E / "final" / "runs"
     for case in ("custom", "custom-reconnected"):
         r = json.loads((custom / case / "report.json").read_text())
@@ -91,7 +93,7 @@ def detach():
     return differences
 
 
-def audit(name, case):
+def audit(name, case, details=None):
     folder = R / case
     main = R / (name + "-train")
     if case == "P3-resume":
@@ -132,17 +134,49 @@ def audit(name, case):
         opt = optim[selected]
         opt.zero_grad(set_to_none=True)
         loss.backward()
+        actual = (
+            details.setdefault("step" + str(i + 1), {}) if details is not None else {}
+        )
+
+        def compare(key, a, b):
+            b = b.to(a.device)
+            err = check(a, b)
+            if details is not None:
+                diff = (a.detach() - b).abs().flatten()
+                j = int(diff.argmax())
+                actual[key] = dict(
+                    max_abs=err,
+                    index=j,
+                    expected=float(a.detach().flatten()[j]),
+                    actual=float(b.flatten()[j]),
+                    max_relative=float(
+                        (diff / a.detach().abs().flatten().clamp_min(1e-6)).max()
+                    ),
+                )
+            return err
+
         result = {"loss": abs(loss.item() - row["loss"])}
         assert result["loss"] < 1e-5, result
         for key, v in ps.items():
-            result[key + ".raw"] = check(v.grad, ref[key]["raw"])
+            result[key + ".raw"] = compare(key + ".raw", v.grad, ref[key]["raw"])
         nn.utils.clip_grad_norm_(ps.values(), 1.0)
         for key, v in ps.items():
-            result[key + ".clip"] = check(v.grad, ref[key]["clipped"])
+            result[key + ".clip"] = compare(key + ".clip", v.grad, ref[key]["clipped"])
         opt.step()
         for key, v in ps.items():
-            result[key + ".change"] = check(v - ref[key]["before"], ref[key]["delta"])
+            result[key + ".change"] = compare(
+                key + ".change", v - ref[key]["before"], ref[key]["delta"]
+            )
         assert row["order"] == ["zero_grad", "backward", "clip", "step"]
+        if details is not None and not any(
+            s["id"] == row["id"] for s in steps[i + 1 :]
+        ):
+            state = end["optim"][row["id"]]["state"]
+            for j, (key, v) in enumerate(ps.items()):
+                for field, value in opt.state[v].items():
+                    result[key + "." + field] = compare(
+                        key + "." + field, value, state[j][field]
+                    )
         errors["step" + str(i + 1)] = result
 
     def sample(x, a=None):
@@ -175,12 +209,25 @@ def audit(name, case):
         for i in range(2):
             _, lp = sample(x, a)
             ratio = (lp - batch["action_log_prob"].unsqueeze(-1)).exp()
+            if details is not None:
+                details["ratio" + str(i + 1)] = {
+                    "min": ratio.min().item(),
+                    "max": ratio.max().item(),
+                    "crossings": int((ratio.sub(1).abs() > clip).sum()),
+                }
             actor = -torch.minimum(
                 ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv
             ).mean()
             value = 0.5 * F.smooth_l1_loss(nets["Critic"](x), target)
             entropy = -sample(x)[1].mean()
-            step(i, actor + value - 0.01 * entropy, "Actor", "Critic")
+            loss = actor + value - 0.01 * entropy
+            if "Aux" in ids:
+                if i == 0:
+                    check(ratio, torch.ones_like(ratio))
+                if case.endswith("-clip") and i == 1:
+                    assert (ratio.sub(1).abs() > clip).any()
+                loss = loss + 0.03 * F.mse_loss(nets["Critic"](x), r)
+            step(i, loss, "Actor", "Critic")
     elif name == "P4_SAC":
         assert not any(
             n["op"] in ("RLGAE", "RLClip") for n in report(case)["canvas"]["plan"]
@@ -213,7 +260,7 @@ def audit(name, case):
                     t.copy_((1 - tau) * t + tau * p)
     else:
         xa = torch.cat([x, a], -1)
-        n = 2 if case == "P3-two" else 5
+        n = 2 if case.endswith("-two") else 5
         for i in range(n):
             pred = nets["Dynamics"](xa)
             step(i, F.mse_loss(pred, nxt["observation"]), "Dynamics")
@@ -227,7 +274,13 @@ def audit(name, case):
             states.append(z)
         step(n, torch.stack(states, -2).square().mean(), "Actor")
         assert steps[n]["action_grad"] > 0 and steps[n]["delta"][ids["Dynamics"]] == 0
-        assert all(row["real_steps"] == (0 if case == "P3-two" else 8) for row in steps)
+        assert all(
+            row["real_steps"]
+            == (
+                0 if report(case)["canvas"].get("offline", case.endswith("-two")) else 8
+            )
+            for row in steps
+        )
         with torch.no_grad():
             # Evaluate one- and three-step prediction against the same held batch
             # of real observations. Do not cross episode boundaries.
@@ -255,6 +308,11 @@ def audit(name, case):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
     out = {"P0": detach()}
     for name, extra in [
         ("P3", "two"),
@@ -279,4 +337,4 @@ if __name__ == "__main__":
                 ),
                 flush=True,
             )
-    (E / "numeric.json").write_text(json.dumps(out, indent=2) + "\n")
+    (args.output or E / "numeric.json").write_text(json.dumps(out, indent=2) + "\n")

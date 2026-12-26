@@ -1,5 +1,21 @@
 # FlowRL · 在 CodefyUI 里搭建 TorchRL 实验
 
+## 第二轮可视化算法开发版
+
+解压 `FlowRL-Round2-P0-P4-CUDA.zip`，进入 `FlowRL-cu128`。在 Ubuntu 上先用 `nvidia-smi` 确认显卡。首次安装按下方说明运行 `bash install.sh`，已有锁定环境直接启动。
+
+```bash
+bash flowrl.sh doctor
+MUJOCO_GL=egl PORT=8112 bash start.sh
+```
+
+在本机打开 `http://127.0.0.1:8112/`。从[新建空白图](examples/round2/README.md)开始，或在「圖表 → 匯入...」选择 `examples/round2/Release.json`。先执行 preview，再改成 train。诊断模式默认 summary。需要逐参数梯度和离线重放时，采集前把 audit 设为 full。检查点与固定批只加载可信项目产物。
+
+- [第二轮验收表](evidence/round2/ACCEPTANCE.md)记录真实 UI、运行目录、数值对照与未覆盖范围。[独立重建项目](examples/round2/)包含 CartPole、相机、记忆、PPO、SAC、世界模型和外部模拟器。
+- `MUJOCO_GL=egl bash verify.sh` 跑基础回归。`bash verify.sh --cuda` 和 `MUJOCO_GL=egl bash verify.sh --camera` 复查实际设备。`bash verify.sh --round2` 用 CUDA 重算四张算法图及两次独立重建的梯度与更新，用 CPU 和 Gymnasium 对比配对开局。它不训练新策略。
+- 兼容旧 PPO 时保留原节点。显式图必须同时接 rollout 和 optimize。旧检查点信息不完整时先看兼容提示，需要变更结构时先预览迁移。回退请保留原工作副本、用户目录和旧权重，另解压本版到新目录。新开实例可分别设置 `FLOWRL_CODEFY_DATA`、`CODEFYUI_PROJECTS_ROOT` 和空闲端口。
+- 下方旧版安装示例仍适用于依赖安装。请将 ZIP 文件名替换成本轮包名。P0–P4 历史验收单独保留，早期大附件和 Breakout 本地记录不在本轮包中。
+
 **P0–P4 可视化算法版**　解压 `FlowRL-P0-P4-CUDA.zip`，进入 `FlowRL-cu128/`。新安装用 `bash install.sh`，已有环境用 `MUJOCO_GL=egl PORT=8112 bash start.sh`。按[空画布教程](examples/p0p4/README.md)连接第一个共享网络，或导入 `examples/p0p4/P4_SAC_Eval.json`。本轮[验收表与证据](evidence/p0p4/ACCEPTANCE.md)独立于下方历史实验。新版包省略早期大体积验收附件和 MNIST 下载缓存，旧记录中的相关链接仅在原工作副本可用。
 
 打开画布，选任务和输入，展开网络或奖励子图，先看真实样本，再训练。这是一个本地研究工具。默认要求第一张可见的 NVIDIA 显卡，前端已编译，首次安装需要联网下载 Python 和依赖。无需 API 密钥。

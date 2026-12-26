@@ -1,0 +1,206 @@
+add Actor
+add Critic
+add RLSample
+wire RLInput.vector Actor.x
+wire RLInput.vector Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+add RLProbability
+add RLGAE
+add Advantage
+add LogRatio
+add Ratio
+wire RLSample.batch RLProbability.batch
+wire RLSample.batch RLGAE.batch
+wire RLGAE.advantage Advantage.a
+wire RLProbability.logp LogRatio.a
+wire RLProbability.old LogRatio.b
+wire LogRatio.out Ratio.a
+add Clip
+add Plain
+add Clipped
+add Surrogate
+wire Ratio.out Clip.a
+wire Ratio.out Plain.a
+wire Advantage.out Plain.b
+wire Clip.out Clipped.a
+wire Advantage.out Clipped.b
+wire Plain.out Surrogate.a
+wire Clipped.out Surrogate.b
+add Objective
+add ValueLoss
+add Entropy
+add Loss
+add Update
+wire Surrogate.out Objective.a
+wire RLProbability.value ValueLoss.a
+wire RLGAE.target ValueLoss.b
+wire RLProbability.entropy Entropy.a
+wire Objective.out Loss.a
+wire ValueLoss.out Loss.b
+wire Entropy.out Loss.c
+wire Loss.out Update.loss
+wire Update.step FlowRLRun.optimize
+add Aux
+wire RLProbability.value Aux.a
+wire RLInput.reward Aux.b
+wire Aux.out Loss.d
+P4_PPO-preview-graph
+P4_PPO-preview
+P4_PPO-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140131Z-e8a3a41f
+P4_PPO-train-graph
+P4_PPO-train
+P4_PPO-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140135Z-837c7e86
+P4_PPO-reopened
+P4_PPO-eval-graph
+P4_PPO-eval
+P4_PPO-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140143Z-72b7ce03
+P4_PPO-resume-graph
+P4_PPO-resume
+P4_PPO-resume-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140146Z-3567b849
+P4_PPO-base-graph
+P4_PPO-base
+P4_PPO-base-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140150Z-2692fcbe
+P4_PPO-clip-graph
+P4_PPO-clip
+P4_PPO-clip-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140154Z-d22e2bdf
+P4_PPO-back-graph
+P4_PPO-back
+P4_PPO-back-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140158Z-56710377
+P4_SAC-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Actor
+add RLSample
+add RLReplay
+add Pair
+wire RLInput.vector Actor.x
+wire Actor.out RLSample.actor
+wire RLSample.batch RLReplay.batch
+wire RLReplay.batch FlowRLRun.rollout
+wire RLInput.vector Pair.a
+wire RLInput.action Pair.b
+add Q1
+add Q2
+add Slow1
+add Slow2
+add Twin
+wire Pair.out Q1.x
+wire Pair.out Q2.x
+wire Q1.model Slow1.model
+wire Q2.model Slow2.model
+wire Q1.model Twin.first
+wire Q2.model Twin.second
+add NextPolicy
+add NextSample
+add NextPair
+wire RLInput.next NextPolicy.x
+wire Actor.model NextPolicy.model
+wire NextPolicy.out NextSample.x
+wire RLInput.next NextPair.a
+wire NextSample.action NextPair.b
+add NextQ1
+add NextQ2
+add MinNext
+add NextAlpha
+add SoftValue
+wire Slow1.model NextQ1.model
+wire Slow2.model NextQ2.model
+wire NextPair.out NextQ1.x
+wire NextPair.out NextQ2.x
+wire NextQ1.out MinNext.a
+wire NextQ2.out MinNext.b
+wire NextSample.logp NextAlpha.a
+wire MinNext.out SoftValue.a
+wire NextAlpha.out SoftValue.b
+add TD
+add Error1
+add Error2
+add Qloss
+add FitQ
+wire RLInput.reward TD.reward
+wire SoftValue.out TD.next
+wire RLInput.terminated TD.terminated
+wire Q1.out Error1.a
+wire TD.out Error1.b
+wire Q2.out Error2.a
+wire TD.out Error2.b
+wire Error1.out Qloss.a
+wire Error2.out Qloss.b
+wire Qloss.out FitQ.loss
+wire Twin.group FitQ.parameters
+add Resample
+add Current
+add Current1
+add Current2
+wire Actor.out Resample.x
+wire RLInput.vector Current.a
+wire Resample.action Current.b
+wire Current.out Current1.x
+wire Current.out Current2.x
+wire Q1.model Current1.model
+wire Q2.model Current2.model
+add MinQ
+add Alpha
+add SoftCost
+add PolicyLoss
+wire Current1.out MinQ.a
+wire Current2.out MinQ.b
+wire Resample.logp Alpha.a
+wire Alpha.out SoftCost.a
+wire MinQ.out SoftCost.b
+wire SoftCost.out PolicyLoss.a
+add Improve
+add Polyak
+wire PolicyLoss.out Improve.loss
+wire Actor.model Improve.parameters
+wire FitQ.step Improve.previous
+wire Improve.step Polyak.previous
+wire Slow1.model Polyak.target
+wire Slow2.model Polyak.second
+wire Polyak.step FlowRLRun.optimize
+P4_SAC-preview-graph
+P4_SAC-preview
+P4_SAC-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140322Z-ab1d1265
+P4_SAC-train-graph
+P4_SAC-train
+P4_SAC-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140325Z-f8a56237
+P4_SAC-reopened
+P4_SAC-eval-graph
+P4_SAC-eval
+P4_SAC-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140333Z-c4f1a442
+P4_SAC-resume-graph
+P4_SAC-resume
+P4_SAC-resume-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140337Z-5cca610a
+P4_SAC-wrap-graph
+P4_SAC-wrap
+P4_SAC-wrap-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140341Z-c89de854
+P4_SAC-base-graph
+P4_SAC-base
+P4_SAC-base-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140344Z-ddd2b938
+P4_SAC-tau-graph
+P4_SAC-tau
+P4_SAC-tau-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140348Z-abce5d75
+P4_SAC-back-graph
+P4_SAC-back
+P4_SAC-back-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140352Z-15007a4e

@@ -19,3 +19,12 @@ G=.codefyui/graphs/02_mujoco.json
 - 图校验不保证参数范围、张量形状和数值正确。获准运行后先在 preview 模式验证一步，报告实际结果和未验证项。不要自行启动长训练或连接硬件。
 
 CUDA 版锁定 torch 2.11.0+cu128。只做结构检查可用 bash start.sh --validate。训练时请核对 hardware 和 physics 的实际设备，未经请求不要切换到 CPU 或改系统驱动。
+
+## 第二轮显式画布与离线复查
+
+先用独立的 `FLOWRL_CODEFY_DATA`、`CODEFYUI_PROJECTS_ROOT` 和空闲 `PORT` 启动 `bash start.sh`。保留用户图和历史证据。浏览器用 1366×768 或 1920×1080，操作真实控件。旧图参数维护可参考上面的预览命令。新建图、改线与验收用画布，禁止写入 React 状态、项目 JSON 或调用建图接口代替操作。
+
+1. “新增專案…” → “空白圖”。选择 CartPole-v1，连接 Start → FlowRLEnv → FlowRLRun。将 RLInput.vector 接 dense，分叉接 actor 与 critic，再接 RLSample。把 batch 接到 rollout 和 RLClip。将三项按 1、0.5、0.01 接 RLSum，把和接 RLOptimize.loss，step 接 optimize。
+2. 用 preview 查首帧。train 设 8 步、1 批、2 次更新，audit 选 full。保存、导出、关闭并重开。保留同目录的 initial.pt 和 batch.pt。
+3. 清空 checkpoint，fixed_batch 选择本批。先测仅反向，再只在价值支路插 RLDetach，复测并接回。同一批首损失不变，价值项到共享层的梯度应从非零变成无路径再恢复。退出离线时清空固定批与诊断开关，重新核对环境和设备。
+4. 提交前运行 `bash verify.sh` 和 `bash verify.sh --round2`。硬件阻塞单列。新截图、实测、失败与重试存入独立目录，禁止覆盖历史证据、打包窗口授权或对外发布。

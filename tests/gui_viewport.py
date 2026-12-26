@@ -89,7 +89,7 @@ def blank(browser, url, out, w, h):
     return s
 
 
-def case(browser, url, out, w, h, factor):
+def case(browser, url, out, w, h, factor, execute=False):
     s = blank(browser, url, out, w, h)
     p = s.page
     label = f"{w}x{h}-{factor * 100:.0f}"
@@ -126,6 +126,33 @@ def case(browser, url, out, w, h, factor):
         result["sidebar_closed"] = measure(s)
         s.button("收合面板").click()
         result["bottom_closed"] = measure(s)
+        if execute:
+            s.tab("節點")
+            s.clear()
+            s.drag("Start", 475, 148, "Start")
+            s.layout()
+            p.locator('button[title="Fit View"]').click()
+            s.pause(530)
+            from gui_canvas import Canvas
+
+            Canvas.wire(s, "開始", "trigger", ui.ENV, "__trigger")
+            result["edges"] = p.locator(".react-flow__edge").count()
+            assert result["edges"] == 2
+            s.button("▶ 執行").click()
+            s.pause(520)
+            expect(s.button("▶ 執行")).to_be_visible(timeout=60000)
+            s.button("运行详情").click()
+            expect(s.dialog).to_contain_text("首个实际样本")
+            result["preview"] = s.dialog.inner_text()
+            assert "preview" in result["preview"]
+            s.shot(label + "-preview")
+            s.hit("关闭结果")
+            s.button("匯出").click()
+            with p.expect_download() as saved:
+                s.click("匯出為 JSON")
+                s.prompt(label + "-graph")
+            saved.value.save_as(out / (label + "-graph.json"))
+            assert p.viewport_size == {"width": w, "height": h}
         print(label, "OK", flush=True)
     except Exception:
         s.shot(label + "-failure")
@@ -161,14 +188,20 @@ def main():
     arg = argparse.ArgumentParser()
     arg.add_argument("--port", type=int, default=8141)
     arg.add_argument("--output", type=Path, required=True)
+    arg.add_argument(
+        "--execute",
+        action="store_true",
+        help="Preview at each fixed screen size, skipping resize boundaries",
+    )
     args = arg.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         url = f"http://127.0.0.1:{args.port}/"
         for width, height in ((1920, 1080), (1366, 768)):
             for scale in (1, 0.75, 1.25):
-                case(browser, url, args.output, width, height, scale)
-        threshold(browser, url, args.output)
+                case(browser, url, args.output, width, height, scale, args.execute)
+        if not args.execute:
+            threshold(browser, url, args.output)
         browser.close()
 
 

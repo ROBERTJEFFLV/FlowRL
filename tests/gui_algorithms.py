@@ -38,6 +38,10 @@ def math(name, op, **params):
 
 def p0(s):
     base(s, "P0", "CartPole-v1")
+    shared_ppo(s)
+
+
+def shared_ppo(s):
     block(
         s,
         [

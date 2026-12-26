@@ -1,0 +1,291 @@
+P4_World-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Actor
+add RLSample
+add Transition
+add Dynamics
+wire RLInput.vector Actor.x
+wire Actor.out RLSample.actor
+wire RLSample.batch FlowRLRun.rollout
+wire RLInput.vector Transition.a
+wire RLInput.action Transition.b
+wire Transition.out Dynamics.x
+add Error
+add Fit
+add RLImagine
+wire Dynamics.out Error.a
+wire RLInput.next Error.b
+wire Error.out Fit.loss
+wire Dynamics.model Fit.parameters
+wire RLInput.vector RLImagine.state
+wire Actor.model RLImagine.actor
+wire Dynamics.model RLImagine.world
+add Distance
+add Cost
+add Improve
+wire RLImagine.states Distance.a
+wire Distance.out Cost.a
+wire Cost.out Improve.loss
+wire Fit.step Improve.previous
+wire Actor.model Improve.parameters
+wire Improve.step FlowRLRun.optimize
+P4_World-failure
+ode
+preview
+checkpoint
+engine
+auto
+audit
+full
+Actor
+FlowRL
+x
+out
+model
+kind
+actor
+freeze
+false
+RLSample
+FlowRL
+actor
+critic
+可選
+batch
+steps
+8
+updates
+1
+Dynamics
+FlowRL
+x
+out
+model
+kind
+linear
+width
+4
+freeze
+false
+Error
+FlowRL
+a
+b
+可選
+out
+op
+mse
+Fit
+FlowRL
+loss
+previous
+可選
+parameters
+可選
+step
+repeats
+5
+lr
+0.001
+clip
+1
+optimizer
+Adam
+RLImagine
+FlowRL
+state
+actor
+world
+states
+actions
+horizon
+3
+bptt
+0
+Distance
+FlowRL
+a
+b
+可選
+out
+op
+square
+Cost
+FlowRL
+a
+b
+可選
+out
+op
+mean
+Improve
+FlowRL
+loss
+previous
+可選
+parameters
+可選
+step
+repeats
+1
+lr
+0.001
+clip
+1
+optimizer
+Adam
+節點設定
+FlowRLRun?
+FlowRL
+真实单步预览、PPO 训练或评估。只交换摘要和路径。
+參數
+mode
+preview
+train
+eval
+?
+checkpoint
+?
+engine
+auto
+explicit
+legacy
+?
+audit
+summary
+full
+off
+?
+▾
+進階
+8
+output
+?
+limit
+?
+restore_mode
+strict
+transfer_preview
+transfer
+?
+compare_policy
+?
+forward_only
+?
+fixed_batch
+?
+backward_only
+?
+trace_graph
+?
+連接埠
+輸入
+env
+ANY
+reference
+ANY
+可選
+tracking
+ANY
+可選
+ppo
+ANY
+可選
+actor
+MODEL
+可選
+critic
+MODEL
+可選
+encoder
+MODEL
+可選
+rollout
+ANY
+可選
+optimize
+ANY
+可選
+reward_fn
+ANY
+可選
+observation_fn
+ANY
+可選
+auxiliary
+ANY
+可選
+loss_fn
+ANY
+可選
+load_from
+STRING
+可選
+輸出
+sample
+STRING
+summary
+STRING
+checkpoint
+STRING
+camera
+STRING
+curves
+ANY
+›
+檢視器
+▶
+尚未擷取資料
+執行圖表即可擷取數值
+執行紀錄
+訓練
+執行任務
+清除
+▴
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 98, in <module>
+    s.pause(350)
+                 
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 89, in main
+    s.click("截斷梯度 · RLDetach")
+               ^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 40, in run
+    go("preview","preview",audit="full", eval_steps=0)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 39, in go
+    return archive(s.execute(mode,label,**kwargs),label)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_canvas.py", line 110, in execute
+    self.set("FlowRLRun", mode=mode, **params)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_canvas.py", line 90, in set
+    if f.evaluate("el => el.tagName") == "SELECT":
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 16402, in evaluate
+    self._sync(
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_locator.py", line 191, in evaluate
+    return await self._with_element(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_locator.py", line 113, in _with_element
+    handle = await self.element_handle(timeout=timeout)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_locator.py", line 319, in element_handle
+    handle = await self._frame.wait_for_selector(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_frame.py", line 369, in wait_for_selector
+    await self._channel.send(
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.evaluate: Timeout 6000ms exceeded.
+Call log:
+  - waiting for locator("label").filter(has_text=re.compile(r"^eval_steps$")).last.locator("..").locator("input,select,textarea").first
+

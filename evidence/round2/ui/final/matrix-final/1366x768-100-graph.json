@@ -1,0 +1,89 @@
+{
+  "name": "1366x768-100-graph",
+  "description": "",
+  "nodes": [
+    {
+      "id": "d65fc123-1c4a-4288-abaa-9496f790645d",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 626,
+        "y": 505
+      },
+      "data": {
+        "params": {
+          "backend": "gym",
+          "window": "",
+          "env_id": "InvertedPendulum-v5",
+          "num_envs": 1,
+          "workers": "serial",
+          "obs_key": "observation",
+          "critic_key": "",
+          "image_key": "",
+          "shared_visual": false,
+          "dt": 0,
+          "max_steps": 0,
+          "ale_frameskip": 4,
+          "ale_sticky": 0.25
+        }
+      }
+    },
+    {
+      "id": "e49a116d-c049-4538-b5eb-2251918f05aa",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 520,
+        "y": 104
+      },
+      "data": {
+        "params": {
+          "mode": "preview",
+          "eval_steps": 32,
+          "eval_one_episode": false,
+          "eval_score_goal": 0,
+          "checkpoint": "",
+          "output": "runs",
+          "engine": "auto",
+          "audit": "summary",
+          "limit": 8,
+          "restore_mode": "strict",
+          "compare_policy": false,
+          "forward_only": false,
+          "fixed_batch": "",
+          "backward_only": false,
+          "trace_graph": true
+        }
+      }
+    },
+    {
+      "id": "8dfaa3ee-75e2-4afa-9307-152d41e6acba",
+      "type": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "params": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "f4ad53ec-3cf4-4aed-93c0-7652a1246f7a",
+      "source": "d65fc123-1c4a-4288-abaa-9496f790645d",
+      "target": "e49a116d-c049-4538-b5eb-2251918f05aa",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "7fd10595-dfe0-4a04-a189-192e64a14788",
+      "source": "8dfaa3ee-75e2-4afa-9307-152d41e6acba",
+      "target": "d65fc123-1c4a-4288-abaa-9496f790645d",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": []
+}

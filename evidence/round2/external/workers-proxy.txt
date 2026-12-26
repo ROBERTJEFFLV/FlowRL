@@ -1,0 +1,397 @@
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+__________________________ test_process_real_rollout ___________________________
+
+cfg = Config(backend='gym', env_id='InvertedPendulum-v5', num_envs=2, device='cpu', obs_key='observation', critic_key='', dt...itic=False, window='', shared_visual=False, inspect_updates=False, ale_frameskip=4, ale_sticky=0.25, workers='process')
+hardware = {'requested_device': 'cpu', 'device': 'cpu', 'torch': '2.11.0+cu128', 'torchvision': '0.26.0+cu128', ...}
+mode = 'train', actor_net = None, critic_net = None, reward_fn = None
+loss_fn = None, progress = None, cancelled = None, env_factory = None
+encoder_net = None, prediction = None
+graph = <flowrl.canvas.Graph object at 0x707734502a20>
+
+    def _run(
+        cfg,
+        hardware,
+        mode,
+        actor_net,
+        critic_net,
+        reward_fn,
+        loss_fn,
+        progress,
+        cancelled,
+        env_factory,
+        encoder_net,
+        prediction,
+        graph,
+    ):
+        base = Path(cfg.output).expanduser().resolve()
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        dest = base / (stamp + "-" + uuid4().hex[:8])
+        dest.mkdir(parents=True)
+        report = dict(
+            run_dir=str(dest),
+            mode=mode,
+            versions=versions(),
+            hardware=hardware,
+            status="starting",
+            checkpoint="",
+            config=asdict(cfg),
+            history=[],
+            evaluation={},
+            sample={},
+            resume="new_episode",
+        )
+        if cfg.backend == "isaac":
+            report["isaac_options"] = {
+                k: os.getenv(k)
+                for k in (
+                    "FLOWRL_ISAAC_LOCAL_CARTPOLE",
+                    "FLOWRL_ISAAC_PHYSICS",
+                    "FLOWRL_ISAAC_CLIP",
+                )
+            }
+        write(dest / "config.json", asdict(cfg))
+        random.seed(cfg.seed)
+        np.random.seed(cfg.seed % (2**32))
+        torch.manual_seed(cfg.seed)
+        env = None
+        source = None
+        external = [m for m in (actor_net, critic_net, encoder_net) if m is not None]
+        if prediction:
+            external.append(prediction.predictor)
+        original_flags = {p: p.requires_grad for m in external for p in m.parameters()}
+        original_mode = {mod: mod.training for m in external for mod in m.modules()}
+        try:
+            if cfg.source == "csv":
+                shutil.copyfile(Path(cfg.csv_path).expanduser(), dest / "targets.csv")
+            env = (env_factory or make_env)(cfg)
+            if cfg.backend == "window":
+                env.cancelled = cancelled
+            report["physics"] = vars(env).get("flowrl_physics")
+            if report["physics"] is None and cfg.backend == "gym" and env_factory is None:
+                report["physics"] = {
+                    "backend": "Gymnasium",
+                    "device": "cpu",
+                    "note": "Standard Gymnasium and MuJoCo dynamics run on CPU. CUDA accelerates the neural network only.",
+                }
+            source = TargetSource(cfg)
+            if cfg.source == "udp":
+                source.record_to(dest / "udp_samples.csv")
+            sim = Sampler(
+                env,
+                cfg,
+                source,
+                reward_fn,
+                seed=cfg.seed + 10000 if mode == "eval" else cfg.seed,
+            )
+            if cfg.backend == "window":
+                report["transitions"] = sim.transitions
+            if graph:
+                from .canvas import CanvasLearner
+    
+                write(dest / "plan.json", graph.plan)
+                policy = CanvasLearner(graph, cfg, sim, dest)
+            else:
+                policy = Learner(
+                    cfg,
+                    sim.actor_dim,
+                    sim.critic_dim,
+                    env.action_spec,
+                    actor_net,
+                    critic_net,
+                    sim.channels,
+                    encoder_net,
+                    sim.image,
+                    prediction,
+                )
+            if cfg.backend == "window" and not graph:
+                policy.check_visual_heads(sim)
+            offset = (
+                (
+                    policy.restore(cfg.checkpoint, mode == "train")
+                    if graph
+                    else restore(cfg.checkpoint, policy, cfg, mode == "train")
+                )
+                if cfg.checkpoint
+                else 0
+            )
+            report["restored_update"] = offset
+            if cfg.backend == "window" and not (graph and graph.fixed):
+                sim.reset(cfg.seed + 10000 if mode == "eval" else cfg.seed)
+            modules = (
+                list(policy.nets.values())
+                if graph
+                else [m for m in (policy.actor, policy.value, policy.aux) if m is not None]
+            )
+            hardware["parameter_devices"] = verify_placement(
+                (p for m in modules for p in m.parameters()),
+                cfg.device,
+                "network parameters",
+            )
+            hardware["loss_buffer_devices"] = verify_placement(
+                (b for clip in policy.clips.values() for b in clip.buffers())
+                if graph
+                else policy.loss.buffers(),
+                cfg.device,
+                "PPO buffers",
+            )
+            hardware["observation_device"] = str(sim.obs.device)
+            if sim.image is not None:
+                hardware["image_device"] = str(sim.image.device)
+            hardware["gradient_devices"] = []
+            report.update(
+                status="running",
+                source=source.info,
+                control_dt=sim.dt,
+                eval_seed=cfg.seed + 10000,
+                actor_inputs=policy.head.feature_dim
+                if cfg.shared_visual
+                else sim.actor_dim,
+                critic_inputs=policy.head.feature_dim
+                if cfg.shared_visual
+                else sim.critic_dim,
+                distribution="Categorical" if policy.discrete else "TanhNormal",
+                raw_actor_outputs=policy.head.width,
+                trainable=sum(p.numel() for p in policy.params),
+                action_spec=str(env.action_spec),
+                image_channels=sim.channels,
+                sample_limit="first 64 values per vector",
+            )
+            report["bindings"] = {
+                "observation": dict(
+                    key=cfg.obs_key,
+                    shape=list(sim.obs.shape),
+                    consumer="reward" if cfg.shared_visual else "actor",
+                    dtype=str(sim.obs.dtype),
+                ),
+                "critic": dict(
+                    key=cfg.critic_key or cfg.obs_key,
+                    shape=list(sim.critic.shape),
+                    consumer="reward" if cfg.shared_visual else "critic",
+                ),
+                "image": image_binding(sim.image, cfg.image_key, cfg.shared_visual),
+                "target": dict(
+                    shape=list(sim.goal.shape),
+                    sample="before_action",
+                    unit=source.info["unit"],
+                    policy_input=cfg.include_target,
+                    reward_mode=cfg.reward_mode,
+                ),
+                "actual": dict(
+                    key=cfg.obs_key, index=cfg.index, sample="after_action_before_reset"
+                ),
+                "custom_reward": reward_fn is not None,
+                "custom_loss": loss_fn is not None,
+                "feature_prediction": prediction is not None,
+            }
+            if graph:
+                for role in ("actor", "critic"):
+                    ref = graph.sample.inputs.get(role)
+                    report[role + "_inputs"] = policy.widths.get(ref.node) if ref else None
+                for binding, port in (
+                    ("image", "pixels"),
+                    ("observation", "vector"),
+                    ("critic", "critic"),
+                ):
+                    if report["bindings"][binding] is not None:
+                        report["bindings"][binding]["consumer"] = "RLInput." + port
+                report["bindings"]["target"]["policy_input"] = any(
+                    getattr(ref, "port", None) == "goal"
+                    for node in graph.online
+                    for ref in node.inputs.values()
+                )
+            report["trainable_groups"] = (
+                policy.groups()
+                if graph
+                else {
+                    k: sum(p.numel() for p in net.parameters() if p.requires_grad)
+                    for k, net in [
+                        ("actor", policy.actor),
+                        ("critic", policy.value),
+                        ("aux", policy.aux),
+                    ]
+                    if net is not None
+                }
+            )
+            camera = vars(env).get("flowrl_camera")
+            if camera is not None:
+                from PIL import Image
+    
+                raw = camera.previous
+                report["bindings"]["image"] = dict(
+                    key="observation_fn",
+                    shape=list(raw.shape),
+                    dtype=str(raw.dtype),
+                    consumer="observation_fn → actor + critic",
+                    features=sim.obs.size(-1),
+                )
+                Image.fromarray(raw).save(dest / "first_frame.png")
+                report["first_frame"] = "first_frame.png"
+            if sim.image is not None and (
+                sim.image.dtype == torch.uint8 or cfg.backend == "window"
+            ):
+                from PIL import Image
+    
+                img = sim.image[0].permute(1, 2, 0).cpu().numpy()
+                if cfg.backend == "window":
+                    img = np.rint(img * env.options.divisor).clip(0, 255).astype(np.uint8)
+                frame = Image.fromarray(img[:, :, 0] if img.shape[2] == 1 else img)
+                frame.thumbnail((512, 512))
+                frame.save(dest / "first_frame.png")
+                report["first_frame"] = "first_frame.png"
+            if mode == "preview":
+                data = sim.collect(policy, 1, True, cancelled)
+                report["sample"] = preview(data)
+            elif mode == "train":
+                for i in range(1, cfg.updates + 1):
+                    start = time.perf_counter()
+                    if sim.realtime and i > 1:
+                        sim.reset(cfg.seed, new_series=False)
+                    if graph and graph.fixed:
+                        from tensordict import TensorDict
+    
+                        fixed = torch.load(
+                            graph.fixed, weights_only=True, map_location=cfg.device
+                        )
+                        data = TensorDict(
+                            fixed["data"], batch_size=fixed["shape"], device=cfg.device
+                        )
+                        if fixed["shape"] != [cfg.num_envs, cfg.steps]:
+                            raise ValueError(
+                                f"固定批形状 {fixed['shape']} 和环境数、采样步数不匹配"
+                            )
+                        offset = policy.restore(
+                            Path(graph.fixed).with_name("initial.pt"), True, comparison=True
+                        )
+                        report["restored_update"] = offset
+                    else:
+>                       data = sim.collect(policy, cfg.steps, False, cancelled)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+flowrl/runner.py:708: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.12/site-packages/torch/utils/_contextlib.py:124: in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+flowrl/rollout.py:288: in collect
+    before_decision()
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:188: in __call__
+    msg, result = channel.recv()
+                  ^^^^^^^^^^^^^^
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:250: in recv
+    buf = self._recv_bytes()
+          ^^^^^^^^^^^^^^^^^^
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:430: in _recv_bytes
+    buf = self._recv(4)
+          ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <multiprocessing.connection.Connection object at 0x7077345034d0>
+size = 4, read = <built-in function read>
+
+    def _recv(self, size, read=_read):
+        buf = io.BytesIO()
+        handle = self._handle
+        remaining = size
+        while remaining > 0:
+            chunk = read(handle, remaining)
+            n = len(chunk)
+            if n == 0:
+                if remaining == size:
+>                   raise EOFError
+E                   EOFError
+
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:399: EOFError
+
+During handling of the above exception, another exception occurred:
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-40/test_process_real_rollout0')
+
+    def test_process_real_rollout(tmp_path):
+        cfg = Config(num_envs=2,env_id="InvertedPendulum-v5",output=str(tmp_path),eval_steps=0)
+        graph=recurrent()
+        a=run(cfg,graph=graph)
+>       b=run(replace(cfg,workers="process"),graph=recurrent())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_external_workers.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:435: in run
+    return _run(
+flowrl/runner.py:800: in _run
+    env.close()
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:1509: in close
+    self._shutdown_workers()
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:136: in decorated_fun
+    return fun(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py:3202: in _shutdown_workers
+    self.parent_channels[worker_idx].send(("close", None))
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:206: in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:427: in _send_bytes
+    self._send(header + buf)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <multiprocessing.connection.Connection object at 0x7077345034d0>
+buf = b'\x00\x00\x00\x17\x80\x04\x95\x0c\x00\x00\x00\x00\x00\x00\x00\x8c\x05close\x94N\x86\x94.'
+write = <built-in function write>
+
+    def _send(self, buf, write=_write):
+        remaining = len(buf)
+        while True:
+>           n = write(self._handle, buf)
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E           BrokenPipeError: [Errno 32] Broken pipe
+
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/connection.py:384: BrokenPipeError
+----------------------------- Captured stderr call -----------------------------
+Process SpawnProcess-1:
+Process SpawnProcess-2:
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3664, in _run_worker_pipe_shared_mem
+    attr = _resolve_nested_attr(env, cmd)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3662, in _resolve_nested_attr
+    return getattr(obj, attr)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/common.py", line 4557, in __getattr__
+    return getattr(env, attr)
+           ^^^^^^^^^^^^^^^^^^
+AttributeError: 'TimeLimit' object has no attribute 'before_decision'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3677, in _run_worker_pipe_shared_mem
+    raise AttributeError(
+AttributeError: querying before_decision from env resulted in an error.
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3664, in _run_worker_pipe_shared_mem
+    attr = _resolve_nested_attr(env, cmd)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3662, in _resolve_nested_attr
+    return getattr(obj, attr)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/common.py", line 4557, in __getattr__
+    return getattr(env, attr)
+           ^^^^^^^^^^^^^^^^^^
+AttributeError: 'TimeLimit' object has no attribute 'before_decision'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/home/rob/RL_platform/FlowRL-cu128/.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/torchrl/envs/batched_envs.py", line 3677, in _run_worker_pipe_shared_mem
+    raise AttributeError(
+AttributeError: querying before_decision from env resulted in an error.
+=========================== short test summary info ============================
+FAILED tests/test_external_workers.py::test_process_real_rollout - BrokenPipe...
+1 failed, 3 passed in 3.39s

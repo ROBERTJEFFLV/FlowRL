@@ -8,8 +8,8 @@ from playwright.sync_api import expect, sync_playwright
 from gui_canvas import Canvas
 
 
-def camera(s):
-    s.begin("P2_GRU")
+def camera(s, name="P2_GRU"):
+    s.begin(name)
     s.add("Start")
     s.add(
         "FlowRLEnv",
@@ -96,8 +96,8 @@ def check(s, name):
     s.save()
 
 
-def swap(s):
-    variant(s, "P2_LSTM")
+def swap(s, name="P2_LSTM"):
+    variant(s, name)
     remove(s, "RLGRU")
     s.add("RLLSTM", hidden=12, bptt=3)
     s.add("RLState", initial=0.125, carry=False)
@@ -111,8 +111,8 @@ RLLSTM.y Critic.x""")
     s.save()
 
 
-def parallel(s):
-    variant(s, "P2_Fusion")
+def parallel(s, name="P2_Fusion"):
+    variant(s, name)
     remove(s, "Actor")
     remove(s, "Critic")
     s.add("RLGRU", hidden=8, layers=2, bptt=2, sequence=4)
@@ -241,8 +241,8 @@ MATH = [
 ]
 
 
-def gates(s):
-    variant(s, "P2_Cell")
+def gates(s, name="P2_Cell"):
+    variant(s, name)
     s.add("RLGRUFields")
     for first, last, edges in [
         (
@@ -319,8 +319,8 @@ def back(s):
     s.pause(540)
 
 
-def cell(s):
-    gates(s)
+def cell(s, name="P2_Cell"):
+    gates(s, name)
     collapse(s, ["RLGRUFields"] + [label for label, _ in MATH], "GRU Gates")
     collapse(s, ["GRU Gates", "RLGRU"], "GRU Cell")
     s.save()

@@ -42,7 +42,8 @@ class Studio:
 
     def log(self, line):
         with (self.out / "browser.log").open("a", encoding="utf-8") as stream:
-            print(line, file=stream)
+            safe = re.sub(r"(?i)([?&]token=|Authorization: Bearer )[^\s&'\"#]+", r"\1[REDACTED]", line)
+            print(safe, file=stream)
 
     def shot(self, label):
         self.pause(280)

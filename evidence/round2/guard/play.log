@@ -1,0 +1,67 @@
+Guard-blank
+01-environment
+02-wire
+add 開始
+add RLInput
+add FlowRLReward
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLReward.reward_fn FlowRLRun.reward_fn
+add Shared
+add Actor
+add Critic
+add RLSample
+wire RLInput.vector Shared.x
+wire Shared.out Actor.x
+wire Shared.out Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+add RLClip
+add RLSum
+add RLOptimize
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLClip.entropy RLSum.c
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+03-preview-graph
+03-preview
+03-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141010Z-b6a487ca
+unlink RLSample actor
+wire RLInput.critic RLSample.actor
+wrong
+unlink RLSample actor
+wire Actor.out RLSample.actor
+repaired-graph
+repaired
+repaired-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141019Z-b91a8a47
+04-live
+05-stop
+06-train-graph
+06-train
+06-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141027Z-827f30b9
+Guard-reopened
+07-offline-graph
+07-offline
+07-offline-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141035Z-e06c0b99
+08-double-graph
+08-double
+08-double-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141039Z-9b0adaf6
+09-back-graph
+09-back
+09-back-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141043Z-9137c5f7
+10-reloaded-eval-graph
+10-reloaded-eval
+10-reloaded-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141108Z-34f81b52
+11-resume-graph
+11-resume
+11-resume-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141112Z-0b855d26

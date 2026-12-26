@@ -1,0 +1,238 @@
+P4_World-preview-graph
+P4_World-preview
+P4_World-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135902Z-3f23ff67
+P4_World-train-graph
+P4_World-train
+P4_World-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135905Z-c87de942
+P4_World-reopened
+P4_World-eval-graph
+P4_World-eval
+P4_World-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135913Z-1b3ac4e4
+P4_World-resume-graph
+P4_World-resume
+P4_World-resume-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135917Z-9f8fe43a
+P4_World-base-graph
+P4_World-base
+P4_World-base-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135921Z-25f6ba34
+P4_World-two-graph
+P4_World-two
+P4_World-two-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135925Z-b53e7d6e
+P4_World-back-graph
+P4_World-back
+P4_World-back-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135930Z-b465a080
+P4_PPO-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Actor
+P4_PPO-failure
+CodefyUI
+P4_PPO
+main
+執行
+▾
+停止
+跟隨設定（NVIDIA CUDA）
+CPU
+NVIDIA CUDA · 可用 8.3 / 12.0 GiB
+檔案
+匯出
+範例圖庫
+重新載入節點
+自訂節點
+自動排版
+▾
+閒置
+⚙
+?
+Aa
+中
+P4_PPO
+×
++
+節點
+FlowRL
+2
+▾
+RLLayer
+按实际输入推断宽度。actor 按动作空间输出，critic 输出一列。model 接 RLCall 可共享。
+RLCall
+调用 RLLayer.model 或 RLNetwork.model，权重共享，输入独立。保留特征轴，卷积后可继续分支，进入记忆前请显式 Flatten。
+開始
+FlowRLEnv
+FlowRL
+env
+backend
+gym
+env_id
+InvertedPendulum-v5
+num_envs
+1
+workers
+serial
+obs_key
+observation
+FlowRLRun
+真实单步预览、PPO 训练或评估。只交换摘要和路径。
+FlowRLRun
+FlowRL
+env
+reference
+可選
+tracking
+可選
+ppo
+可選
+actor
+可選
+critic
+可選
+encoder
+可選
+rollout
+可選
+optimize
+可選
+reward_fn
+可選
+observation_fn
+可選
+auxiliary
+可選
+loss_fn
+可選
+load_from
+可選
+sample
+summary
+checkpoint
+camera
+curves
+运行结果与梯度
+mode
+preview
+checkpoint
+engine
+auto
+audit
+summary
+RLInput
+FlowRL
+vector
+pixels
+critic
+reset
+goal
+action
+next
+next_pixels
+reward
+terminated
+done
+Actor
+FlowRL
+x
+out
+model
+kind
+actor
+freeze
+false
+Critic
+FlowRL
+x
+out
+model
+kind
+dense
+width
+16
+freeze
+false
+節點設定
+Critic
+FlowRL
+按实际输入推断宽度。actor 按动作空间输出，critic 输出一列。model 接 RLCall 可共享。
+參數
+kind
+dense
+actor
+critic
+cnn
+linear
+?
+width
+?
+freeze
+?
+連接埠
+輸入
+x
+ANY
+輸出
+out
+ANY
+model
+ANY
+›
+檢視器
+▶
+尚未擷取資料
+執行圖表即可擷取數值
+執行紀錄
+訓練
+執行任務
+清除
+▴
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 190, in <module>
+    if __name__=="__main__": main()
+                             ^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 181, in main
+    run(s,name)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 33, in run
+    expanded(s)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_algorithms.py", line 118, in expanded
+    block(
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_algorithms.py", line 24, in block
+    s.add(typ, name, **params)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_canvas.py", line 66, in add
+    self.prompt(label)
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_external.py", line 85, in prompt
+    self.button("確定").click()
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 16196, in click
+    self._sync(
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_locator.py", line 162, in click
+    return await self._frame._click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_frame.py", line 566, in _click
+    await self._channel.send("click", self._timeout, locals_to_params(locals()))
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+Call log:
+  - waiting for get_by_role("button", name="確定", exact=True)
+    - locator resolved to <button type="submit" class="_confirmBtn_7f3th_115 ">確定</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+

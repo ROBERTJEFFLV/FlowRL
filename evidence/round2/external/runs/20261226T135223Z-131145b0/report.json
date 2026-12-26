@@ -1,0 +1,169 @@
+{
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/runs/round2/external/20261226T135223Z-131145b0",
+  "mode": "train",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "ale-py": "0.12.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "hardware": {
+    "requested_device": "cuda:0",
+    "device": "cuda:0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti",
+    "cuda_smoke": true,
+    "compute_capability": [
+      8,
+      9
+    ],
+    "parameter_devices": [
+      "cuda:0"
+    ],
+    "loss_buffer_devices": [
+      "cuda:0"
+    ],
+    "observation_device": "cuda:0",
+    "gradient_devices": []
+  },
+  "status": "cancelled",
+  "checkpoint": "",
+  "config": {
+    "backend": "gym",
+    "env_id": "CartPole-v1",
+    "num_envs": 2,
+    "device": "cuda:0",
+    "obs_key": "observation",
+    "critic_key": "",
+    "dt": 0,
+    "seed": 7,
+    "steps": 32,
+    "updates": 1,
+    "epochs": 3,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "entropy": 0.0,
+    "value_coef": 0.5,
+    "grad_clip": 1.0,
+    "hidden": 64,
+    "model": "mlp",
+    "include_target": false,
+    "source": "constant",
+    "target": 0.0,
+    "csv_path": "",
+    "udp_port": 9876,
+    "timeout": 2.0,
+    "index": 0,
+    "weight": 0.0,
+    "scale": 1.0,
+    "reward_mode": "add",
+    "aux_weight": 0.0,
+    "output": "runs/round2/external",
+    "checkpoint": "",
+    "eval_steps": 0,
+    "eval_one_episode": false,
+    "eval_score_goal": 0,
+    "image_key": "",
+    "max_steps": 0,
+    "freeze_actor": false,
+    "freeze_critic": false,
+    "window": "",
+    "shared_visual": false,
+    "inspect_updates": false,
+    "ale_frameskip": 4,
+    "ale_sticky": 0.25,
+    "workers": "process"
+  },
+  "history": [],
+  "evaluation": {},
+  "sample": {},
+  "resume": "new_episode",
+  "physics": {
+    "backend": "Gymnasium",
+    "device": "cpu",
+    "env_id": "CartPole-v1",
+    "step_dt": 0.02,
+    "workers": "process",
+    "wrapper": "ParallelEnv",
+    "worker_pids": [
+      62056,
+      62057
+    ],
+    "seeds": [
+      7,
+      881585298
+    ]
+  },
+  "restored_update": 0,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "control_dt": 0.02,
+  "eval_seed": 10007,
+  "actor_inputs": 16,
+  "critic_inputs": 16,
+  "distribution": "Categorical",
+  "raw_actor_outputs": 2,
+  "trainable": 1107,
+  "action_spec": "Categorical(\n    shape=torch.Size([2]),\n    space=CategoricalBox(n=2),\n    device=cuda:0,\n    dtype=torch.int64,\n    domain=discrete)",
+  "image_channels": 0,
+  "sample_limit": "first 64 values per vector",
+  "bindings": {
+    "observation": {
+      "key": "observation",
+      "shape": [
+        2,
+        4
+      ],
+      "consumer": "RLInput.vector",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "observation",
+      "shape": [
+        2,
+        4
+      ],
+      "consumer": "RLInput.critic"
+    },
+    "image": null,
+    "target": {
+      "shape": [
+        2,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": false,
+      "reward_mode": "add"
+    },
+    "actual": {
+      "key": "observation",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": false,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "0a9d97d5-7e66-4fdc-8405-f8d3a784e66c": 1056,
+    "85ad89c0-0864-426b-95b0-23d7ca56a80c": 34,
+    "01139d89-51cc-4233-a626-badbecf89e8f": 17
+  },
+  "error": "InterruptedError: Run cancelled"
+}

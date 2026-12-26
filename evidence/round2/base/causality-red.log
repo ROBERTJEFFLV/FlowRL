@@ -1,0 +1,15 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________________ test_direct_privileged_wire __________________________
+
+    def test_direct_privileged_wire():
+        graph,shared,*_=simple()
+        graph.sample.inputs["actor"]=shared.inputs["x"].node["critic"]
+>       with pytest.raises(ValueError,match="critic"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_round2.py:276: Failed
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_direct_privileged_wire - Failed: DID NOT RA...
+1 failed in 1.37s

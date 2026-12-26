@@ -1,0 +1,112 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+__________________________ test_process_real_rollout ___________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-38/test_process_real_rollout0')
+
+    def test_process_real_rollout(tmp_path):
+        cfg = Config(num_envs=2,env_id="InvertedPendulum-v5",output=str(tmp_path),eval_steps=0)
+        graph=recurrent()
+        a=run(cfg,graph=graph)
+>       b=run(replace(cfg,workers="process"),graph=recurrent())
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_external_workers.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+obj = Config(backend='gym', env_id='InvertedPendulum-v5', num_envs=2, device='cpu', obs_key='observation', critic_key='', dt...or=False, freeze_critic=False, window='', shared_visual=False, inspect_updates=False, ale_frameskip=4, ale_sticky=0.25)
+changes = {'workers': 'process', 'backend': 'gym', 'env_id': 'InvertedPendulum-v5', 'num_envs': 2, ...}
+
+    def replace(obj, /, **changes):
+        """Return a new object replacing specified fields with new values.
+    
+        This is especially useful for frozen classes.  Example usage::
+    
+          @dataclass(frozen=True)
+          class C:
+              x: int
+              y: int
+    
+          c = C(1, 2)
+          c1 = replace(c, x=3)
+          assert c1.x == 3 and c1.y == 2
+        """
+    
+        # We're going to mutate 'changes', but that's okay because it's a
+        # new dict, even if called with 'replace(obj, **my_changes)'.
+    
+        if not _is_dataclass_instance(obj):
+            raise TypeError("replace() should be called on dataclass instances")
+    
+        # It's an error to have init=False fields in 'changes'.
+        # If a field is not in 'changes', read its value from the provided obj.
+    
+        for f in getattr(obj, _FIELDS).values():
+            # Only consider normal fields or InitVars.
+            if f._field_type is _FIELD_CLASSVAR:
+                continue
+    
+            if not f.init:
+                # Error if this field is specified in changes.
+                if f.name in changes:
+                    raise ValueError(f'field {f.name} is declared with '
+                                     'init=False, it cannot be specified with '
+                                     'replace()')
+                continue
+    
+            if f.name not in changes:
+                if f._field_type is _FIELD_INITVAR and f.default is MISSING:
+                    raise ValueError(f"InitVar {f.name!r} "
+                                     'must be specified with replace()')
+                changes[f.name] = getattr(obj, f.name)
+    
+        # Create the new object, which calls __init__() and
+        # __post_init__() (if defined), using all of the init fields we've
+        # added and/or left in 'changes'.  If there are values supplied in
+        # changes that aren't fields, this will correctly raise a
+        # TypeError.
+>       return obj.__class__(**changes)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Config.__init__() got an unexpected keyword argument 'workers'
+
+.tools/python/cpython-3.12.11-linux-x86_64-gnu/lib/python3.12/dataclasses.py:1588: TypeError
+________________________ test_process_rejects_callback _________________________
+
+    def test_process_rejects_callback():
+        from flowrl.rollout import make_env
+        with pytest.raises(ValueError,match="observation_fn"):
+>           make_env(Config(workers="process"),observation_fn=lambda x:x)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: Config.__init__() got an unexpected keyword argument 'workers'
+
+tests/test_external_workers.py:44: TypeError
+__________________________ test_worker_scope[window] ___________________________
+
+backend = 'window'
+
+    @pytest.mark.parametrize("backend",["window","isaac"])
+    def test_worker_scope(backend):
+        with pytest.raises(ValueError,match="workers"):
+>           Config(workers="process",backend=backend).validate()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: Config.__init__() got an unexpected keyword argument 'workers'
+
+tests/test_external_workers.py:50: TypeError
+___________________________ test_worker_scope[isaac] ___________________________
+
+backend = 'isaac'
+
+    @pytest.mark.parametrize("backend",["window","isaac"])
+    def test_worker_scope(backend):
+        with pytest.raises(ValueError,match="workers"):
+>           Config(workers="process",backend=backend).validate()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: Config.__init__() got an unexpected keyword argument 'workers'
+
+tests/test_external_workers.py:50: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_external_workers.py::test_process_real_rollout - TypeError:...
+FAILED tests/test_external_workers.py::test_process_rejects_callback - TypeEr...
+FAILED tests/test_external_workers.py::test_worker_scope[window] - TypeError:...
+FAILED tests/test_external_workers.py::test_worker_scope[isaac] - TypeError: ...
+4 failed in 1.57s

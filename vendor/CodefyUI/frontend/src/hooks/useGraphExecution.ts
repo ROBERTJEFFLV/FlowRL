@@ -1,3 +1,4 @@
+import { runVersion } from '../utils/flowrlRun';
 import { useCallback, useEffect, useRef } from 'react';
 import type { ExecutionStatus } from '../types';
 import {
@@ -1021,7 +1022,11 @@ export function useGraphExecution() {
     // attachment, which is already correct because the socket handles
     // messages serially: `execute` finishes attaching before `cancel` is
     // read.
-    useTabStore.getState().setLastRunId(tab.id, null);
+    if (execNodes.some((n) => n.type === 'FlowRLRun')) {
+      useTabStore.getState().setLastRunId(tab.id, null, runVersion(checked));
+    } else {
+      useTabStore.getState().setLastRunId(tab.id, null);
+    }
 
     // The note this run's completion logs follows the switch as it is sent
     // here, not as it may stand by then.

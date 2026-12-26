@@ -429,6 +429,7 @@ export function checkCollapse(
   nodes: Node<NodeData>[],
   edges: Edge[],
   selectedIds: string[],
+  single = false,
 ): CollapseCheck {
   const selected = new Set(selectedIds);
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -436,7 +437,7 @@ export function checkCollapse(
     .map((id) => byId.get(id))
     .filter((n): n is Node<NodeData> => n !== undefined);
 
-  if (members.length < 2) {
+  if (members.length < (single ? 1 : 2)) {
     return { ok: false, reason: 'too-few', blockers: [] };
   }
   const notes = members.filter((n) => n.type === 'noteNode');
@@ -507,9 +508,9 @@ export function collapseSelection(
   edges: Edge[],
   subgraphs: SubgraphDefinition[],
   selectedIds: string[],
-  options: { name?: string; id?: string; instanceId?: string } = {},
+  options: { name?: string; id?: string; instanceId?: string; single?: boolean } = {},
 ): CollapseResult {
-  const check = checkCollapse(nodes, edges, selectedIds);
+  const check = checkCollapse(nodes, edges, selectedIds, options.single);
   if (!check.ok) return check;
 
   const selected = new Set(selectedIds);
@@ -613,6 +614,20 @@ export function collapseSelection(
     }
   }
 
+  // A layer can be wrapped before it is wired. Preserve required inputs
+  // and all outputs. Unconnected optional state can be added inside.
+  if (options.single && members.length === 1) {
+    const [member] = members;
+    for (const side of ['inputs', 'outputs'] as const) {
+      const ports = side === 'inputs' ? inputs : outputs;
+      for (const port of member.data.definition?.[side] ?? []) {
+        if (side === 'inputs' && port.optional) continue;
+        if (!ports.some((p) => p.innerPort === port.name)) {
+          ports.push({ port: port.name, innerNode: member.id, innerPort: port.name, data_type: port.data_type });
+        }
+      }
+    }
+  }
   const interfaceSpec: SubgraphInterface = { inputs, outputs, triggerTargets };
   const definition: SubgraphDefinition = {
     id: definitionId,
@@ -650,6 +665,15 @@ export function collapseSelection(
   };
 }
 
+// A shared definition owns the default name and ports. A user alias belongs
+// only to this instance. Keep unrenamed files byte-identical at every depth.
+export function labelOverride(data: NodeData) {
+  if (data.isPreset || typeof data.type !== 'string' || typeof data.label !== 'string' || !data.label) return;
+  const fallback = subgraphIdOf(data.type) === null ? data.type
+    : data.definition?.category === 'Subgraph' ? data.definition.node_name : undefined;
+  if (fallback && data.label !== fallback) return data.label;
+}
+
 function serializeInnerNode(
   node: Node<NodeData>,
   offsetX: number,
@@ -668,24 +692,7 @@ function serializeInnerNode(
         ? { internalParams: node.data.internalParams ?? {} }
         : {}),
       ...(node.data.bypassed ? { bypassed: true } : {}),
-      // The name the user (or an agent's `set_node_meta`) gave the node, on
-      // exactly the terms the TOP-LEVEL serializer writes it (#342, and
-      // `getSerializedGraphOf` in the store, where every clause of this rule
-      // is spelled out). Dropping it here was #400: a collapsed node leaves
-      // the canvas, so the definition is the only record of its name left and
-      // losing it is permanent.
-      //
-      // Read back by `resolveSerializedNodes`, which both readers of a
-      // definition go through -- `enterSubgraph` and `expandInstance` -- so
-      // the key restores the name on screen with no reader change.
-      ...(!node.data.isPreset
-        && typeof node.data.type === 'string'
-        && !node.data.type.startsWith(SUBGRAPH_TYPE_PREFIX)
-        && typeof node.data.label === 'string'
-        && node.data.label !== ''
-        && node.data.label !== node.data.type
-        ? { label: node.data.label }
-        : {}),
+      ...(labelOverride(node.data) ? { label: node.data.label } : {}),
     },
   };
 }
@@ -935,7 +942,7 @@ export function refreshInstances(
       ...node,
       data: {
         ...node.data,
-        label: definition.name || definition.id,
+        label: labelOverride(node.data) || definition.name || definition.id,
         definition: rendered,
       },
     };

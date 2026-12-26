@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 /home/rob/RL_platform/FlowRL-cu128/vendor/CodefyUI/frontend
+
+ ❯ src/utils/subgraph.test.ts (43 tests | 1 failed) 13ms
+   × wraps a single layer without losing connected endpoints or hiding required unconnected ports 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/utils/subgraph.test.ts > wraps a single layer without losing connected endpoints or hiding required unconnected ports
+Error: too-few
+ ❯ src/utils/subgraph.test.ts:771:25
+    769|   const options={ single:true, id:'sg', instanceId:'inst' };
+    770|   const result=collapseSelection(nodes,edges,[],['b'],options);
+    771|   if (!result.ok) throw Error(result.reason);
+       |                         ^
+    772|   expect(result.edges.some((e)=>e.target==='inst')).toBe(true);
+    773|   expect(result.edges.some((e)=>e.source==='inst')).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 42 passed (43)
+   Start at  21:55:53
+   Duration  418ms (transform 79ms, setup 81ms, import 71ms, tests 13ms, environment 180ms)
+

@@ -85,6 +85,16 @@ class CodefyIntegration(unittest.TestCase):
                 check(json.loads(path.read_text(encoding="utf-8")))
         self.assertIn("flowrl", [s.parsed.name for s in active_skills()])
 
+    def test_disconnected_canvas_does_not_invoke_legacy(self):
+        from codefy.runner import execute
+        graph=json.loads((ROOT / "examples/round2/P0.json").read_text())
+        graph["edges"]=[e for e in graph["edges"] if e["targetHandle"] not in ("rollout","optimize")]
+        run=next(n for n in graph["nodes"] if n["type"]=="FlowRLRun")
+        run["data"]["params"].update(output=self.folder, mode="preview")
+        with self.assertRaisesRegex(Exception, "rollout.*optimize"):
+            asyncio.run(execute(graph))
+        self.assertFalse(list(Path(self.folder).glob("*/report.json")))
+
     def test_preview_uses_real_transition(self):
         graph, _ = self.document("01_preview")
         result = self.execute(graph)

@@ -1,0 +1,104 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 22 个可训练参数 · 20261226T140352Z-15007a4e
+关闭结果
+训练与梯度
+执行图
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+更新
+1
+总损失
+-0.0858991
+初始概率比最大误差
+缺失
+裁剪前梯度
+0.347039
+采样毫秒
+2.60409
+更新毫秒
+18.2717
+回合结束
+2
+时间截断
+0
+zero_grad → backward → clip → step · FitQ · a4f909
+参数版本
+1
+总目标
+1.40324
+累积真实步数
+0
+想象动作梯度
+缺失
+总反传裁剪前
+2.58782
+裁剪后
+1
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+Error1 · 4aaf22.out	Qloss · bb4ecf.a	0.990012	1	0.990012
+Error2 · 28fa17.out	Qloss · bb4ecf.b	0.413223	1	0.413223
+梯度分项 
+全部损失
+Error1 · 4aaf22.out
+Error2 · 28fa17.out
+ 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · 7a61b3	未选	0	Error1 · 4aaf22.out → 未选 · Error2 · 28fa17.out → 未选
+Q1 · 806a17	已求导	0.00244948	Error1 · 4aaf22.out → 2.2112 · Error2 · 28fa17.out → 无路径
+Slow1 · 02ae95	冻结	0	Error1 · 4aaf22.out → 冻结 · Error2 · 28fa17.out → 冻结
+Q2 · 9ac0fc	已求导	0.00244947	Error1 · 4aaf22.out → 无路径 · Error2 · 28fa17.out → 1.34441
+Slow2 · afe599	冻结	0	Error1 · 4aaf22.out → 冻结 · Error2 · 28fa17.out → 冻结
+zero_grad → backward → clip → step · Improve · 217506
+参数版本
+2
+总目标
+-0.0858991
+累积真实步数
+0
+想象动作梯度
+缺失
+总反传裁剪前
+0.347039
+裁剪后
+0.347039
+学习率
+0.001
+分项	原始值
+PolicyLoss · 7ae453.out	-0.0858991
+梯度分项 
+全部损失
+PolicyLoss · 7ae453.out
+ 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · 7a61b3	已求导	0.00316226	PolicyLoss · 7ae453.out → 0.347039
+Q1 · 806a17	未选	0	PolicyLoss · 7ae453.out → 未选
+Slow1 · 02ae95	冻结	0	PolicyLoss · 7ae453.out → 冻结
+Q2 · 9ac0fc	未选	0	PolicyLoss · 7ae453.out → 未选
+Slow2 · afe599	冻结	0	PolicyLoss · 7ae453.out → 冻结
+目标网络软更新 · Polyak · 15ddbe
+id
+15ddbe8b-6b5d-431c-b6a8-d85a3002c276
+target
+02ae9504-e0a2-499c-a889-2cc18c46e510
+tau
+0.005
+delta
+0.000012258
+目标网络软更新 · Polyak · 15ddbe
+id
+15ddbe8b-6b5d-431c-b6a8-d85a3002c276
+target
+afe599e3-2b24-4c7c-9e4f-ee1f156fb3c8
+tau
+0.005
+delta
+0.000012261
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140352Z-15007a4e
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · InvertedPendulum-v5 · /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140352Z-15007a4e/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

@@ -1,0 +1,90 @@
+A.L.E: Arcade Learning Environment (version 0.12.1+8a8fafb)
+[Powered by Stella]
+..........[92m2026-12-26 22:05:48,527 [torchrl][INFO][0m    Initialized LazyTensorStorage with torch.Size([50]) shape[92m [END][0m
+[92m2026-12-26 22:05:48,610 [torchrl][INFO][0m    Initialized LazyTensorStorage with torch.Size([50]) shape[92m [END][0m
+.........PPO float32 absolute differences {'logp': 4.76837158203125e-07, 'value': 5.960464477539063e-08, 'objective': 0.0, 'critic': 0.0, 'grad': 0.0, 'updated': 0.0}
+.........................Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/_td.py", line 2976, in _get_str
+    return self._tensordict[key]
+           ~~~~~~~~~~~~~~~~^^^^^
+KeyError: 'missing-obs'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 138, in read
+    val = td[tuple(key.split("/"))]
+          ~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/base.py", line 693, in __getitem__
+    return self._get_tuple_maybe_non_tensor(idx_unravel, NO_DEFAULT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/base.py", line 8618, in _get_tuple_maybe_non_tensor
+    result = self._get_tuple(key, default, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/_td.py", line 2981, in _get_tuple
+    first = self._get_str(key[0], default, **kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/_td.py", line 2978, in _get_str
+    return self._default_get(key, default)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/.venv/lib/python3.12/site-packages/tensordict/base.py", line 8555, in _default_get
+    raise KeyError(
+KeyError: 'key "missing-obs" not found in TensorDict with keys [\'done\', \'observation\', \'terminated\', \'truncated\']'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/isaac_job.py", line 117, in <module>
+    _main(Path(sys.argv[1]))
+  File "/home/rob/RL_platform/FlowRL-cu128/codefy/isaac_job.py", line 102, in _main
+    result = run(
+             ^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 461, in run
+    return _run(
+           ^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/runner.py", line 558, in _run
+    sim = Sampler(
+          ^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 232, in __init__
+    self.reset(cfg.seed if seed is None else seed)
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 258, in reset
+    self.obs, self.critic = self.fields(self.td)
+                            ^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 280, in fields
+    obs = read(td, c.obs_key, c)
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/rollout.py", line 140, in read
+    raise KeyError(f"No {key!r}. Available: {list(td.keys(True, True))}") from exc
+KeyError: "No 'missing-obs'. Available: ['observation', 'truncated', 'done', 'terminated']"
+...uuuuuuuuu............uuuuu.....s..................................gru per-parameter center difference max 2.001763182296612e-10
+.lstm per-parameter center difference max 4.799962684265413e-11
+........uuuuuuuu................
+123 passed, 1 skipped, 22 subtests passed in 18.68s
+OK  codefy/graphs/01_preview.json
+OK  codefy/graphs/02_mujoco.json
+OK  codefy/graphs/03_custom.json
+OK  codefy/graphs/04_gru.json
+OK  codefy/graphs/05_isaac.json
+OK  codefy/graphs/06_discrete.json
+OK  codefy/graphs/07_isaac_custom.json
+OK  codefy/graphs/08_camera_gru.json
+test_canvas_controls_follow_operation (test_codefy.CodefyIntegration.test_canvas_controls_follow_operation) ... ok
+test_device_for_new_editor (test_codefy.CodefyIntegration.test_device_for_new_editor) ... ok
+test_disconnected_canvas_does_not_invoke_legacy (test_codefy.CodefyIntegration.test_disconnected_canvas_does_not_invoke_legacy) ... ok
+test_graphs_and_skill (test_codefy.CodefyIntegration.test_graphs_and_skill) ... ok
+test_gru_and_discrete (test_codefy.CodefyIntegration.test_gru_and_discrete) ... ok
+test_model_instances_and_parameter_sharing (test_codefy.CodefyIntegration.test_model_instances_and_parameter_sharing) ... ok
+test_native_subgraphs_script_gradients_and_evaluation (test_codefy.CodefyIntegration.test_native_subgraphs_script_gradients_and_evaluation) ... ok
+test_preview_uses_real_transition (test_codefy.CodefyIntegration.test_preview_uses_real_transition) ... ok
+test_process_transport_using_gym (test_codefy.CodefyIntegration.test_process_transport_using_gym) ... ok
+test_reject_miswired_any_and_cancel (test_codefy.CodefyIntegration.test_reject_miswired_any_and_cancel) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 3.415s
+
+OK
+{"gradients": {"loss": 9.0, "full": [6.0, 6.0], "cut_x1": [0.0, 6.0], "central_difference": [6.000000000838668, 6.000000000838668], "max_error": 8.386678018723615e-10}, "tracking": {"initial_mse": 0.00480064072790469, "final_mse": 0.0015843470569967782, "gain": 1.2560126542262946, "steps": 20, "updates": 40}}
+{"train_n": 64, "heldout_n": 16, "train_mse": 0.00021285511320456862, "heldout_mse": 0.00020306548685766757}
+基本验证完成。Isaac Lab 和相机可选验证见 README.md。

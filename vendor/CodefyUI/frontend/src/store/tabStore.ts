@@ -38,7 +38,7 @@ import {
   refreshInstances,
   sameSubgraphs,
   subgraphIdOf,
-  SUBGRAPH_TYPE_PREFIX,
+  labelOverride,
   triggerStarts, // for the block boundary helpers below
   runNodePrefix,
   type CollapseResult,
@@ -520,6 +520,7 @@ export interface TabState {
    * every tab so a list-of-ports tab can scroll to the one that was asked for.
    */
   nodeDetailPort: string | null;
+  nodeDetailEvidence?: string;
   /**
    * Bumped on every `openNodeDetail` call. The modal watches it so a SECOND
    * deep link into the node it is already showing still lands: following
@@ -549,6 +550,8 @@ export interface TabState {
   // Teaching Inspector state
   recordOutputs: boolean;
   lastRunId: string | null;
+  // Matching evidence belongs to a submitted graph, not the mutable canvas.
+  flowrlSubmitted?: string;
   /**
    * Set while the tab's run is submitted but waiting to start (#680): the
    * tab's `status` is `running` throughout, so Stop and the re-attach work
@@ -972,7 +975,7 @@ interface TabStoreState {
      further down. */
   openLayersModal: (id: string) => void;
   closeLayersModal: () => void;
-  openNodeDetail: (id: string, target?: { tab?: string; port?: string }) => void;
+  openNodeDetail: (id: string, target?: { tab?: string; port?: string; evidence?: string }) => void;
   closeNodeDetail: () => void;
   /** One viz card's heatmap / scatter viewer (core#324); see `vizModalNodeId`. */
   openVizModal: (id: string) => void;
@@ -1067,7 +1070,7 @@ interface TabStoreState {
    * Skipped while a block is open: the top level is in the frame stack then.
    */
   removeDroppedEdges: (tabId: string, dropped: { block: string | null; id: string }[]) => void;
-  collapseSelectionToSubgraph: (name?: string) => CollapseResult;
+  collapseSelectionToSubgraph: (name?: string, single?: boolean) => CollapseResult;
   /** Put an instance's definition back on the canvas. One undo step. */
   expandSubgraphInstance: (nodeId: string) => boolean;
   /** Open an instance's definition on the canvas (breadcrumb push). */
@@ -1198,7 +1201,7 @@ interface TabStoreState {
 
   // Teaching Inspector actions
   toggleRecord: () => void;
-  setLastRunId: (tabId: string, runId: string | null) => void;
+  setLastRunId: (tabId: string, runId: string | null, flowrlSubmitted?: string) => void;
   setLastRunCursor: (tabId: string, cursor: number) => void;
   setActiveSegment: (segment: SegmentGroup | null) => void;
   addSegmentGroup: (segment: SegmentGroup) => void;
@@ -1332,6 +1335,28 @@ function selectOnlyNode(nodes: Node<NodeData>[], id: string | null): Node<NodeDa
   });
 }
 
+// Shared interfaces are pruned on exit. Warn while Undo still restores the
+// deleted node directly, for both the context menu and React Flow's Delete.
+function warnRemovedPorts(tab: TabState, removed: Set<string>) {
+  const stack = tab.subgraphStack;
+  const leaf = stack?.[stack.length - 1];
+  if (!leaf) return;
+  const boundary = tab.subgraphs.find(d => d.id === leaf.subgraphId)?.interface;
+  if (!boundary) return;
+  const ports = [...boundary.inputs, ...boundary.outputs]
+    .filter(p => removed.has(p.innerNode)).map(p => p.port);
+  if (boundary.triggerTargets.some(id => removed.has(id))) ports.push('trigger');
+  if (!ports.length) return;
+  const path = stack.map(frame => frame.nodes
+    .filter(n => subgraphIdOf(n.data.type) === frame.subgraphId)
+    .map(n => n.data.label + ' (' + n.id.slice(0, 6) + ')').join('、')).join(' / ');
+  useToastStore.getState().addToast(
+    '删除影响共享子图端口 ' + ports.join('、') + '。相关实例 ' + path
+      + '。返回时会移除关联连线，可按 Ctrl+Z 撤销。',
+    'warning', { sticky: true },
+  );
+}
+
 /**
  * Land a block of foreign nodes plus the definitions they name (core#137).
  *
@@ -1377,7 +1402,7 @@ function mergeIncomingSubgraphs(
       ...n,
       data: {
         ...n.data,
-        label: definition.name || definition.id,
+        label: labelOverride(n.data) || definition.name || definition.id,
         definition: instanceDefinition(definition),
         subgraphId: definition.id,
       },
@@ -1419,8 +1444,9 @@ function collapseKeepingBlockBoundary(
   tab: TabState,
   selectedIds: string[],
   name: string | undefined,
+  single?: boolean,
 ): CollapseResult {
-  const result = collapseSelection(tab.nodes, tab.edges, tab.subgraphs, selectedIds, { name });
+  const result = collapseSelection(tab.nodes, tab.edges, tab.subgraphs, selectedIds, { name, single });
   const openId = openBlockId(tab);
   const open = result.ok ? result.subgraphs.find((d) => d.id === openId) : undefined;
   if (!result.ok || !open) return result;
@@ -2011,6 +2037,22 @@ function insertionOffset(
   return {
     x: target.x - source.x,
     y: target.y + target.height + INSERT_GAP - source.y,
+  };
+}
+
+/** Keep the block's relative layout, including notes bound to selected nodes.
+ * On a measured canvas use the template insertion rule and frame the new block. */
+function copyPlacement(existing: Node<NodeData>[], incoming: Node<NodeData>[], fallback: number) {
+  const measured = existing.some((n) => n.measured?.width && n.measured?.height);
+  const offset = measured ? insertionOffset(existing, incoming) : { x: fallback, y: fallback };
+  const box = measured && nodesBoundingBox(incoming as Node[]);
+  return {
+    position: ({ x, y }: { x: number; y: number }) => ({ x: x + offset.x, y: y + offset.y }),
+    reveal(tabId: string) {
+      if (box) useUIStore.getState().requestLayoutFit(tabId, {
+        ...box, x: box.x + offset.x, y: box.y + offset.y,
+      });
+    },
   };
 }
 
@@ -3867,6 +3909,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
           const removedIds = new Set(
             changes.filter((c) => c.type === 'remove').map((c) => c.id)
           );
+          warnRemovedPorts(tab, removedIds);
           updatedNodes = updatedNodes.map((n) => {
             if (n.type !== 'noteNode' || !n.data.boundToNodeId) return n;
             if (!removedIds.has(n.data.boundToNodeId)) return n;
@@ -4155,6 +4198,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
         nodes: selectOnlyNode(tab.nodes, id),
         nodeDetailTab: target?.tab ?? null,
         nodeDetailPort: target?.port ?? null,
+        nodeDetailEvidence: target?.evidence,
         nodeDetailRequest: tab.nodeDetailRequest + 1,
       })),
     }),
@@ -4436,31 +4480,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
           // Written only when muted (core#128), so a graph nobody has
           // bypassed anything in serializes byte-identically to before.
           ...(n.data.bypassed ? { bypassed: true } : {}),
-          // Written only when the user (or an agent, via set_node_meta) has
-          // actually renamed the node (#342). `n.data.type` is exactly what
-          // the reader falls back to -- `label: raw.data?.label ?? nodeType`,
-          // utils/index.ts:505 -- so comparing against it both guarantees the
-          // round-trip and keeps an unrenamed graph's bytes unchanged.
-          //
-          // Deliberately skipped for a subgraph instance and a preset, whose
-          // labels come from the definition each time they are read and whose
-          // `data.type` therefore never equals the label: emitting for them
-          // would rewrite existing files to say something the reader ignores.
-          //
-          // `typeof n.data.type === 'string'` is not belt-and-braces: a node
-          // can reach here with no `type` at all (the field above writes it
-          // through unchecked), and serialization -- which every Run goes
-          // through -- is the last place that should throw over a missing
-          // optional. Such a node has no fallback for the reader to restore
-          // from either, so it is left exactly as it serialized before.
-          ...(!n.data.isPreset
-            && typeof n.data.type === 'string'
-            && !n.data.type.startsWith(SUBGRAPH_TYPE_PREFIX)
-            && typeof n.data.label === 'string'
-            && n.data.label !== ''
-            && n.data.label !== n.data.type
-            ? { label: n.data.label }
-            : {}),
+          ...(labelOverride(n.data) ? { label: n.data.label } : {}),
         },
       };
     });
@@ -4826,7 +4846,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     });
   },
 
-  collapseSelectionToSubgraph: (name) => {
+  collapseSelectionToSubgraph: (name, single) => {
     const tab = get().getActiveTab();
     if (tab.readOnly) {
       return { ok: false, reason: 'read-only', blockers: [] } as CollapseResult;
@@ -4834,7 +4854,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     const selectedIds = tab.nodes.filter((n) => n.selected).map((n) => n.id);
     // Inside an open block, the cut also crosses the block boundary, which
     // the block's interface holds rather than an edge on this canvas.
-    const result = collapseKeepingBlockBoundary(tab, selectedIds, name);
+    const result = collapseKeepingBlockBoundary(tab, selectedIds, name, single);
     if (!result.ok) return result;
     // The ids that just moved off the canvas and into the definition. From
     // the rest of the tab's point of view they are GONE, so everything
@@ -5123,6 +5143,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   },
 
   deleteNode: (nodeId) => {
+    warnRemovedPorts(get().getActiveTab(), new Set([nodeId]));
     get().pushUndoSnapshot();
     set({
       tabs: updateTab(get().tabs, get().activeTabId, (tab) => ({
@@ -5161,10 +5182,11 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     const tab = get().getActiveTab();
     const original = tab.nodes.find((n) => n.id === nodeId);
     if (!original) return;
+    const placement = copyPlacement(tab.nodes, [original], 40);
     const newNode: Node<NodeData> = {
       ...original,
       id: generateId(),
-      position: { x: original.position.x + 40, y: original.position.y + 40 },
+      position: placement.position(original.position),
       selected: false,
       data: { ...original.data, executionStatus: 'idle', error: undefined },
     };
@@ -5173,6 +5195,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
         nodes: [...t.nodes, newNode],
       })),
     });
+    placement.reveal(tab.id);
   },
 
   renameNode: (nodeId, newLabel) => {
@@ -5587,6 +5610,8 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     const { clipboard } = get();
     if (!clipboard || clipboard.nodes.length === 0) return;
     get().pushUndoSnapshot();
+    const tab = get().getActiveTab();
+    const placement = copyPlacement(tab.nodes, clipboard.nodes, 50);
 
     const idMap = new Map<string, string>();
     clipboard.nodes.forEach((n) => idMap.set(n.id, generateId()));
@@ -5603,7 +5628,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
       return {
         ...cloned,
         id: idMap.get(n.id)!,
-        position: { x: n.position.x + 50, y: n.position.y + 50 },
+        position: placement.position(n.position),
         selected: true,
         data,
       };
@@ -5638,6 +5663,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
         };
       }),
     });
+    placement.reveal(tab.id);
   },
 
   // ── Dirty tracking (partial re-execution) ──
@@ -5825,16 +5851,17 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   // map always yields a new array and a new tab object — which every
   // component selecting on those would see as a change, once per frame, for
   // no reason.
-  setLastRunId: (tabId, runId) =>
+  setLastRunId: (tabId, runId, flowrlSubmitted) =>
     set((state) => {
       const tab = state.tabs.find((t) => t.id === tabId);
-      if (!tab || tab.lastRunId === runId) return {};
+      if (!tab || (tab.lastRunId === runId && flowrlSubmitted === undefined)) return {};
       // A new run always starts the cursor over: cursors are per run, so
       // carrying the previous one forward would make a resume skip the
       // beginning of the new run's log.
       return {
         tabs: updateTab(state.tabs, tabId, () => ({
           lastRunId: runId,
+          ...(runId === null ? { flowrlSubmitted } : {}),
           lastRunCursor: 0,
         })),
       };

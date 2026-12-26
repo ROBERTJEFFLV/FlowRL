@@ -62,6 +62,7 @@ class FlowRLEnv(_Settings):
         "环境输入 · Window Capture、Gymnasium / MuJoCo、Atari ALE、Isaac Lab。"
     )
     DETAILS = (
+        "Gym 的 workers 选 serial 同进程逐个执行，短任务启动快。选 process 每环境独立进程，策略仍批量推理。"
         "Gym 可填 ALE/Breakout-v5。Atari 默认为共享 RGB 视觉策略，控制周期按每秒 60 帧估算。"
         "Isaac Lab 需单独安装并指定解释器。"
         "时间步按每个动作对应的控制周期计算。选 window 后打开窗口与画面，检查输入和控制。"
@@ -83,6 +84,12 @@ class FlowRLEnv(_Settings):
                 visible_when=native,
             ),
             field("num_envs", "并行环境数", min_value=1, visible_when=native),
+            field(
+                "workers",
+                "serial 同进程，适合短任务。process 每环境一个 CPU 子进程，启动较慢。",
+                choices=["serial", "process"],
+                visible_when={"backend": "gym"},
+            ),
             field("obs_key", "决策时可用的向量观测键", visible_when=native),
             field(
                 "critic_key",
@@ -137,6 +144,8 @@ class FlowRLEnv(_Settings):
     def execute(self, inputs, params):
         result = super().execute(inputs, params)
         env = result[self.port][self.port]
+        if env["backend"] != "gym":
+            env["workers"] = "serial"
         if env["backend"] == "window":
             env.update(
                 env_id="X11",
@@ -387,6 +396,8 @@ def summarize(report):
             "image_channels",
             "distribution",
             "raw_actor_outputs",
+            "restore",
+            "engine",
             "restored_update",
             "trainable",
         )
@@ -412,15 +423,28 @@ def summarize(report):
 
     if summary.get("canvas"):
         summary["canvas"] = dict(summary["canvas"])
-        for key in ("trace", "counts", "plan"):
-            rows = summary["canvas"][key]
-            while len(encode()) > 65000 and rows:
-                summary["canvas"]["partial"] = True
-                rows = rows[: len(rows) // 2]
-                summary["canvas"][key] = rows
+        # Retain records from every category in the inspector. The complete
+        # execution file stays on disk for selecting a step or comparing runs.
+        canvas = summary["canvas"]
+        while len(encode()) > 65000:
+            key = max(
+                ("reads", "trace", "counts", "plan"),
+                key=lambda k: (
+                    len(json.dumps(canvas.get(k, [])))
+                    if len(canvas.get(k, [])) > 1
+                    else 0
+                ),
+            )
+            rows = canvas.get(key, [])
+            if len(rows) < 2:
+                break
+            canvas["partial"] = True
+            canvas[key] = rows[::2]
         if len(encode()) > 65000 and summary["last_update"]:
             summary["last_update"] = dict(summary["last_update"])
-            summary["last_update"]["steps"] = summary["last_update"]["steps"][-1:]
+            summary["last_update"]["steps"] = summary["last_update"].get("steps", [])[
+                -1:
+            ]
     result = {
         "summary": encode(),
         "sample": json.dumps(report.get("sample"), ensure_ascii=False, indent=2),
@@ -582,6 +606,51 @@ class FlowRLRun(BaseNode):
             field("checkpoint", "与当前网络匹配的检查点路径"),
             field("output", "输出根目录", advanced=True),
             Param(
+                "engine",
+                T.SELECT,
+                "auto",
+                "auto 按画布识别，explicit 必须接 rollout 和 optimize，legacy 为旧版 PPO",
+                options=["auto", "explicit", "legacy"],
+            ),
+            Param(
+                "audit",
+                T.SELECT,
+                "summary",
+                "详细诊断 full 记录初值、批次与逐参数梯度。summary 为摘要，off 不采集。",
+                options=["summary", "full", "off"],
+            ),
+            Param(
+                "limit",
+                T.INT,
+                8,
+                "最多记录前几次详细优化，超过后仅摘要",
+                min_value=1,
+                max_value=128,
+                advanced=True,
+            ),
+            Param(
+                "restore_mode",
+                T.SELECT,
+                "strict",
+                "严格续训或评估。迁移请先预览差异，再选择 transfer 仅使用匹配权重。",
+                options=["strict", "transfer_preview", "transfer"],
+                advanced=True,
+            ),
+            Param(
+                "compare_policy",
+                T.BOOL,
+                False,
+                "仅对比改动策略在旧样本上的概率与损失，不可产生训练检查点",
+                advanced=True,
+            ),
+            Param(
+                "forward_only",
+                T.BOOL,
+                False,
+                "固定批仅计算前向，不反传或写入参数",
+                advanced=True,
+            ),
+            Param(
                 "fixed_batch",
                 T.STRING,
                 "",
@@ -606,6 +675,11 @@ class FlowRLRun(BaseNode):
         fixed = opts.pop("fixed_batch")
         backward = opts.pop("backward_only")
         inspect = opts.pop("trace_graph")
+        engine = opts.pop("engine")
+        diagnostics = {
+            k: opts.pop(k) for k in ("audit", "limit", "restore_mode", "compare_policy")
+        }
+        diagnostics["forward"] = opts.pop("forward_only")
         if inputs.get("load_from") is not None:
             if not inputs["load_from"]:
                 raise ValueError("load_from 路径为空，预览不产生检查点。")
@@ -658,7 +732,7 @@ class FlowRLRun(BaseNode):
             seed=Config.seed if seed is None else seed,
             **opts,
         )
-        cfg.validate()
+        cfg.validate(offline=bool(fixed))
         callbacks = {k: inputs.get(k) for k in ("reward_fn", "loss_fn")}
         if inputs.get("observation_fn") is not None:
             if cfg.backend != "gym":
@@ -682,11 +756,23 @@ class FlowRLRun(BaseNode):
         explicit = (
             inputs.get("rollout") is not None or inputs.get("optimize") is not None
         )
+        if engine == "legacy" and explicit:
+            raise ValueError("legacy 不能混接 rollout / optimize，请选择 explicit")
+        explicit = (
+            explicit
+            or engine == "explicit"
+            or (engine == "auto" and getattr(context, "flowrl_explicit", False))
+        )
         if explicit:
+            missing = [
+                "FlowRLRun." + k
+                for k in ("rollout", "optimize")
+                if inputs.get(k) is None
+            ]
+            if missing:
+                raise ValueError("显式画布缺线，请重新连接 " + " 和 ".join(missing))
             from flowrl.canvas import Graph
 
-            if cfg.backend == "isaac":
-                raise ValueError("显式图暂不支持 Isaac 跨进程传递")
             for key in ("actor", "critic", "encoder", "ppo", "auxiliary", "loss_fn"):
                 if inputs.get(key) is not None:
                     raise ValueError(
@@ -699,8 +785,14 @@ class FlowRLRun(BaseNode):
                 backward,
                 inspect,
                 optimizer_factory=selected_optimizer,
+                **diagnostics,
             )
-        elif fixed or backward:
+        elif (
+            fixed
+            or backward
+            or diagnostics["forward"]
+            or diagnostics["restore_mode"] != "strict"
+        ):
             raise ValueError("固定批需要显式 rollout / optimize")
         stop = stop_checker(context)
         last = 0
@@ -738,7 +830,7 @@ class FlowRLRun(BaseNode):
                 )
 
         try:
-            if cfg.backend == "isaac":
+            if cfg.backend == "isaac" and not fixed:
                 from codefy.isaac_job import launch
 
                 report = launch(cfg, mode, progress, stop, **modules)

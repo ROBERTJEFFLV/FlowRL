@@ -1,0 +1,287 @@
+P0-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Shared
+add Actor
+add Critic
+add RLSample
+wire RLInput.vector Shared.x
+wire Shared.out Actor.x
+wire Shared.out Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+add RLClip
+add RLSum
+add RLOptimize
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLClip.entropy RLSum.c
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+P0-preview-graph
+P0-preview
+P0-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135917Z-c787eeac
+P0-train-graph
+P0-train
+P0-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135921Z-f07bf7ee
+P0-reopened
+P0-eval-graph
+P0-eval
+P0-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135930Z-ac4e0ff4
+P0-resume-graph
+P0-resume
+P0-resume-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135935Z-fcb1a841
+P0-base-graph
+P0-base
+P0-base-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T135948Z-11a57d3d
+P0-edge
+P0-failure
+
+env_id
+CartPole-v1
+num_envs
+1
+workers
+serial
+obs_key
+observation
+已完成
+FlowRLRun
+真实单步预览、PPO 训练或评估。只交换摘要和路径。
+FlowRLRun
+FlowRL
+env
+reference
+可選
+tracking
+可選
+ppo
+可選
+actor
+可選
+critic
+可選
+encoder
+可選
+rollout
+可選
+optimize
+可選
+reward_fn
+可選
+observation_fn
+可選
+auxiliary
+可選
+loss_fn
+可選
+load_from
+可選
+sample
+summary
+checkpoint
+camera
+curves
+运行结果与梯度
+mode
+train
+eval_steps
+0
+eval_one_episode
+false
+eval_score_goal
+0
+checkpoint
+engine
+auto
+audit
+full
+fixed_batch
+evidence/round2/algorithms/runs/P0-train/batch.pt
+已完成
+RLInput
+FlowRL
+vector
+pixels
+critic
+reset
+goal
+action
+next
+next_pixels
+reward
+terminated
+done
+已完成
+Shared
+FlowRL
+x
+out
+model
+kind
+dense
+width
+16
+freeze
+false
+已完成
+Actor
+FlowRL
+x
+out
+model
+kind
+actor
+freeze
+false
+已完成
+Critic
+FlowRL
+x
+out
+model
+kind
+critic
+freeze
+false
+已完成
+RLSample
+FlowRL
+actor
+critic
+可選
+batch
+steps
+8
+updates
+1
+已完成
+RLClip
+FlowRL
+batch
+policy
+value
+entropy
+clip
+0.2
+gamma
+0.99
+lam
+0.95
+已完成
+RLSum
+FlowRL
+a
+b
+可選
+c
+可選
+d
+可選
+out
+a
+1
+b
+0.5
+c
+0.01
+d
+1
+已完成
+RLOptimize
+FlowRL
+loss
+previous
+可選
+parameters
+可選
+step
+repeats
+2
+lr
+0.001
+clip
+1
+optimizer
+Adam
+已完成
+RLDetach
+FlowRL
+x
+out
+mode
+detach
+執行紀錄
+14
+訓練
+1
+執行任務
+清除
+▾
+輪次
+1 / 1
+損失
+1.7058
+最佳
+1.7058
+損失曲線
+1.76
+1.71
+1.66
+1
+1
+輪次
+輪次（1/1）
+#
+損失
+變化量
+耗時
+1
+1.7058
+-
+-
+Traceback (most recent call last):
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 183, in <module>
+    s.shot(name+"-failure")
+             ^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 174, in main
+    for name in args.names:
+            ^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 56, in run
+    s.export(name+"_Eval")
+        ^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_round2.py", line 91, in perturb
+    if(document.elementFromPoint(p.x,p.y)?.closest(".react-flow__edge")===path.closest(".react-flow__edge")) return [p.x,p.y]
+^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/tests/gui_canvas.py", line 34, in arrange
+    self.page.locator("button[title='Fit View']").click()
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 16196, in click
+    self._sync(
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_locator.py", line 162, in click
+    return await self._frame._click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_frame.py", line 566, in _click
+    await self._channel.send("click", self._timeout, locals_to_params(locals()))
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/miniconda3/envs/qwen-agent/lib/python3.11/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 6000ms exceeded.
+Call log:
+  - waiting for locator("button[title='Fit View']")
+

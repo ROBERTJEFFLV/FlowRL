@@ -58,12 +58,13 @@ class Config:
     inspect_updates: bool = False
     ale_frameskip: int = 4
     ale_sticky: float = 0.25
+    workers: str = "serial"
 
     @property
     def arcade(self):
         return self.backend == "gym" and self.env_id.startswith("ALE/")
 
-    def validate(self):
+    def validate(self, *, offline=False):
         for k, default in asdict(Config()).items():
             val = getattr(self, k)
             if isinstance(default, float):
@@ -75,6 +76,7 @@ class Config:
                 )
         for k, choices in [
             ("backend", ("gym", "isaac", "window")),
+            ("workers", ("serial", "process")),
             ("source", ("csv", "constant", "udp")),
             ("model", ("mlp", "gru")),
             ("reward_mode", ("metric", "add", "replace")),
@@ -128,6 +130,10 @@ class Config:
             raise ValueError("seed is too large")
         if self.backend == "isaac" and self.max_steps:
             raise ValueError("Configure episode length inside the Isaac task.")
+        if self.workers == "process" and self.backend != "gym":
+            raise ValueError(
+                "workers=process 仅支持 Gym。Isaac 使用原生向量环境，外部窗口需要单独授权。"
+            )
         if self.shared_visual and not self.image_key:
             raise ValueError("共享视觉输入需要 image_key")
         if self.backend == "window":
@@ -143,7 +149,11 @@ class Config:
             raise ValueError(
                 "reward_mode=replace requires weight > 0 to avoid a zero reward."
             )
-        if self.source == "csv" and not Path(self.csv_path).expanduser().is_file():
+        if (
+            not offline
+            and self.source == "csv"
+            and not Path(self.csv_path).expanduser().is_file()
+        ):
             raise FileNotFoundError(
                 f"csv_path: {self.csv_path!r}. Supply a readable targets CSV file."
             )

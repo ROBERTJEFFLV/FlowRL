@@ -10,7 +10,7 @@ import tempfile
 import time
 
 
-def launch(cfg, mode, progress, stop, **modules):
+def launch(cfg, mode, progress, stop, *, timeout=None, cancel_grace=30.0, **modules):
     from ._bridge import prepare, restore_trained
 
     python = Path(
@@ -18,19 +18,23 @@ def launch(cfg, mode, progress, stop, **modules):
         or os.environ.get("ISAAC_PYTHON")
         or (Path(__file__).resolve().parents[1] / ".isaac-cuda-venv" / "bin" / "python")
     ).expanduser()
-    if not python.is_file() or not os.access(python, os.X_OK):
-        raise RuntimeError(
-            "请设置 FLOWRL_ISAAC_PYTHON 指向已安装 Isaac Lab 和 TorchRL 的 Python 可执行文件。"
-        )
     options = asdict(cfg)
     # The UI may use CPU-only PyTorch while the simulator uses CUDA.
     options["device"] = os.environ.get("FLOWRL_ISAAC_DEVICE", options["device"])
     with tempfile.TemporaryDirectory(prefix="flowrl-isaac-") as folder:
         path = Path(folder)
         (path / "request.json").write_text(
-            json.dumps([options, mode, prepare(path, modules)]), encoding="utf-8"
+            json.dumps([options, mode, prepare(path, modules)], allow_nan=False),
+            encoding="utf-8",
         )
+        if not python.is_file() or not os.access(python, os.X_OK):
+            raise RuntimeError(
+                "请设置 FLOWRL_ISAAC_PYTHON 指向已安装 Isaac Lab 和 TorchRL 的 Python 可执行文件。"
+            )
         (path / "updates").touch()
+        if timeout is None and os.environ.get("FLOWRL_ISAAC_TIMEOUT"):
+            timeout = float(os.environ["FLOWRL_ISAAC_TIMEOUT"])
+        started = time.monotonic()
         command = [str(python.absolute()), "-m", "codefy.isaac_job", folder]
         with (
             (path / "updates").open(encoding="utf-8") as updates,
@@ -47,13 +51,15 @@ def launch(cfg, mode, progress, stop, **modules):
                         progress(json.loads(line))
                     if done:
                         break
+                    if timeout is not None and time.monotonic() - started > timeout:
+                        raise TimeoutError(f"Isaac Lab timeout ({timeout:g}s)")
                     if stop():
                         if interrupted is None:
                             interrupted = time.monotonic()
                             (path / "stop").touch()
-                        elif time.monotonic() - interrupted > 30:
+                        elif time.monotonic() - interrupted > cancel_grace:
                             raise InterruptedError(
-                                "Isaac Lab did not exit within 30 seconds"
+                                f"Isaac Lab did not exit within {cancel_grace:g} seconds"
                             )
                     time.sleep(0.2)
             finally:

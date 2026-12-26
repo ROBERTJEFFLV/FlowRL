@@ -113,16 +113,16 @@ def restore(path, learner, cfg, train):
     if ck["format"] != 1:
         raise ValueError("Unsupported FlowRL checkpoint format")
     if cfg.backend == "window" and ck["config"]["backend"] == "window":
-        from adapters.window import WindowOptions
+        from .checkpoint import window_fields
 
-        saved = WindowOptions.model_validate_json(ck["config"]["window"])
-        active = WindowOptions.model_validate_json(cfg.window)
-        if list(saved.actions.items()) != list(active.actions.items()):
+        saved = window_fields(ck["config"]["window"])
+        current = window_fields(cfg.window)
+        if saved["actions"] != current["actions"]:
             raise ValueError(
                 "检查点动作顺序、名称或键位与当前动作映射不匹配，请还原映射或清空 checkpoint"
             )
         for key in ("width", "height", "gray", "divisor", "crop"):
-            if getattr(saved, key) != getattr(active, key):
+            if saved[key] != current[key]:
                 raise ValueError(
                     f"检查点图像设置 {key} 不匹配，请还原窗口设置或清空 checkpoint"
                 )
@@ -236,6 +236,23 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
             )
             if sample is None:
                 sample = preview(batch)
+                # Independent multi-step checks need held-out transitions, not training data.
+                if (
+                    hasattr(policy, "graph")
+                    and policy.graph.audit == "full"
+                    and not policy.discrete
+                ):
+                    keys = [
+                        "observation",
+                        "action",
+                        ("next", "observation"),
+                        ("next", "done"),
+                        "valid_next",
+                    ]
+                    torch.save(
+                        batch[:1, :128].select(*keys).cpu().to_dict(),
+                        dest / "evaluation_batch.pt",
+                    )
             part = batch.select(
                 "env_reward",
                 "valid_next",
@@ -383,8 +400,8 @@ def run(
             updates=graph.sample.params.get("updates", cfg.updates),
             include_target=False,
         )
-        if cfg.backend == "isaac":
-            raise ValueError("显式图暂不支持 Isaac 跨进程传递")
+        if graph.restore_mode != "strict" and (not cfg.checkpoint or graph.fixed):
+            raise ValueError("请选择待迁移的 checkpoint 并清空固定批，或恢复 strict")
         if graph.fixed and cfg.checkpoint:
             raise ValueError("固定批使用配套 initial.pt，请清空 checkpoint")
         if graph.fixed and cfg.updates != 1:
@@ -399,7 +416,7 @@ def run(
         env_factory = partial(make_env, observation_fn=observation_fn)
     elif cfg.arcade and not cfg.image_key:
         cfg = replace(cfg, image_key="pixels", shared_visual=True, include_target=False)
-    cfg.validate()
+    cfg.validate(offline=bool(graph and graph.fixed))
     if isinstance(loss_fn, torch.nn.modules.loss._Loss):
         raise ValueError(
             "Loss 需要预测和目标，请接 FlowRLAuxLoss.criterion。loss_fn 接收 PythonScript 回调。"
@@ -410,7 +427,11 @@ def run(
         prediction.validate(cfg, encoder_net)
     if mode not in ("preview", "train", "eval"):
         raise ValueError(f"Unknown mode {mode}")
-    if mode == "train" and cfg.steps * cfg.num_envs < 2:
+    if (
+        mode == "train"
+        and cfg.steps * cfg.num_envs < 2
+        and (not graph or any(n.kind == "RLClip" for n in graph.nodes.values()))
+    ):
         raise ValueError("Need >=2 steps for PPO normalization")
     if mode == "eval" and not cfg.checkpoint and actor_net is None:
         raise ValueError("eval requires --checkpoint or an actor_net")
@@ -428,7 +449,12 @@ def run(
         if cfg.device.startswith("cuda") and cfg.image_key
         else nullcontext()
     )
-    preserve = _comparison_rng() if graph and graph.backward else nullcontext()
+    preserve = (
+        _comparison_rng()
+        if graph
+        and (graph.fixed or mode == "eval" or graph.restore_mode == "transfer_preview")
+        else nullcontext()
+    )
     with preserve, scope, precision as conv_fp32:
         if conv_fp32 is not None:
             hardware["cudnn_conv_fp32"] = conv_fp32
@@ -502,28 +528,40 @@ def _run(
     original_flags = {p: p.requires_grad for m in external for p in m.parameters()}
     original_mode = {mod: mod.training for m in external for mod in m.modules()}
     try:
-        if cfg.source == "csv":
-            shutil.copyfile(Path(cfg.csv_path).expanduser(), dest / "targets.csv")
-        env = (env_factory or make_env)(cfg)
-        if cfg.backend == "window":
-            env.cancelled = cancelled
-        report["physics"] = vars(env).get("flowrl_physics")
-        if report["physics"] is None and cfg.backend == "gym" and env_factory is None:
-            report["physics"] = {
-                "backend": "Gymnasium",
-                "device": "cpu",
-                "note": "Standard Gymnasium and MuJoCo dynamics run on CPU. CUDA accelerates the neural network only.",
-            }
-        source = TargetSource(cfg)
-        if cfg.source == "udp":
-            source.record_to(dest / "udp_samples.csv")
-        sim = Sampler(
-            env,
-            cfg,
-            source,
-            reward_fn,
-            seed=cfg.seed + 10000 if mode == "eval" else cfg.seed,
-        )
+        offline = bool(graph and graph.fixed)
+        report["engine"] = "explicit" if graph else "legacy"
+        if offline:
+            from .checkpoint import offline_inputs
+
+            sim, fixed_data = offline_inputs(cfg, graph, reward_fn)
+            report["physics"] = {"backend": "recorded batch", "device": "offline"}
+        else:
+            if cfg.source == "csv":
+                shutil.copyfile(Path(cfg.csv_path).expanduser(), dest / "targets.csv")
+            env = (env_factory or make_env)(cfg)
+            if cfg.backend == "window":
+                env.cancelled = cancelled
+            report["physics"] = vars(env).get("flowrl_physics")
+            if (
+                report["physics"] is None
+                and cfg.backend == "gym"
+                and env_factory is None
+            ):
+                report["physics"] = {
+                    "backend": "Gymnasium",
+                    "device": "cpu",
+                    "note": "Standard Gymnasium and MuJoCo dynamics run on CPU. CUDA accelerates the neural network only.",
+                }
+            source = TargetSource(cfg)
+            if cfg.source == "udp":
+                source.record_to(dest / "udp_samples.csv")
+            sim = Sampler(
+                env,
+                cfg,
+                source,
+                reward_fn,
+                seed=cfg.seed + 10000 if mode == "eval" else cfg.seed,
+            )
         if cfg.backend == "window":
             report["transitions"] = sim.transitions
         if graph:
@@ -555,6 +593,17 @@ def _run(
             if cfg.checkpoint
             else 0
         )
+        if graph:
+            report["restore"] = policy.restoration
+            if graph.restore_mode == "transfer_preview":
+                report.update(
+                    status="completed",
+                    sample=policy.restoration,
+                    canvas=policy.evidence(),
+                    restored_update=0,
+                )
+                write(dest / "report.json", report)
+                return report
         report["restored_update"] = offset
         if cfg.backend == "window" and not (graph and graph.fixed):
             sim.reset(cfg.seed + 10000 if mode == "eval" else cfg.seed)
@@ -581,7 +630,7 @@ def _run(
         hardware["gradient_devices"] = []
         report.update(
             status="running",
-            source=source.info,
+            source=sim.source.info,
             control_dt=sim.dt,
             eval_seed=cfg.seed + 10000,
             actor_inputs=policy.head.feature_dim
@@ -593,7 +642,7 @@ def _run(
             distribution="Categorical" if policy.discrete else "TanhNormal",
             raw_actor_outputs=policy.head.width,
             trainable=sum(p.numel() for p in policy.params),
-            action_spec=str(env.action_spec),
+            action_spec=str(sim.action_spec if offline else env.action_spec),
             image_channels=sim.channels,
             sample_limit="first 64 values per vector",
         )
@@ -613,7 +662,7 @@ def _run(
             "target": dict(
                 shape=list(sim.goal.shape),
                 sample="before_action",
-                unit=source.info["unit"],
+                unit=sim.source.info["unit"],
                 policy_input=cfg.include_target,
                 reward_mode=cfg.reward_mode,
             ),
@@ -653,7 +702,7 @@ def _run(
                 if net is not None
             }
         )
-        camera = vars(env).get("flowrl_camera")
+        camera = None if offline else vars(env).get("flowrl_camera")
         if camera is not None:
             from PIL import Image
 
@@ -674,7 +723,18 @@ def _run(
 
             img = sim.image[0].permute(1, 2, 0).cpu().numpy()
             if cfg.backend == "window":
-                img = np.rint(img * env.options.divisor).clip(0, 255).astype(np.uint8)
+                img = (
+                    np.rint(
+                        img
+                        * (
+                            policy.spec["settings"]["divisor"]
+                            if offline
+                            else env.options.divisor
+                        )
+                    )
+                    .clip(0, 255)
+                    .astype(np.uint8)
+                )
             frame = Image.fromarray(img[:, :, 0] if img.shape[2] == 1 else img)
             frame.thumbnail((512, 512))
             frame.save(dest / "first_frame.png")
@@ -687,32 +747,39 @@ def _run(
                 start = time.perf_counter()
                 if sim.realtime and i > 1:
                     sim.reset(cfg.seed, new_series=False)
-                if graph and graph.fixed:
-                    from tensordict import TensorDict
-
-                    fixed = torch.load(
-                        graph.fixed, weights_only=True, map_location=cfg.device
-                    )
-                    data = TensorDict(
-                        fixed["data"], batch_size=fixed["shape"], device=cfg.device
-                    )
-                    if fixed["shape"] != [cfg.num_envs, cfg.steps]:
-                        raise ValueError(
-                            f"固定批形状 {fixed['shape']} 和环境数、采样步数不匹配"
-                        )
-                    offset = policy.restore(
-                        Path(graph.fixed).with_name("initial.pt"), True, comparison=True
-                    )
-                    report["restored_update"] = offset
+                if offline:
+                    data = fixed_data
+                    batch_path = Path(graph.fixed).expanduser()
+                    initial = batch_path.with_name("initial.pt")
+                    offset = policy.restore(initial, True, comparison=True)
+                    report.update(restored_update=offset, restore=policy.restoration)
                 else:
                     data = sim.collect(policy, cfg.steps, False, cancelled)
-                    if graph and i == 1 and graph.inspect:
-                        policy.save(dest / "initial.pt", offset)
+                    if graph and i == 1 and graph.audit == "full":
+                        initial = dest / "initial.pt"
+                        batch_path = dest / "batch.pt"
+                        policy.save(initial, offset)
                         torch.save(
-                            dict(data=data.to_dict(), shape=list(data.batch_size)),
-                            dest / "batch.pt",
+                            dict(
+                                data=data.to_dict(),
+                                shape=list(data.batch_size),
+                                spec=policy.spec,
+                            ),
+                            batch_path,
                         )
+                if graph and graph.audit == "full" and i == 1:
+                    from .checkpoint import artifact_id, fingerprint
 
+                    policy.identity = artifact_id(initial, batch_path)
+                    policy.identity["rng"] = fingerprint(
+                        torch.cuda.get_rng_state(cfg.device)
+                        if cfg.device.startswith("cuda")
+                        else torch.get_rng_state()
+                    )
+                    if not offline:
+                        policy.audit_bytes += (
+                            initial.stat().st_size + batch_path.stat().st_size
+                        )
                 if i == 1:
                     report["sample"] = preview(data)
                 metrics = summary(data)
@@ -727,18 +794,24 @@ def _run(
                         "training gradients",
                     )
                     hardware["loss_device"] = str(policy.loss_device)
-                    if not hardware["gradient_devices"]:
+                    if not hardware["gradient_devices"] and not (
+                        graph and graph.forward
+                    ):
                         raise RuntimeError("No training gradients after PPO update")
                 stats.update(
                     metrics,
                     update=offset + i,
                     sample_seconds=sampled - start,
                     update_seconds=time.perf_counter() - sampled,
-                    sample_fps=metrics["frames"] / (sampled - start),
+                    sample_fps=None
+                    if offline
+                    else metrics["frames"] / (sampled - start),
                 )
                 report["history"].append(stats)
                 if graph:
-                    if not graph.backward:
+                    if not (
+                        graph.backward or graph.forward or graph.compare_policy
+                    ) and (not graph.replay or i in (1, cfg.updates) or i % 32 == 0):
                         policy.save(dest / "latest.pt", offset + i)
                         report["checkpoint"] = str(dest / "latest.pt")
                 else:

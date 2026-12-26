@@ -1,0 +1,1592 @@
+{
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/runs/round2/external/20261226T140353Z-872ebe00",
+  "mode": "preview",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "ale-py": "0.12.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "hardware": {
+    "requested_device": "cuda:0",
+    "device": "cuda:0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti",
+    "cuda_smoke": true,
+    "compute_capability": [
+      8,
+      9
+    ],
+    "cudnn_conv_fp32": "ieee",
+    "parameter_devices": [
+      "cuda:0"
+    ],
+    "loss_buffer_devices": [],
+    "observation_device": "cuda:0",
+    "image_device": "cuda:0",
+    "gradient_devices": []
+  },
+  "status": "completed",
+  "checkpoint": "",
+  "config": {
+    "backend": "gym",
+    "env_id": "FlowRL-CameraPendulum-v0",
+    "num_envs": 1,
+    "device": "cuda:0",
+    "obs_key": "cart",
+    "critic_key": "",
+    "dt": 0,
+    "seed": 7,
+    "steps": 8,
+    "updates": 1,
+    "epochs": 3,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "entropy": 0.0,
+    "value_coef": 0.5,
+    "grad_clip": 1.0,
+    "hidden": 64,
+    "model": "mlp",
+    "include_target": false,
+    "source": "constant",
+    "target": 0.0,
+    "csv_path": "",
+    "udp_port": 9876,
+    "timeout": 2.0,
+    "index": 0,
+    "weight": 0.0,
+    "scale": 1.0,
+    "reward_mode": "add",
+    "aux_weight": 0.0,
+    "output": "runs/round2/external",
+    "checkpoint": "",
+    "eval_steps": 0,
+    "eval_one_episode": false,
+    "eval_score_goal": 0,
+    "image_key": "camera",
+    "max_steps": 6,
+    "freeze_actor": false,
+    "freeze_critic": false,
+    "window": "",
+    "shared_visual": true,
+    "inspect_updates": false,
+    "ale_frameskip": 4,
+    "ale_sticky": 0.25,
+    "workers": "serial"
+  },
+  "history": [],
+  "evaluation": {},
+  "sample": {
+    "env_index": 0,
+    "step": 0,
+    "episode": 0,
+    "time_s": 0.0,
+    "observation": [
+      -0.003996674437075853,
+      -0.009894694201648235
+    ],
+    "target": 0.0,
+    "action": [
+      0.4801786541938782
+    ],
+    "value": 0.09644537419080734,
+    "log_prob": -1.7248700857162476,
+    "next_observation": [
+      -0.0012176369782537222,
+      0.1484280228614807
+    ],
+    "actual": -0.0012176369782537222,
+    "env_reward": 1.0,
+    "reward": 0.9999992847442627,
+    "terms": {
+      "base": {
+        "raw": 1.0,
+        "weight": 1.0,
+        "value": 1.0
+      },
+      "square_error[0]": {
+        "raw": 1.4826398455625167e-06,
+        "weight": -0.5,
+        "value": -7.413199227812584e-07
+      },
+      "terminated": {
+        "raw": 0.0,
+        "weight": -1.0,
+        "value": -0.0
+      }
+    },
+    "tracking": 0.0,
+    "terminated": false,
+    "truncated": false
+  },
+  "resume": "new_episode",
+  "engine": "explicit",
+  "physics": {
+    "backend": "Gymnasium",
+    "device": "cpu",
+    "env_id": "FlowRL-CameraPendulum-v0",
+    "workers": "serial",
+    "wrapper": "GymEnv",
+    "worker_pids": [],
+    "seeds": [
+      7
+    ]
+  },
+  "restore": {
+    "mode": "new",
+    "differences": []
+  },
+  "restored_update": 0,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "control_dt": 0.04,
+  "eval_seed": 10007,
+  "actor_inputs": 16,
+  "critic_inputs": 16,
+  "distribution": "TanhNormal",
+  "raw_actor_outputs": 2,
+  "trainable": 8823,
+  "action_spec": "BoundedContinuous(\n    shape=torch.Size([1]),\n    space=ContinuousBox(\n        low=Tensor(shape=torch.Size([1]), device=cuda:0, dtype=torch.float32, contiguous=True),\n        high=Tensor(shape=torch.Size([1]), device=cuda:0, dtype=torch.float32, contiguous=True)),\n    device=cuda:0,\n    dtype=torch.float32,\n    domain=continuous)",
+  "image_channels": 3,
+  "sample_limit": "first 64 values per vector",
+  "bindings": {
+    "observation": {
+      "key": "cart",
+      "shape": [
+        1,
+        2
+      ],
+      "consumer": "RLInput.vector",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "cart",
+      "shape": [
+        1,
+        2
+      ],
+      "consumer": "RLInput.critic"
+    },
+    "image": {
+      "key": "camera",
+      "shape": [
+        1,
+        3,
+        64,
+        64
+      ],
+      "dtype": "torch.uint8",
+      "minimum": 0,
+      "maximum": 122,
+      "mean": 3.0802409648895264,
+      "consumer": "RLInput.pixels",
+      "encoder_transform": "÷ 255",
+      "encoder_dtype": "torch.float32",
+      "encoder_minimum": 0.0,
+      "encoder_maximum": 0.4784314036369324,
+      "encoder_mean": 0.012079378589987755
+    },
+    "target": {
+      "shape": [
+        1,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": false,
+      "reward_mode": "add"
+    },
+    "actual": {
+      "key": "cart",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": true,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "465cef3f-1c86-469e-8cf2-32e0e85efb0c": 6852,
+    "3ac91244-7e7e-412b-8013-24c15c38aae3": 1632,
+    "128d8920-fa16-4653-83ca-2e816e221c36": 34,
+    "65e13860-bb0d-43fa-a3a6-c9d69500da28": 17,
+    "d05e8184-ee89-487b-b34a-02c3f8e786a2": 288
+  },
+  "first_frame": "first_frame.png",
+  "process_peak_rss_mib": 1744.99609375,
+  "process_peak_cuda_mib": 44.65283203125,
+  "canvas": {
+    "plan": [
+      {
+        "id": "465cef3f-1c86-469e-8cf2-32e0e85efb0c",
+        "op": "RLNetwork",
+        "params": {
+          "freeze": false
+        },
+        "inputs": {
+          "network": "GraphModelModule"
+        }
+      },
+      {
+        "id": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "params": {},
+        "inputs": {}
+      },
+      {
+        "id": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "op": "RLCall",
+        "params": {},
+        "inputs": {
+          "model": "465cef3f-1c86-469e-8cf2-32e0e85efb0c.model",
+          "x": "c8cfb554-eb89-4bcd-b199-2f95b50c9196.pixels"
+        }
+      },
+      {
+        "id": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "op": "RLGRU",
+        "params": {
+          "hidden": 16,
+          "layers": 1,
+          "initial": 0,
+          "bptt": 4,
+          "sequence": 0,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07.out",
+          "reset": "c8cfb554-eb89-4bcd-b199-2f95b50c9196.reset"
+        }
+      },
+      {
+        "id": "128d8920-fa16-4653-83ca-2e816e221c36",
+        "op": "RLLayer",
+        "params": {
+          "kind": "actor",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "3ac91244-7e7e-412b-8013-24c15c38aae3.y"
+        }
+      },
+      {
+        "id": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "op": "RLLayer",
+        "params": {
+          "kind": "critic",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "3ac91244-7e7e-412b-8013-24c15c38aae3.y"
+        }
+      },
+      {
+        "id": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "op": "RLSample",
+        "params": {
+          "steps": 8,
+          "updates": 1
+        },
+        "inputs": {
+          "actor": "128d8920-fa16-4653-83ca-2e816e221c36.out",
+          "critic": "65e13860-bb0d-43fa-a3a6-c9d69500da28.out"
+        }
+      },
+      {
+        "id": "1abbe576-ee8d-4ae8-a8cf-aaa8cecbed1a",
+        "op": "RLProbability",
+        "params": {},
+        "inputs": {
+          "batch": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5.batch"
+        }
+      },
+      {
+        "id": "f088e750-f43c-4f40-9f19-ac9b1fe74d20",
+        "op": "RLMath",
+        "params": {
+          "op": "subtract",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "1abbe576-ee8d-4ae8-a8cf-aaa8cecbed1a.logp",
+          "b": "1abbe576-ee8d-4ae8-a8cf-aaa8cecbed1a.old"
+        }
+      },
+      {
+        "id": "8d9660d4-641c-48e7-b7d0-31b6c990ec33",
+        "op": "RLMath",
+        "params": {
+          "op": "exp",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "f088e750-f43c-4f40-9f19-ac9b1fe74d20.out"
+        }
+      },
+      {
+        "id": "16a25921-879b-4c20-bbf2-015d6adab3a3",
+        "op": "RLGAE",
+        "params": {
+          "gamma": 0.99,
+          "lam": 0.95
+        },
+        "inputs": {
+          "batch": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5.batch"
+        }
+      },
+      {
+        "id": "8b548d4d-9f21-4677-9137-db922fd298fc",
+        "op": "RLMath",
+        "params": {
+          "op": "normalize",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "16a25921-879b-4c20-bbf2-015d6adab3a3.advantage"
+        }
+      },
+      {
+        "id": "6d967236-ed3f-479c-829f-c6d03d8a90a7",
+        "op": "RLMath",
+        "params": {
+          "op": "multiply",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "8d9660d4-641c-48e7-b7d0-31b6c990ec33.out",
+          "b": "8b548d4d-9f21-4677-9137-db922fd298fc.out"
+        }
+      },
+      {
+        "id": "d8009716-db1f-40fe-b8f9-d66fc9d85327",
+        "op": "RLMath",
+        "params": {
+          "op": "clip",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "8d9660d4-641c-48e7-b7d0-31b6c990ec33.out"
+        }
+      },
+      {
+        "id": "bce6e408-1f7b-4d45-b30f-0e8747585934",
+        "op": "RLMath",
+        "params": {
+          "op": "multiply",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "d8009716-db1f-40fe-b8f9-d66fc9d85327.out",
+          "b": "8b548d4d-9f21-4677-9137-db922fd298fc.out"
+        }
+      },
+      {
+        "id": "2307c10c-a26e-4938-89c9-bb999fe841e2",
+        "op": "RLMath",
+        "params": {
+          "op": "minimum",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "6d967236-ed3f-479c-829f-c6d03d8a90a7.out",
+          "b": "bce6e408-1f7b-4d45-b30f-0e8747585934.out"
+        }
+      },
+      {
+        "id": "168d6065-b242-4e7e-8cb4-e8f588939384",
+        "op": "RLMath",
+        "params": {
+          "op": "mean",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "2307c10c-a26e-4938-89c9-bb999fe841e2.out"
+        }
+      },
+      {
+        "id": "c1d9c084-ea92-4139-99a0-af1a4bb571bd",
+        "op": "RLMath",
+        "params": {
+          "op": "smooth_l1",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "1abbe576-ee8d-4ae8-a8cf-aaa8cecbed1a.value",
+          "b": "16a25921-879b-4c20-bbf2-015d6adab3a3.target"
+        }
+      },
+      {
+        "id": "d461758b-eb63-4aa5-9a3d-64b9e9f50693",
+        "op": "RLMath",
+        "params": {
+          "op": "mean",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "1abbe576-ee8d-4ae8-a8cf-aaa8cecbed1a.entropy"
+        }
+      },
+      {
+        "id": "114a2a1e-f1b1-4a03-b393-554ee4b35478",
+        "op": "RLJoin",
+        "params": {
+          "axis": "last"
+        },
+        "inputs": {
+          "a": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07.out",
+          "b": "c8cfb554-eb89-4bcd-b199-2f95b50c9196.action"
+        }
+      },
+      {
+        "id": "d05e8184-ee89-487b-b34a-02c3f8e786a2",
+        "op": "RLLayer",
+        "params": {
+          "kind": "linear",
+          "width": 16,
+          "freeze": false
+        },
+        "inputs": {
+          "x": "114a2a1e-f1b1-4a03-b393-554ee4b35478.out"
+        }
+      },
+      {
+        "id": "54220467-1b85-4e7e-bd2c-436ab24363fd",
+        "op": "RLCall",
+        "params": {},
+        "inputs": {
+          "x": "c8cfb554-eb89-4bcd-b199-2f95b50c9196.next_pixels",
+          "model": "465cef3f-1c86-469e-8cf2-32e0e85efb0c.model"
+        }
+      },
+      {
+        "id": "066d31b4-f8ea-4a92-8860-a14be74dde78",
+        "op": "RLDetach",
+        "params": {
+          "mode": "detach",
+          "factor": 0.5
+        },
+        "inputs": {
+          "x": "54220467-1b85-4e7e-bd2c-436ab24363fd.out"
+        }
+      },
+      {
+        "id": "61750955-69dc-4651-8a4f-fa7af03646ae",
+        "op": "RLMath",
+        "params": {
+          "op": "mse",
+          "k": 0.2
+        },
+        "inputs": {
+          "a": "d05e8184-ee89-487b-b34a-02c3f8e786a2.out",
+          "b": "066d31b4-f8ea-4a92-8860-a14be74dde78.out"
+        }
+      },
+      {
+        "id": "0afd9445-913a-427b-bfcb-eff31e766484",
+        "op": "RLSum",
+        "params": {
+          "a": -1,
+          "b": 0.5,
+          "c": -0.01,
+          "d": 0.2
+        },
+        "inputs": {
+          "a": "168d6065-b242-4e7e-8cb4-e8f588939384.out",
+          "b": "c1d9c084-ea92-4139-99a0-af1a4bb571bd.out",
+          "c": "d461758b-eb63-4aa5-9a3d-64b9e9f50693.out",
+          "d": "61750955-69dc-4651-8a4f-fa7af03646ae.out"
+        }
+      },
+      {
+        "id": "1c1cd303-fc7e-4746-9ae6-883f8fb05a51",
+        "op": "RLOptimize",
+        "params": {
+          "repeats": 2,
+          "lr": 0.001,
+          "clip": 1,
+          "optimizer": "Adam"
+        },
+        "inputs": {
+          "loss": "0afd9445-913a-427b-bfcb-eff31e766484.out"
+        }
+      }
+    ],
+    "reads": [
+      {
+        "source": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "port": "pixels",
+        "target": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "port": "out",
+        "target": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "port": "reset",
+        "target": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "input": "reset",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "port": "y",
+        "target": "128d8920-fa16-4653-83ca-2e816e221c36",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "128d8920-fa16-4653-83ca-2e816e221c36",
+        "port": "out",
+        "target": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "input": "actor",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "port": "y",
+        "target": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "port": "out",
+        "target": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "input": "critic",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "port": "pixels",
+        "target": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "input": "x",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "port": "out",
+        "target": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "input": "x",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "port": "reset",
+        "target": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "input": "reset",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "port": "y",
+        "target": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "input": "x",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "port": "out",
+        "target": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "input": "critic",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      }
+    ],
+    "identity": {},
+    "audit": "full",
+    "offline": false,
+    "limit": 8,
+    "dropped": 0,
+    "bytes": 0,
+    "estimated_per_update": 141168,
+    "trace": [
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              -0.003996674437075853,
+              -0.009894694201648235
+            ]
+          }
+        ],
+        "key": "observation",
+        "position": "t",
+        "step_id": [
+          0
+        ],
+        "episode_id": [
+          0
+        ],
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.009894694201648235,
+        "max": -0.003996674437075853,
+        "mean": -0.006945684552192688,
+        "values": [
+          -0.003996674437075853,
+          -0.009894694201648235
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              -0.003996674437075853,
+              -0.009894694201648235
+            ]
+          }
+        ],
+        "key": "critic_features",
+        "position": "t",
+        "step_id": [
+          0
+        ],
+        "episode_id": [
+          0
+        ],
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.009894694201648235,
+        "max": -0.003996674437075853,
+        "mean": -0.006945684552192688,
+        "values": [
+          -0.003996674437075853,
+          -0.009894694201648235
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "goal",
+        "position": "t",
+        "step_id": [
+          0
+        ],
+        "episode_id": [
+          0
+        ],
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              1.0
+            ]
+          }
+        ],
+        "key": "is_init",
+        "position": "t",
+        "step_id": [
+          0
+        ],
+        "episode_id": [
+          0
+        ],
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 1.0,
+        "max": 1.0,
+        "mean": 1.0,
+        "values": [
+          1.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "key": "pixels",
+        "position": "t",
+        "step_id": [
+          0
+        ],
+        "episode_id": [
+          0
+        ],
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          3,
+          64,
+          64
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.4784314036369324,
+        "mean": 0.012079378589987755,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              0.026923928409814835,
+              0.07012072205543518,
+              0.07069487869739532,
+              0.0,
+              0.03978830575942993,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "op": "RLCall",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.07069487869739532,
+        "mean": 0.017848242074251175,
+        "values": [
+          0.026923928409814835,
+          0.07012072205543518,
+          0.07069487869739532,
+          0.0,
+          0.03978830575942993,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              -0.011885245330631733,
+              -0.015644725412130356,
+              -0.03309497609734535,
+              0.06358391791582108,
+              0.07480966299772263,
+              0.03094119392335415,
+              0.13921985030174255,
+              0.052471160888671875
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.12572337687015533,
+        "max": 0.1668330281972885,
+        "mean": 0.02419562265276909,
+        "values": [
+          -0.011885245330631733,
+          -0.015644725412130356,
+          -0.03309497609734535,
+          0.06358391791582108,
+          0.07480966299772263,
+          0.03094119392335415
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              -0.011885245330631733,
+              -0.015644725412130356,
+              -0.03309497609734535,
+              0.06358391791582108,
+              0.07480966299772263,
+              0.03094119392335415,
+              0.13921985030174255,
+              0.052471160888671875
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.12572337687015533,
+        "max": 0.1668330281972885,
+        "mean": 0.02419562265276909,
+        "values": [
+          -0.011885245330631733,
+          -0.015644725412130356,
+          -0.03309497609734535,
+          0.06358391791582108,
+          0.07480966299772263,
+          0.03094119392335415
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              0.16144780814647675,
+              0.14034827053546906
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "128d8920-fa16-4653-83ca-2e816e221c36",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.14034827053546906,
+        "max": 0.16144780814647675,
+        "mean": 0.1508980393409729,
+        "values": [
+          0.16144780814647675,
+          0.14034827053546906
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "values": [
+              0.09644537419080734
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.09644537419080734,
+        "max": 0.09644537419080734,
+        "mean": 0.09644537419080734,
+        "values": [
+          0.09644537419080734
+        ]
+      },
+      {
+        "call": 1,
+        "node": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "op": "RLSample",
+        "port": "action",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.4801786541938782,
+        "max": 0.4801786541938782,
+        "mean": 0.4801786541938782,
+        "values": [
+          0.4801786541938782
+        ]
+      },
+      {
+        "call": 1,
+        "node": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "op": "RLSample",
+        "port": "logp",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -1.7248700857162476,
+        "max": -1.7248700857162476,
+        "mean": -1.7248700857162476,
+        "values": [
+          -1.7248700857162476
+        ]
+      },
+      {
+        "call": 1,
+        "node": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "op": "RLSample",
+        "port": "value",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.09644537419080734,
+        "max": 0.09644537419080734,
+        "mean": 0.09644537419080734,
+        "values": [
+          0.09644537419080734
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              -0.0012176369782537222,
+              0.1484280228614807
+            ]
+          }
+        ],
+        "key": "observation",
+        "position": "t",
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.0012176369782537222,
+        "max": 0.1484280228614807,
+        "mean": 0.07360519468784332,
+        "values": [
+          -0.0012176369782537222,
+          0.1484280228614807
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              -0.0012176369782537222,
+              0.1484280228614807
+            ]
+          }
+        ],
+        "key": "critic_features",
+        "position": "t",
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.0012176369782537222,
+        "max": 0.1484280228614807,
+        "mean": 0.07360519468784332,
+        "values": [
+          -0.0012176369782537222,
+          0.1484280228614807
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "goal",
+        "position": "t",
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "is_init",
+        "position": "t",
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "key": "pixels",
+        "position": "t",
+        "call": 1,
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "op": "RLInput",
+        "port": "pixels",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          3,
+          64,
+          64
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.4784314036369324,
+        "mean": 0.012081291526556015,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              0.02763686515390873,
+              0.0697908103466034,
+              0.07096318900585175,
+              0.0,
+              0.039033710956573486,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "op": "RLCall",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.07096318900585175,
+        "mean": 0.01784050464630127,
+        "values": [
+          0.02763686515390873,
+          0.0697908103466034,
+          0.07096318900585175,
+          0.0,
+          0.039033710956573486,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              -0.012144975364208221,
+              -0.033296193927526474,
+              -0.04772260785102844,
+              0.0934501513838768,
+              0.1046408861875534,
+              0.04484526813030243,
+              0.2213517725467682,
+              0.09744180738925934
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "op": "RLGRU",
+        "port": "y",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.17093303799629211,
+        "max": 0.25925230979919434,
+        "mean": 0.04085887596011162,
+        "values": [
+          -0.012144975364208221,
+          -0.033296193927526474,
+          -0.04772260785102844,
+          0.0934501513838768,
+          0.1046408861875534,
+          0.04484526813030243
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              -0.012144975364208221,
+              -0.033296193927526474,
+              -0.04772260785102844,
+              0.0934501513838768,
+              0.1046408861875534,
+              0.04484526813030243,
+              0.2213517725467682,
+              0.09744180738925934
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "op": "RLGRU",
+        "port": "h_out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.17093303799629211,
+        "max": 0.25925230979919434,
+        "mean": 0.04085887596011162,
+        "values": [
+          -0.012144975364208221,
+          -0.033296193927526474,
+          -0.04772260785102844,
+          0.0934501513838768,
+          0.1046408861875534,
+          0.04484526813030243
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": null,
+            "episode": null,
+            "values": [
+              0.1155945435166359
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.1155945435166359,
+        "max": 0.1155945435166359,
+        "mean": 0.1155945435166359,
+        "values": [
+          0.1155945435166359
+        ]
+      }
+    ],
+    "counts": [
+      {
+        "phase": "evaluate",
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "128d8920-fa16-4653-83ca-2e816e221c36",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "04dbb81d-f3ad-486b-bc4b-089fce8c51d5",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "c8cfb554-eb89-4bcd-b199-2f95b50c9196",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "13a15f8d-c983-4ac6-a578-0ed7fafdcc07",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "3ac91244-7e7e-412b-8013-24c15c38aae3",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "65e13860-bb0d-43fa-a3a6-c9d69500da28",
+        "calls": 1
+      }
+    ],
+    "environment_steps": 1,
+    "version": 0
+  }
+}

@@ -1,3 +1,4 @@
+import { MemorySetup, RunSetup } from '../FlowRL/RunSetup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Node } from '@xyflow/react';
@@ -337,7 +338,11 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
 
         <div className={styles.body}>
           <aside className={styles.paramColumn}>
+            {nodeName === 'FlowRLRun' && <RunSetup scene={activeTab} id={nodeId} />}
+            {['RLGRU', 'RLLSTM'].includes(nodeName) && <MemorySetup scene={activeTab} id={nodeId} />}
             <div className={styles.columnTitle}>{t('nodeDetail.parameters')}</div>
+            {activeTab.nodeDetailPort && <div className={styles.presetBlock}>定位端口 · {activeTab.nodeDetailPort}</div>}
+            {activeTab.nodeDetailEvidence && <div className={styles.presetBlock}>{activeTab.nodeDetailEvidence}</div>}
             {isPreset ? (
               // A preset's params live on the nodes INSIDE it — its own
               // `definition.params` is synthesized empty, so the plain

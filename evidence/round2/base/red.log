@@ -1,0 +1,104 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_____________________________ test_same_port_twice _____________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-36/test_same_port_twice0')
+
+    def test_same_port_twice(tmp_path):
+        g,_,_,total=simple()
+        total.inputs["b"]=total.inputs["a"]
+        total.params.update(a=1.,b=-1.)
+        row=run(config(tmp_path),graph=g)["history"][0]["steps"][0]
+>       assert row["loss"]==row["norm"]==0 and len(row["terms"])==2
+E       AssertionError: assert (0.0 == 0 and 1 == 2)
+E        +  where 1 = len({'ppo.policy': 0.0})
+
+tests/test_round2.py:19: AssertionError
+_______________________ test_orphan_target_and_privilege _______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-36/test_orphan_target_and_privile0')
+
+    def test_orphan_target_and_privilege(tmp_path):
+        g,s,*_=simple()
+        target=op("RLTarget","orphan",model=s["model"])
+        soft=op("RLSoftUpdate","soft",previous=g.end,target=target["model"])
+        soft.params['tau']=.01
+>       with pytest.raises(ValueError,match="orphan"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_round2.py:28: Failed
+__________________________ test_own_elapsed_discount ___________________________
+
+    def test_own_elapsed_discount():
+        ratio=torch.tensor([1.,2.,.5,1.25]).view(1,4,1)
+        v=torch.tensor([.2,.3,.1,.7]).view_as(ratio)
+        done=torch.tensor([False,True,False,True]).view_as(v)
+        term=torch.tensor([False,False,False,True]).view_as(v)
+        td=TensorDict(dict(state_value=v,discount=.99**ratio,trace_lambda=.95**ratio,elapsed_ratio=ratio,
+            next=dict(state_value=v+1,reward=v*2,done=done,terminated=term)),[1,4])
+        for gamma,lam in [(.9,.5),(0.,0.)]:
+            adv,tgt=gae(td,dict(gamma=gamma,lam=lam))
+            prev=0
+            for j in reversed(range(4)):
+                g,l=gamma**float(ratio[0,j]),lam**float(ratio[0,j])
+                prev=v[0,j]+g*(~term[0,j])*(1+v[0,j])+g*l*(~done[0,j])*prev
+>               torch.testing.assert_close(adv[0,j],prev)
+E               AssertionError: Tensor-likes are not close!
+E               
+E               Mismatched elements: 1 / 1 (100.0%)
+E               Greatest absolute difference: 0.26021575927734375 at index (0,) (up to 1e-05 allowed)
+E               Greatest relative difference: 0.16131149232387543 at index (0,) (up to 1.3e-06 allowed)
+
+tests/test_round2.py:47: AssertionError
+____________________________ test_causal_normalize _____________________________
+
+    def test_causal_normalize():
+        graph,s,*_=simple()
+        normal=op("RLMath","normalize",a=s.inputs["x"])
+        normal.params["op"]="normalize"
+        s.inputs["x"]=normal["out"]
+        class L:
+            graph=None
+            def record(self,*args):pass
+        L.graph=Graph(graph.root,graph.end)
+        for last in [2.,102.]:
+            v=torch.tensor([[[1.,3.],[last,last+2]]])
+            td=TensorDict(dict(observation=v,critic_features=v,goal=v,is_init=v.bool()),[1,2])
+            actual=Frame(L(),td,"check").get(normal["out"])
+>           torch.testing.assert_close(actual[0,0],torch.tensor([-1.,1.]))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 2 / 2 (100.0%)
+E           Greatest absolute difference: 0.5527864098548889 at index (1,) (up to 1e-05 allowed)
+E           Greatest relative difference: 0.5527864098548889 at index (1,) (up to 1.3e-06 allowed)
+
+tests/test_round2.py:69: AssertionError
+________________________ test_no_environment_or_source _________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-36/test_no_environment_or_source0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x719e14724740>
+
+    def test_no_environment_or_source(tmp_path, monkeypatch):
+        import flowrl.runner as runner
+        g,*_=simple()
+        cfg=config(tmp_path)
+        first=run(cfg,graph=g)
+        path=Path(first["run_dir"])/"batch.pt"
+        def forbidden(*a,**kw):
+            pytest.fail("offline opened external resource")
+        for name in ("TargetSource","make_env","Sampler"):
+            monkeypatch.setattr(runner,name,forbidden)
+        for mode in ("backward","forward","sandbox"):
+>           result=run(cfg,graph=Graph(g.root,g.end,str(path),mode=="backward",forward=mode=="forward"))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: Graph.__init__() got an unexpected keyword argument 'forward'
+
+tests/test_round2.py:82: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_same_port_twice - AssertionError: assert (0...
+FAILED tests/test_round2.py::test_orphan_target_and_privilege - Failed: DID N...
+FAILED tests/test_round2.py::test_own_elapsed_discount - AssertionError: Tens...
+FAILED tests/test_round2.py::test_causal_normalize - AssertionError: Tensor-l...
+FAILED tests/test_round2.py::test_no_environment_or_source - TypeError: Graph...
+5 failed in 1.53s

@@ -1,0 +1,96 @@
+[
+  {
+    "id": "0be5ae29-b43a-4d71-821e-34b2bfdf73c9",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "d5bdc14c-5f00-447a-9fa9-925561c1567f",
+    "op": "RLLayer",
+    "params": {
+      "kind": "dense",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "0be5ae29-b43a-4d71-821e-34b2bfdf73c9.vector"
+    }
+  },
+  {
+    "id": "81040e4d-a3b5-4fec-a062-02b99186cc31",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "d5bdc14c-5f00-447a-9fa9-925561c1567f.out"
+    }
+  },
+  {
+    "id": "196d5aea-0b6f-449f-b8b5-10b20e175bc7",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "d5bdc14c-5f00-447a-9fa9-925561c1567f.out"
+    }
+  },
+  {
+    "id": "5ac444c0-ef7b-435c-9a86-87dbb342ff55",
+    "op": "RLSample",
+    "params": {
+      "steps": 8,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "81040e4d-a3b5-4fec-a062-02b99186cc31.out",
+      "critic": "196d5aea-0b6f-449f-b8b5-10b20e175bc7.out"
+    }
+  },
+  {
+    "id": "ccdd1b41-8084-4fcd-bbe2-bdc84557d940",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "5ac444c0-ef7b-435c-9a86-87dbb342ff55.batch"
+    }
+  },
+  {
+    "id": "425efeee-7725-4c86-84d5-d38d0ef0f9ff",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "ccdd1b41-8084-4fcd-bbe2-bdc84557d940.policy",
+      "b": "ccdd1b41-8084-4fcd-bbe2-bdc84557d940.value",
+      "c": "ccdd1b41-8084-4fcd-bbe2-bdc84557d940.entropy"
+    }
+  },
+  {
+    "id": "f5fc2dd8-56ef-4a97-921a-1d9f69f4af28",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 2,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "425efeee-7725-4c86-84d5-d38d0ef0f9ff.out"
+    }
+  }
+]

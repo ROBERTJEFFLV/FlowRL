@@ -763,3 +763,16 @@ describe('normalizeSubgraphs', () => {
     expect(out[0]).toBe(definition);
   });
 });
+
+it('wraps a single layer without losing connected endpoints or hiding required unconnected ports',()=>{
+  const { nodes,edges }=chain();
+  const options={ single:true, id:'sg', instanceId:'inst' };
+  const result=collapseSelection(nodes,edges,[],['b'],options);
+  if (!result.ok) throw Error(result.reason);
+  expect(result.edges.some((e)=>e.target==='inst')).toBe(true);
+  expect(result.edges.some((e)=>e.source==='inst')).toBe(true);
+  const blank=collapseSelection([node('m','Memory')],[],[],['m'],options);
+  if (!blank.ok) throw Error(blank.reason);
+  expect(blank.definition.interface.inputs.map((p)=>p.port)).toEqual(['in']);
+  expect(blank.definition.interface.outputs.map((p)=>p.port)).toEqual(['out']);
+});

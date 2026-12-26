@@ -1,16 +1,25 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { runVersion } from '../../utils/flowrlRun';
 import { RunResults } from './RunResults';
 import { fetchOutput } from '../../api/executionOutputs';
 
+const write = vi.hoisted(() => vi.fn());
 vi.mock('../../store/tabStore', () => ({
   useTabStore: (select: (state: unknown) => unknown) =>
     select({
       tabs: [{
         id: 'a', lastRunId: 'run',
-        nodes: [{ id: 'bad', data: { executionStatus: 'error', error: 'FlowRL 要求 cuda:0，画布实际选择 cpu' } }],
+        flowrlSubmitted: runVersion({nodes:[],edges:[]}),
+        nodes: [
+          { id: 'bad', data: { executionStatus: 'error', error: 'FlowRL 要求 cuda:0，画布实际选择 cpu' } },
+          { id: 'script', data: { label: 'Duo', executionStatus: 'error', error: '缺少 run 函数' } },
+        ],
+        edges: [{source:'script', target:'mix'}, {source:'mix', target:'downstream'}],
       }],
       activeTabId: 'a',
+      getSerializedGraph: () => ({nodes:[],edges:[]}),
+      updateNodeParams: write,
     }),
 }));
 vi.mock('../../api/executionOutputs', () => ({
@@ -104,5 +113,30 @@ it('tries weights on the same recorded sample without another fetch or a graph e
   fireEvent.click(screen.getByRole('button', { name: '恢复原权重' }));
   expect(field).toHaveValue(-0.5);
   expect(sum).toHaveTextContent('2');
+  expect(fetchOutput).not.toHaveBeenCalled();
+});
+
+it('switches out of a fixed run with one undoable edit, then leaves execution to the user', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const result = vi.mocked(fetchOutput);
+  result.mockResolvedValueOnce({ type: 'string', value: JSON.stringify({
+    mode: 'train', hardware: {}, run_dir: 'local', checkpoint: 'local/latest.pt',
+  }) } as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button', {name:'运行结果与梯度'}));
+  fireEvent.click(await screen.findByText('用此检查点评估 8 步'));
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledWith('a',expect.objectContaining({
+    mode:'eval', checkpoint:'local/latest.pt', fixed_batch:'', backward_only:false, forward_only:false, restore_mode:'strict',
+  }));
+});
+
+it('shows a reachable upstream error without fetching a missing result or citing other branches', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockClear();
+  render(<RunResults id="downstream" />);
+  fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('缺少 run 函数');
+  expect(screen.getByRole('button', { name: /定位报错节点 Duo/ })).toBeInTheDocument();
   expect(fetchOutput).not.toHaveBeenCalled();
 });

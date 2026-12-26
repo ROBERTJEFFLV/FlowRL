@@ -1,0 +1,275 @@
+{
+  "name": "R2_Explore",
+  "description": "",
+  "nodes": [
+    {
+      "id": "c0a929e7-5b3e-43ac-a263-a62daf41435c",
+      "type": "Start",
+      "position": {
+        "x": 1240,
+        "y": 830
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "785b17b7-8952-4c9e-ac62-26d6a66dc81e",
+      "type": "FlowRLEnv",
+      "position": {
+        "x": 1443,
+        "y": 769
+      },
+      "data": {
+        "params": {
+          "ale_frameskip": 4,
+          "ale_sticky": 0.25,
+          "backend": "gym",
+          "critic_key": "",
+          "dt": 0,
+          "env_id": "CartPole-v1",
+          "image_key": "",
+          "max_steps": 0,
+          "num_envs": 1,
+          "obs_key": "observation",
+          "shared_visual": false,
+          "window": ""
+        }
+      }
+    },
+    {
+      "id": "06e92823-f706-45f6-be22-16be4247564b",
+      "type": "FlowRLRun",
+      "position": {
+        "x": 1692,
+        "y": 0
+      },
+      "data": {
+        "params": {
+          "backward_only": false,
+          "checkpoint": "",
+          "eval_one_episode": false,
+          "eval_score_goal": 0,
+          "eval_steps": 0,
+          "fixed_batch": "",
+          "mode": "preview",
+          "output": "runs",
+          "trace_graph": true
+        }
+      }
+    },
+    {
+      "id": "3a18f8dd-2387-45d7-9d10-7737828d8755",
+      "type": "RLInput",
+      "position": {
+        "x": 0,
+        "y": 251
+      },
+      "data": {
+        "params": {}
+      }
+    },
+    {
+      "id": "2810f952-f477-4924-8c65-3479ab1162ff",
+      "type": "RLLayer",
+      "position": {
+        "x": 240,
+        "y": 328
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "dense",
+          "width": 16
+        },
+        "label": "Shared"
+      }
+    },
+    {
+      "id": "763caa7f-ccd4-4a27-bd52-40bf95ef52ce",
+      "type": "RLLayer",
+      "position": {
+        "x": 480,
+        "y": 449
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "actor",
+          "width": 16
+        },
+        "label": "Actor"
+      }
+    },
+    {
+      "id": "61a3d9ea-9270-4026-b4e9-cc67329b7ab8",
+      "type": "RLLayer",
+      "position": {
+        "x": 480,
+        "y": 226
+      },
+      "data": {
+        "params": {
+          "freeze": false,
+          "kind": "critic",
+          "width": 16
+        },
+        "label": "Critic"
+      }
+    },
+    {
+      "id": "680b3fff-ea1b-4457-8137-6fe3b430feba",
+      "type": "RLSample",
+      "position": {
+        "x": 720,
+        "y": 337
+      },
+      "data": {
+        "params": {
+          "steps": 8,
+          "updates": 1
+        }
+      }
+    },
+    {
+      "id": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+      "type": "RLClip",
+      "position": {
+        "x": 960,
+        "y": 975
+      },
+      "data": {
+        "params": {
+          "clip": 0.2,
+          "gamma": 0.99,
+          "lam": 0.95
+        }
+      }
+    },
+    {
+      "id": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+      "type": "RLSum",
+      "position": {
+        "x": 1200,
+        "y": 950
+      },
+      "data": {
+        "params": {
+          "a": 1,
+          "b": 0.5,
+          "c": 0.01,
+          "d": 1
+        }
+      }
+    },
+    {
+      "id": "b8828a27-f4ab-4174-8bd5-561fcdd5d152",
+      "type": "RLOptimize",
+      "position": {
+        "x": 1440,
+        "y": 965
+      },
+      "data": {
+        "params": {
+          "clip": 1,
+          "lr": 0.001,
+          "optimizer": "Adam",
+          "repeats": 2
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "05286a8b-aed3-461a-b873-bb4ab09cb3d1",
+      "source": "c0a929e7-5b3e-43ac-a263-a62daf41435c",
+      "target": "785b17b7-8952-4c9e-ac62-26d6a66dc81e",
+      "sourceHandle": "trigger",
+      "targetHandle": "__trigger",
+      "type": "trigger"
+    },
+    {
+      "id": "4d0209c2-fe0c-480d-b2e2-ff921427d7c9",
+      "source": "785b17b7-8952-4c9e-ac62-26d6a66dc81e",
+      "target": "06e92823-f706-45f6-be22-16be4247564b",
+      "sourceHandle": "env",
+      "targetHandle": "env"
+    },
+    {
+      "id": "b2dd8a92-8f3e-4876-ae0a-ca542bf2903a",
+      "source": "3a18f8dd-2387-45d7-9d10-7737828d8755",
+      "target": "2810f952-f477-4924-8c65-3479ab1162ff",
+      "sourceHandle": "vector",
+      "targetHandle": "x"
+    },
+    {
+      "id": "e9107115-ca6a-4f4f-85b1-cb6371331c2b",
+      "source": "2810f952-f477-4924-8c65-3479ab1162ff",
+      "target": "763caa7f-ccd4-4a27-bd52-40bf95ef52ce",
+      "sourceHandle": "out",
+      "targetHandle": "x"
+    },
+    {
+      "id": "3706afc9-0293-4289-9c07-416ef4533843",
+      "source": "2810f952-f477-4924-8c65-3479ab1162ff",
+      "target": "61a3d9ea-9270-4026-b4e9-cc67329b7ab8",
+      "sourceHandle": "out",
+      "targetHandle": "x"
+    },
+    {
+      "id": "f9d88355-ed1e-424e-a8a7-4a0b3910e373",
+      "source": "763caa7f-ccd4-4a27-bd52-40bf95ef52ce",
+      "target": "680b3fff-ea1b-4457-8137-6fe3b430feba",
+      "sourceHandle": "out",
+      "targetHandle": "actor"
+    },
+    {
+      "id": "8368c46a-0a2d-47a8-a4ee-76800c887405",
+      "source": "61a3d9ea-9270-4026-b4e9-cc67329b7ab8",
+      "target": "680b3fff-ea1b-4457-8137-6fe3b430feba",
+      "sourceHandle": "out",
+      "targetHandle": "critic"
+    },
+    {
+      "id": "acf29463-c28a-4231-bb27-43d0fe7534dc",
+      "source": "680b3fff-ea1b-4457-8137-6fe3b430feba",
+      "target": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+      "sourceHandle": "batch",
+      "targetHandle": "batch"
+    },
+    {
+      "id": "15347d67-0219-467a-8f87-061c4eb2459e",
+      "source": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+      "target": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+      "sourceHandle": "policy",
+      "targetHandle": "a"
+    },
+    {
+      "id": "f12eeffe-677f-4d92-b943-7cc3b6b2827c",
+      "source": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+      "target": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+      "sourceHandle": "value",
+      "targetHandle": "b"
+    },
+    {
+      "id": "cd71b274-749c-46e9-bab2-20e4f47f5152",
+      "source": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+      "target": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+      "sourceHandle": "entropy",
+      "targetHandle": "c"
+    },
+    {
+      "id": "4f018ad1-6b12-43b4-8905-b5f772d6f08e",
+      "source": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+      "target": "b8828a27-f4ab-4174-8bd5-561fcdd5d152",
+      "sourceHandle": "out",
+      "targetHandle": "loss"
+    }
+  ],
+  "presets": [],
+  "segmentGroups": [],
+  "subgraphs": [],
+  "settings": {
+    "seed": 7
+  }
+}

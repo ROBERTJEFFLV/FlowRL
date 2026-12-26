@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchOutput } from '../../api/executionOutputs';
 import { useTabStore } from '../../store/tabStore';
+import { useToastStore } from '../../store/toastStore';
+import { TraceExplorer, revealPort, type CanvasTrace } from './TraceExplorer';
+import { runVersion } from '../../utils/flowrlRun';
+import { environmentName, RunSetup, upstream } from './RunSetup';
 import { keyOf } from '../InspectorPanel/PortGroup';
 import { usePortMedia } from '../InspectorPanel/portCaptures';
 import styles from './WindowEditor.module.css';
@@ -9,6 +13,22 @@ import ui from './RunResults.module.css';
 
 type RecordValue = Record<string, unknown>;
 type Stats = Record<string, number>;
+interface UpdateStep extends RecordValue {
+  id:string;
+  order?:string[];
+  version:number;
+  loss:number;
+  norm?:number;
+  clipped?:number;
+  paths?:Record<string,Stats>;
+  components?:{source:string;target:string;label:string;weight:number;raw:number;contribution:number}[];
+  status?:Record<string,string>;
+  learning_rates?:number[];
+  delta:Stats;
+  terms:Stats;
+  action_grad:number;
+  real_steps:number;
+}
 interface Run {
   mode: string;
   checkpoint: string;
@@ -16,6 +36,7 @@ interface Run {
   distribution: string;
   trainable: number;
   restored_update: number;
+  restore?: RecordValue;
   hardware: RecordValue;
   physics: RecordValue;
   process_peak_cuda_mib?: number;
@@ -23,7 +44,8 @@ interface Run {
   transitions: RecordValue[];
   evaluation: RecordValue;
   evaluation_image?: string;
-  canvas?: { partial?: boolean; plan: RecordValue[]; trace: RecordValue[]; counts: RecordValue[]; environment_steps: number; version: number };
+  canvas?: CanvasTrace;
+  engine?: string;
   last_update?: {
     update: number;
     loss: number;
@@ -34,7 +56,7 @@ interface Run {
     sample_seconds: number;
     update_seconds: number;
     sequence_check?: Stats;
-    steps?: {id: string; order?: string[]; version: number; loss: number; paths?: Record<string,Stats>; delta: Stats; terms: Stats; action_grad: number; real_steps: number}[];
+    steps?: UpdateStep[];
     gradients?: Record<
       string,
       { trainable: number; frozen: number; unused: number; paths: Stats; norm: number; change: number }
@@ -96,7 +118,35 @@ function Rows({ cols, rows, className }: { cols: Record<string, string>; rows: R
   );
 }
 
-function RewardTrial({ terms }: { terms: Record<string, Stats> }) {
+function StepDetails({step,display}:{step:UpdateStep;display:(s:string)=>string}) {
+  const [term,pick]=useState('');
+  const options=Object.keys(step.terms);
+  return <>
+    <Grid entries={{参数版本:step.version, 总目标:step.loss, 累积真实步数:step.real_steps, 想象动作梯度:step.action_grad,
+      总反传裁剪前:step.norm, 裁剪后:step.clipped, 学习率:step.learning_rates}} />
+    {step.components?.length ?
+      <Rows cols={{source:'实际来源',target:'目标端口',raw:'原始值',weight:'权重',contribution:'带符号贡献'}}
+        rows={step.components.map((item)=>({...item,source:display(item.source),target:display(item.target)}))}/>
+      : <Rows cols={{name:'分项', value:'原始值'}} rows={Object.entries(step.terms).map(([name,value])=>({name:display(name),value}))}/>}
+    <label>梯度分项 <select value={term} onChange={(e)=>pick(e.target.value)}>
+      <option value="">全部损失</option>
+      {options.map((key)=><option key={key} value={key}>{display(key)}</option>)}
+    </select></label>
+    <small> 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。</small>
+    <Rows cols={{group:'参数模块',status:'总反传状态',change:'变化 L₂',paths:'分项 → 模块参数的原始梯度 L₂'}}
+      rows={Object.entries(step.delta).map(([id,change])=>{
+        const status=step.status?.[id];
+        return {group:display(id), status:status??'旧记录', change:change??'未采集',
+          paths:(term?[term]:options).map((key)=>{
+            const group=step.paths?.[key];
+            const reason=status==='冻结'||status==='未选'?status:group?'无路径':'未采集';
+            return display(key)+' → '+(group?.[id]==null?reason:group[id]===0?'零梯度':show(group[id]));
+          })};
+      })}/>
+  </>;
+}
+
+function RewardTrial({ terms, apply }: { terms: Record<string, Stats>; apply?: (values: Stats) => void }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const rows = Object.entries(terms).map(([name, term]) => {
     const weight = edits[name] ?? String(term.weight ?? '');
@@ -107,6 +157,9 @@ function RewardTrial({ terms }: { terms: Record<string, Stats> }) {
     return { name, term, weight, value };
   });
   const total = rows.reduce((sum, row) => Math.fround(sum + row.value), 0);
+  const names: Record<string,string> = { base:'base_weight', terminated:'end_weight', formula:'custom_weight' };
+  const changes = Object.fromEntries(Object.entries(edits).map(([name, weight]) =>
+    [names[name] ?? 'feature_weight', Number(weight)]));
   return (
     <>
       <div className={ui.table}>
@@ -132,7 +185,9 @@ function RewardTrial({ terms }: { terms: Record<string, Stats> }) {
       <div className={styles.bar}>
         <strong>试算奖励 <output aria-label="试算奖励">{Number.isFinite(total) ? show(total) : '不可计算'}</output></strong>
         <button type="button" onClick={() => setEdits({})}>恢复原权重</button>
-        <small>仅在当前样本上试算，不发送动作，未写回画布。</small>
+        {apply && <button type="button" disabled={!Number.isFinite(total) || !Object.keys(edits).length}
+          onClick={() => apply(changes)}>应用到奖励节点</button>}
+        <small>仅对当前样本试算，尚未应用。不发送动作。{apply ? '应用后可用 Ctrl+Z 撤销。' : '需在原图直连 FlowRLReward 才可应用。'}</small>
       </div>
       <p>{rows.map(({ term, weight }) => '(' + show(term.raw) + ') × (' + (weight || '缺失') + ')').join(' + ')}</p>
     </>
@@ -172,17 +227,36 @@ export function RunResults({ id, label = '运行结果与梯度' }: { id: string
 
 function Panel({ id, run, close }: { id: string; run: string; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const nodes = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.nodes);
-  const display = (source: string) => {
+  const tab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId))!;
+  const serialize = useTabStore((s) => s.getSerializedGraph);
+  const stale = !tab.flowrlSubmitted || tab.flowrlSubmitted !== runVersion(serialize());
+  const nodes = tab.nodes;
+  const scene = { nodes, edges: tab.edges ?? [] };
+  const reward = upstream(scene,id,'reward_fn');
+  const externalCheckpoint = upstream(scene,id,'load_from');
+  const display = (source: string):string => {
+    if (source.includes(' → ')) return source.split(' → ').map(display).join(' → ');
     const [key, ...ports] = source.split('.');
     const node = nodes?.find((item) => item.id === key);
-    const label = node?.data.label || node?.type;
+    const label = !stale && (node?.data.label || node?.type);
     return [label ? String(label) + ' · ' + key.slice(0, 6) : key, ...ports].join('.');
   };
-  const failure = useTabStore((s) => {
-    const node = s.tabs.find((t) => t.id === s.activeTabId)?.nodes.find((n) => n.id === id);
-    return node?.data.executionStatus === 'error' ? node.data.error : undefined;
-  });
+  // A failed input can prevent FlowRLRun from ever producing a summary.
+  // Walk only the submitted branch, nearest producer first, once per node.
+  const pending = new Set([id]);
+  let failure: string | undefined;
+  let broken: string | undefined;
+  for (const key of pending) {
+    const node = nodes.find(n => n.id === key);
+    if (node?.data.executionStatus === 'error' && node.data.error) {
+      failure = node.data.error;
+      broken = key === id ? failure.match(/(?:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/)*[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:\.\w+)?/i)?.[0] : key;
+      break;
+    }
+    if (!stale) for (const edge of scene.edges) {
+      if (edge.target === key) pending.add(edge.source);
+    }
+  }
   const [data, set] = useState<{ report: Run; sample: RecordValue }>();
   const [issue, warn] = useState('');
   const [page, select] = useState('');
@@ -213,7 +287,12 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
   const scores = report?.evaluation;
   const labels = report?.physics?.actions;
   const reuse = (mode: string) => {
-    update(id, { mode, checkpoint: report?.checkpoint, ...(mode === 'eval' ? { eval_steps: 8 } : {}) });
+    update(id, {
+      mode, checkpoint: report?.checkpoint, fixed_batch:'', backward_only:false,
+      forward_only:false, compare_policy:false, restore_mode:'strict', eval_steps: mode === 'eval' ? 8 : 0,
+      eval_one_episode:false, eval_score_goal:0,
+    });
+    useToastStore.getState().addToast('已切换到在线' + (mode === 'eval' ? '评估' : '续训') + '，Ctrl+Z 可恢复原配置。尚未执行。');
     close();
   };
   return (
@@ -234,6 +313,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
             {report
               ? [
                   report.mode,
+                  report.engine || (report.canvas ? 'explicit' : 'legacy'),
                   report.distribution,
                   report.hardware.device,
                   report.trainable + ' 个可训练参数',
@@ -245,12 +325,15 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
         <button onClick={close}>关闭结果</button>
       </header>
       {(failure || issue) && <p role="alert">{failure || issue}</p>}
+      {broken && !stale && <button onClick={()=>revealPort(broken.split('.')[0],broken.split('.')[1]||'',close)}>定位报错节点 {display(broken)}</button>}
+      {stale && <p role="note">画布版本与运行快照不同或无法核实。仅显示历史记录，已禁用定位和奖励应用。请撤销改动或重新执行。</p>}
       {report && data && (
         <>
           <div className={styles.bar}>
             {[
               ...(last ? ['训练与梯度'] : []),
-              ...(report.canvas ? ['执行图'] : []),
+              ...(report.canvas ? ['执行图','追踪与对比'] : []),
+              '运行配置',
               ...(seq ? ['GRU 序列'] : []),
               '样本与奖励',
               ...(report.transitions?.length ? ['动作与时序'] : []),
@@ -261,13 +344,20 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               </button>
             ))}
           </div>
+          {page === '运行配置' && <>
+            <h3>画布当前配置 · 下次执行生效</h3>
+            <RunSetup scene={scene} id={id} />
+            {report.restore && <><h3>本次恢复范围</h3><Grid entries={report.restore} /></>}
+          </>}
+          {page === '追踪与对比' && report.canvas &&
+            <TraceExplorer canvas={report.canvas} run={report.run_dir} stale={stale} close={close} display={display}/>}
           {page === '执行图' && report.canvas && (
             <>
               {report.canvas.partial && <p>此处只展示部分记录。完整数据请查看结果目录的 execution.json。</p>}
               <h3>计算计划 · 只读，重新执行时采用最新连线</h3>
-              <Grid entries={{环境步数:report.canvas.environment_steps, 参数版本:report.canvas.version}} />
+              <Grid entries={{环境步数:report.canvas.environment_steps, 参数版本:report.canvas.version, 引擎:report.engine, 诊断级别:report.canvas.audit}} />
               <Rows cols={{op:'节点', id:'实例', inputs:'输入端口与来源', params:'参数'}} rows={report.canvas.plan} />
-              <h3>实际执行 · 各阶段首次输出</h3>
+              <h3>实际执行 · 已记录输出</h3>
               <small>environment 为环境轴，time 为时间轴。t 表示动作前，before_reset 表示动作后、复位前。</small>
               <Rows className={ui.trace} cols={{
                 phase: '阶段', node: '实例', port: '端口', key: '数据字段', batch_axes: '批次轴',
@@ -298,13 +388,7 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               {last.steps ? last.steps.map((step, index) => (
                 <section key={index}>
                   <h3>{step.order ? step.order.join(' → ') : '目标网络软更新'} · {display(step.id)}</h3>
-                  {step.order ? <>
-                    <Grid entries={{参数版本:step.version, 总目标:step.loss, 累积真实步数:step.real_steps, 想象动作梯度:step.action_grad}} />
-                    <Rows cols={{name:'分项', value:'原始值'}} rows={Object.entries(step.terms).map(([name,value])=>({name:display(name),value}))}/>
-                    <Rows cols={{group:'参数模块',change:'变化 L₂',paths:'分项到该模块的原始梯度 L₂'}} rows={Object.entries(step.delta).map(([id,change])=>({
-                      group:display(id),change,paths:Object.entries(step.paths ?? {}).map(([term,grads])=>display(term)+' → '+(grads[id]==null?'无梯度':show(grads[id])))
-                    }))}/>
-                  </> : <Grid entries={step}/>}
+                  {step.order ? <StepDetails step={step} display={display}/> : <Grid entries={step}/>}
                 </section>
               )) : last.gradients ? (
                 <>
@@ -414,7 +498,13 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
               )}
               <h3>首个实际样本 · 动作后、复位前 · 最终奖励 {show(data.sample.reward)}</h3>
               {terms && Object.keys(terms).length > 0 && (
-                <RewardTrial terms={terms} />
+                <RewardTrial terms={terms} apply={reward?.data.type === 'FlowRLReward' && !stale && !tab.readOnly
+                  ? (changes) => {
+                      update(reward.id, changes);
+                      close();
+                      useToastStore.getState().addToast('已应用奖励系数，下次执行生效。Ctrl+Z 可撤销。');
+                    }
+                  : undefined} />
               )}
               <Grid
                 entries={Object.fromEntries(Object.entries(data.sample).filter(([k]) => k !== 'terms'))}
@@ -514,13 +604,15 @@ function Panel({ id, run, close }: { id: string; run: string; close: () => void 
           )}
           <footer>
             结果目录 {report.run_dir}
-            {report.checkpoint && (
+            {report.checkpoint && externalCheckpoint && <p>检查点由 {externalCheckpoint.data.label} 接入。请先断开 load_from 再切换文件。</p>}
+            {report.checkpoint && !externalCheckpoint && (
               <div className={styles.bar}>
                 <button className={styles.primary} onClick={() => reuse('eval')}>
                   用此检查点评估 8 步
                 </button>
                 <button onClick={() => reuse('train')}>从此检查点继续训练</button>
-                <span>只更新运行配置，确认后点击执行</span>
+                <span>在线 · {environmentName(scene,id)} · {report.checkpoint}</span>
+                <span>将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。</span>
               </div>
             )}
           </footer>

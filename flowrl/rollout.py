@@ -7,7 +7,7 @@ import time
 
 import torch
 from tensordict import TensorDict
-from torchrl.envs import GymEnv, GymWrapper, SerialEnv
+from torchrl.envs import GymEnv, GymWrapper, ParallelEnv, SerialEnv
 from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.objectives.value.functional import generalized_advantage_estimate
 
@@ -23,10 +23,9 @@ def make_env(cfg, observation_fn=None):
         from .isaac import make_isaac
 
         return make_isaac(cfg)
-    if cfg.env_id == "FlowRL-CameraPendulum-v0":
-        from .vision import register
-
-        register()
+    processes = cfg.workers == "process"
+    if processes and observation_fn is not None:
+        raise ValueError("observation_fn 不能传入 Gym 子进程，请选择 workers=serial")
     if cfg.arcade:
         try:
             import ale_py
@@ -37,12 +36,19 @@ def make_env(cfg, observation_fn=None):
             ) from exc
 
     actions = []
+    physics = dict(backend="Gymnasium", device="cpu", env_id=cfg.env_id)
 
     def one():
+        if cfg.env_id == "FlowRL-CameraPendulum-v0":
+            from .vision import register
+
+            register()
         options = {"max_episode_steps": cfg.max_steps} if cfg.max_steps else {}
         if cfg.arcade:
             options.update(repeat_action_probability=cfg.ale_sticky)
-        settings = dict(device=cfg.device, categorical_action_encoding=True)
+        settings = dict(
+            device="cpu" if processes else cfg.device, categorical_action_encoding=True
+        )
         if observation_fn is not None:
             import gymnasium as gym
             from .vision import FrameFeatures
@@ -63,13 +69,32 @@ def make_env(cfg, observation_fn=None):
             single = GymEnv(cfg.env_id, **settings, **options)
         if cfg.arcade and not actions:
             actions.extend(single.unwrapped.get_action_meanings())
+        if processes and not cfg.dt and not cfg.arcade:
+            # TorchRL also builds a local spec instance. Read the period here
+            # instead of asking the worker to serialize the Gym/MuJoCo object.
+            base = single.unwrapped
+            physics["step_dt"] = getattr(base, "dt", None) or getattr(base, "tau", None)
         return single
 
-    env = (
-        one() if cfg.num_envs == 1 else SerialEnv(cfg.num_envs, one, device=cfg.device)
-    )
+    if processes:
+        env = ParallelEnv(
+            cfg.num_envs,
+            one,
+            device=cfg.device,
+            mp_start_method="spawn",
+            serial_for_single=False,
+            num_threads=torch.get_num_threads(),
+        )
+    else:
+        env = (
+            one()
+            if cfg.num_envs == 1
+            else SerialEnv(cfg.num_envs, one, device=cfg.device)
+        )
+    physics.update(workers=cfg.workers, wrapper=type(env).__name__)
+    env.flowrl_physics = physics
     if cfg.arcade:
-        env.flowrl_physics = dict(
+        physics.update(
             backend="Gymnasium / ALE",
             device="cpu",
             env_id=cfg.env_id,
@@ -79,8 +104,6 @@ def make_env(cfg, observation_fn=None):
             version=ale_py.__version__,
             actions=actions,
         )
-    elif observation_fn is not None:
-        env.flowrl_physics = dict(backend="Gymnasium", device="cpu", env_id=cfg.env_id)
     return env
 
 
@@ -95,6 +118,8 @@ def control_period(env, cfg):
         dt = getattr(env, "step_dt", None) or getattr(
             getattr(env, "unwrapped", None), "step_dt", None
         )
+    elif cfg.workers == "process":
+        dt = env.flowrl_physics.get("step_dt")
     else:
         base = getattr(env, "_env", None)
         if isinstance(base, (list, tuple)):
@@ -219,6 +244,17 @@ class Sampler:
         c = self.cfg
         self.env.set_seed(seed)
         self.td = self.env.reset()
+        if c.backend == "gym" and "flowrl_physics" in vars(self.env):
+            meta = self.env.flowrl_physics
+            if isinstance(self.env, ParallelEnv):
+                seeds = list(self.env._seeds)
+                pids = [w.pid for w in self.env._workers if w.is_alive()]
+            elif isinstance(self.env, SerialEnv):
+                seeds = [w.unwrapped.np_random_seed for w in self.env._envs]
+                pids = []
+            else:
+                seeds, pids = [seed], []
+            meta.update(worker_pids=pids, seeds=seeds)
         self.obs, self.critic = self.fields(self.td)
         self.image = read(self.td, c.image_key, c, True) if c.image_key else None
         self.age = torch.zeros(self.B, 1, dtype=torch.long, device=c.device)
@@ -250,13 +286,30 @@ class Sampler:
         return torch.cat((x, target), -1) if self.cfg.include_target else x
 
     @torch.no_grad()
-    def collect(self, learner, count, evaluation=False, cancelled=None):
+    def collect(
+        self,
+        learner,
+        count,
+        evaluation=False,
+        cancelled=None,
+        *,
+        logical_start=None,
+        logical_end=None,
+    ):
+        # Evaluation chunks bound memory use. Only a logical batch is a reset.
+        if logical_start is None:
+            logical_start = not evaluation
+        if logical_end is None:
+            logical_end = not evaluation
         rows = []
         c = self.cfg
         canvas = hasattr(learner, "graph")
         if canvas and self.memory.shape[-1] != max(learner.graph.width, 1):
             self.memory = self.memory.new_zeros(self.B, max(learner.graph.width, 1))
-        before_decision = getattr(self.env, "before_decision", None)
+        # ParallelEnv forwards *any* missing attribute to the children; even
+        # probing the optional window hooks can crash all Gym workers.
+        local = not isinstance(self.env, ParallelEnv)
+        before_decision = getattr(self.env, "before_decision", None) if local else None
         for index in range(count):
             if cancelled and cancelled():
                 raise InterruptedError("Run cancelled")
@@ -301,7 +354,9 @@ class Sampler:
             ):
                 if canvas:
                     td["critic_features"] = self.critic
-                    td["boundary"] = torch.full_like(td["is_init"], index == 0)
+                    td["boundary"] = torch.full_like(
+                        td["is_init"], logical_start and index == 0
+                    )
                     learner.decide(td, evaluation)
                 else:
                     learner.actor(td)
@@ -374,9 +429,12 @@ class Sampler:
                 td["reward_terms"] = TensorDict(terms, [self.B])
             if not torch.isfinite(reward).all():
                 raise FloatingPointError("Non-finite reward")
-            event = getattr(self.env, "last_transition", None)
+            event = getattr(self.env, "last_transition", None) if local else None
             if self.realtime:
                 dt = event["elapsed_s"]
+                if not (0 < dt < float("inf") and 0 < self.dt < float("inf")):
+                    raise ValueError("实际控制时间和参考周期必须是有限正数（秒）")
+                td["elapsed_ratio"] = torch.full_like(base, dt / self.dt)
                 end_time = self.elapsed + dt
                 self.elapsed = end_time.masked_fill(done, 0)
                 td["discount"] = torch.full_like(base, c.gamma ** (dt / self.dt))
@@ -426,6 +484,12 @@ class Sampler:
                 # before the next episode gets its own zero memory.
                 state = (td["memory_out"], torch.zeros_like(done), end_image)
             if canvas:
+                # Timeouts bootstrap before the episode reset, using the live state.
+                td["next_boundary"] = (
+                    ~done
+                    if logical_end and index + 1 == count
+                    else torch.zeros_like(done)
+                )
                 boot = learner.bootstrap(
                     td,
                     next_obs.masked_fill(term, 0),

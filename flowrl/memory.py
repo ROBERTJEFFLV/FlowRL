@@ -79,6 +79,8 @@ class Memory(nn.Module):
         detach_initial=False,
         reset_c=None,
         cell_fn=None,
+        initial_h=None,
+        initial_c=None,
     ):
         if x.ndim not in (2, 3) or x.shape[-1] != self.input_size or x.numel() == 0:
             raise ValueError(
@@ -117,8 +119,10 @@ class Memory(nn.Module):
             reset_c = reset
         if cell_fn is None:
             cell_fn = self.cell_fn
-        initial_h = self.initial if self.h_initial is None else self.h_initial
-        initial_c = self.initial if self.c_initial is None else self.c_initial
+        if initial_h is None:
+            initial_h = self.initial if self.h_initial is None else self.h_initial
+        if initial_c is None:
+            initial_c = self.initial if self.c_initial is None else self.c_initial
 
         def start(value, step, prev, initial):
             if value is not None and value.ndim == 3:

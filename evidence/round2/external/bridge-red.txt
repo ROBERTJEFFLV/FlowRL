@@ -1,0 +1,205 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+____________________________ test_bridge_round_trip ____________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-42/test_bridge_round_trip0')
+
+    def test_bridge_round_trip(tmp_path):
+        from codefy._bridge import prepare,rebuild
+        from flowrl.rewards import WeightedReward
+        g=recurrent()
+        g=Graph(g.root,g.end,audit="full",limit=3)
+        reward=WeightedReward(base_weight=.4,end_weight=-2.)
+>       specs=json.loads(json.dumps(prepare(tmp_path,{"graph":g,"reward_fn":reward})))
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_external_workers.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = PosixPath('/tmp/pytest-of-rob/pytest-42/test_bridge_round_trip0')
+modules = {'graph': <flowrl.canvas.Graph object at 0x7c23bd807e60>, 'reward_fn': WeightedReward(base_weight=0.4, index=0, operation='next', feature_weight=0.0, end_weight=-2.0, custom_weight=1.0, formula=None)}
+
+    def prepare(path, modules):
+        specs = {}
+        seen = set()
+        for key, obj in modules.items():
+            if obj is None:
+                continue
+            if key in ("actor_net", "critic_net", "encoder_net"):
+                layers = getattr(obj, "_flowrl_layers", None)
+                if not isinstance(layers, str):
+                    raise ValueError(
+                        f"{key}: Isaac requires a native SequentialModel from the bundled CodefyUI."
+                    )
+                if seen.intersection(obj.parameters()):
+                    raise ValueError(
+                        "Shared weights across separate model objects cannot cross the Isaac process boundary."
+                    )
+                seen.update(obj.parameters())
+                specs[key] = {
+                    "layers": layers,
+                    "frozen": [k for k, p in obj.named_parameters() if not p.requires_grad],
+                }
+                torch.save(obj.state_dict(), path / f"{key}.pt")
+            else:
+                factory = getattr(obj, "_flowrl_factory", None)
+                if factory is None:
+>                   raise ValueError(
+                        f"{key}: connect a PythonScript with no incoming wires. Use only a pure callback factory."
+                    )
+E                   ValueError: graph: connect a PythonScript with no incoming wires. Use only a pure callback factory.
+
+codefy/_bridge.py:33: ValueError
+_________________________ test_bridge_explicit_process _________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-42/test_bridge_explicit_process0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c23bd806ba0>
+
+    def test_bridge_explicit_process(tmp_path,monkeypatch):
+        from codefy.isaac_job import launch
+        monkeypatch.setenv("FLOWRL_ISAAC_PYTHON",sys.executable)
+        monkeypatch.setenv("FLOWRL_ISAAC_DEVICE","cpu")
+        cfg=Config(env_id="CartPole-v1",num_envs=2,eval_steps=0,output=str(tmp_path))
+        rows=[]
+>       result=launch(cfg,"train",rows.append,lambda:False,graph=recurrent())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_external_workers.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+codefy/isaac_job.py:31: in launch
+    json.dumps([options, mode, prepare(path, modules)]), encoding="utf-8"
+                               ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = PosixPath('/tmp/flowrl-isaac-1xsyswgo')
+modules = {'graph': <flowrl.canvas.Graph object at 0x7c23bd806a20>}
+
+    def prepare(path, modules):
+        specs = {}
+        seen = set()
+        for key, obj in modules.items():
+            if obj is None:
+                continue
+            if key in ("actor_net", "critic_net", "encoder_net"):
+                layers = getattr(obj, "_flowrl_layers", None)
+                if not isinstance(layers, str):
+                    raise ValueError(
+                        f"{key}: Isaac requires a native SequentialModel from the bundled CodefyUI."
+                    )
+                if seen.intersection(obj.parameters()):
+                    raise ValueError(
+                        "Shared weights across separate model objects cannot cross the Isaac process boundary."
+                    )
+                seen.update(obj.parameters())
+                specs[key] = {
+                    "layers": layers,
+                    "frozen": [k for k, p in obj.named_parameters() if not p.requires_grad],
+                }
+                torch.save(obj.state_dict(), path / f"{key}.pt")
+            else:
+                factory = getattr(obj, "_flowrl_factory", None)
+                if factory is None:
+>                   raise ValueError(
+                        f"{key}: connect a PythonScript with no incoming wires. Use only a pure callback factory."
+                    )
+E                   ValueError: graph: connect a PythonScript with no incoming wires. Use only a pure callback factory.
+
+codefy/_bridge.py:33: ValueError
+_________________ test_bridge_rejects_unsupported_before_start _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c23bd82d9d0>
+
+    def test_bridge_rejects_unsupported_before_start(monkeypatch):
+        from codefy.isaac_job import launch
+        g=recurrent()
+        fn=Op("outer/internal_fn","RLFunction",{"a":g.nodes["shared"].inputs["x"],"fn":lambda x:x},{})
+        g.nodes["shared"].inputs["x"]=fn["out"]
+        graph=Graph(g.root,g.end)
+        monkeypatch.setenv("FLOWRL_ISAAC_PYTHON","/no/worker")
+        with pytest.raises(ValueError,match="outer/internal_fn.*RLFunction"):
+>           launch(Config(),"preview",lambda _:None,lambda:False,graph=graph)
+
+tests/test_external_workers.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cfg = Config(backend='gym', env_id='InvertedPendulum-v5', num_envs=1, device='cpu', obs_key='observation', critic_key='', dt...ritic=False, window='', shared_visual=False, inspect_updates=False, ale_frameskip=4, ale_sticky=0.25, workers='serial')
+mode = 'preview'
+progress = <function test_bridge_rejects_unsupported_before_start.<locals>.<lambda> at 0x7c23bd87d4e0>
+stop = <function test_bridge_rejects_unsupported_before_start.<locals>.<lambda> at 0x7c23bd87d580>
+modules = {'graph': <flowrl.canvas.Graph object at 0x7c23bd82d7c0>}
+
+    def launch(cfg, mode, progress, stop, **modules):
+        from ._bridge import prepare, restore_trained
+    
+        python = Path(
+            os.environ.get("FLOWRL_ISAAC_PYTHON")
+            or os.environ.get("ISAAC_PYTHON")
+            or (Path(__file__).resolve().parents[1] / ".isaac-cuda-venv" / "bin" / "python")
+        ).expanduser()
+        if not python.is_file() or not os.access(python, os.X_OK):
+>           raise RuntimeError(
+                "请设置 FLOWRL_ISAAC_PYTHON 指向已安装 Isaac Lab 和 TorchRL 的 Python 可执行文件。"
+            )
+E           RuntimeError: 请设置 FLOWRL_ISAAC_PYTHON 指向已安装 Isaac Lab 和 TorchRL 的 Python 可执行文件。
+
+codefy/isaac_job.py:22: RuntimeError
+________________________ test_bridge_cancel_and_timeout ________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-42/test_bridge_cancel_and_timeout0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c23bd82d100>
+
+    def test_bridge_cancel_and_timeout(tmp_path,monkeypatch):
+        from codefy.isaac_job import launch
+        worker=tmp_path/"sleep"
+        worker.write_text("#!/bin/sh\nexec sleep 60\n")
+        worker.chmod(0o700)
+        monkeypatch.setenv("FLOWRL_ISAAC_PYTHON",str(worker))
+        with pytest.raises(TimeoutError,match="timeout"):
+>           launch(Config(),"preview",lambda _:None,lambda:False,timeout=.25)
+
+tests/test_external_workers.py:106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+codefy/isaac_job.py:31: in launch
+    json.dumps([options, mode, prepare(path, modules)]), encoding="utf-8"
+                               ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = PosixPath('/tmp/flowrl-isaac-th5d2b0k'), modules = {'timeout': 0.25}
+
+    def prepare(path, modules):
+        specs = {}
+        seen = set()
+        for key, obj in modules.items():
+            if obj is None:
+                continue
+            if key in ("actor_net", "critic_net", "encoder_net"):
+                layers = getattr(obj, "_flowrl_layers", None)
+                if not isinstance(layers, str):
+                    raise ValueError(
+                        f"{key}: Isaac requires a native SequentialModel from the bundled CodefyUI."
+                    )
+                if seen.intersection(obj.parameters()):
+                    raise ValueError(
+                        "Shared weights across separate model objects cannot cross the Isaac process boundary."
+                    )
+                seen.update(obj.parameters())
+                specs[key] = {
+                    "layers": layers,
+                    "frozen": [k for k, p in obj.named_parameters() if not p.requires_grad],
+                }
+                torch.save(obj.state_dict(), path / f"{key}.pt")
+            else:
+                factory = getattr(obj, "_flowrl_factory", None)
+                if factory is None:
+>                   raise ValueError(
+                        f"{key}: connect a PythonScript with no incoming wires. Use only a pure callback factory."
+                    )
+E                   ValueError: timeout: connect a PythonScript with no incoming wires. Use only a pure callback factory.
+
+codefy/_bridge.py:33: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_external_workers.py::test_bridge_round_trip - ValueError: g...
+FAILED tests/test_external_workers.py::test_bridge_explicit_process - ValueEr...
+FAILED tests/test_external_workers.py::test_bridge_rejects_unsupported_before_start
+FAILED tests/test_external_workers.py::test_bridge_cancel_and_timeout - Value...
+4 failed, 4 deselected in 1.37s

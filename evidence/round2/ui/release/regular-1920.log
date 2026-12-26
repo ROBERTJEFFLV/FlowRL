@@ -1,0 +1,56 @@
+/assets/index-DHmxQIZd.js {'width': 1920, 'height': 1080}
+Regular1920-blank
+add 開始
+add FlowRLEnv
+add RLInput
+add CNN
+add RLGRU
+wire 開始.trigger FlowRLEnv.__trigger
+wire RLInput.pixels CNN.x
+wire CNN.out RLGRU.x
+first-wires
+add Actor
+add Critic
+add RLSample
+wire RLGRU.y Actor.x
+wire RLGRU.y Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+add RLClip
+add RLSum
+add RLOptimize
+add FlowRLRun
+wire FlowRLEnv.env FlowRLRun.env
+wire RLSample.batch FlowRLRun.rollout
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+add FlowRLReward
+add Predict
+add Error
+wire FlowRLReward.reward_fn FlowRLRun.reward_fn
+wire RLGRU.y Predict.x
+wire Predict.out Error.a
+wire RLInput.next Error.b
+wire Error.out RLSum.d
+wire RLClip.entropy RLSum.c
+graph
+setup
+memory
+inner
+wrapped
+train-graph
+train
+train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141943Z-59da3e4b
+filtered
+jump
+reward
+trial
+Regular1920-reopened
+eval-graph
+eval
+eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141955Z-f3e8a137

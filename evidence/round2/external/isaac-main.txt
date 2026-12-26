@@ -1,0 +1,43 @@
+Main interpreter diagnostic only. Isaac worker not installed.
+doctor
+{
+  "python": "3.12.11",
+  "executable": "/home/rob/RL_platform/FlowRL-cu128/.venv/bin/python",
+  "libc": "glibc 2.35",
+  "cuda": true,
+  "torch_cuda": "12.8",
+  "torch": "2.11.0+cu128",
+  "torchrl": "0.14.1",
+  "tensordict": "0.14.3",
+  "gymnasium": "1.2.3",
+  "isaaclab": null,
+  "newton": null,
+  "warp-lang": null
+}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 315, in <module>
+    device_info = _cuda_preflight(args.device)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 127, in _cuda_preflight
+    import warp as wp
+ModuleNotFoundError: No module named 'warp'
+result=1
+probe
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 324, in <module>
+    print(json.dumps(check_cartpole(args.device, args.num_envs), indent=2))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 254, in check_cartpole
+    with contextlib.closing(make_isaac(cfg)) as env, torch.no_grad():
+                            ^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 176, in make_isaac
+    gpu = _cuda_preflight(cfg.device)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rob/RL_platform/FlowRL-cu128/flowrl/isaac.py", line 127, in _cuda_preflight
+    import warp as wp
+ModuleNotFoundError: No module named 'warp'
+result=1

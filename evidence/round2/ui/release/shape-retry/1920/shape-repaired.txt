@@ -1,0 +1,68 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 1549 个可训练参数 · 20261226T141849Z-30f4faa7
+关闭结果
+训练与梯度
+执行图
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+更新
+1
+总损失
+1.2216
+初始概率比最大误差
+0
+裁剪前梯度
+0.912971
+采样毫秒
+63.1355
+更新毫秒
+67.5678
+回合结束
+0
+时间截断
+1
+逐步与序列重放 · 最大绝对误差
+value
+0
+67d20e3a-450e-42c6-a19e-44b66dd6952e/700748c4-1811-4b16-9292-ab0c3ad69d09.h
+0
+zero_grad → backward → clip → step · RLOptimize · efd175
+参数版本
+1
+总目标
+1.2216
+累积真实步数
+8
+想象动作梯度
+缺失
+总反传裁剪前
+0.912971
+裁剪后
+0.912971
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · ae5bce.policy	RLSum · 59e62d.a	-1.67638e-7	1	-1.67638e-7
+RLClip · ae5bce.value	RLSum · 59e62d.b	1.90596	0.5	0.952978
+Error · aed822.out	RLSum · 59e62d.d	0.282836	1	0.282836
+RLClip · ae5bce.entropy	RLSum · 59e62d.c	-1.42185	0.01	-0.0142185
+梯度分项 
+全部损失
+RLClip · ae5bce.policy
+RLClip · ae5bce.value
+Error · aed822.out
+RLClip · ae5bce.entropy
+ 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+CNN · 1af0ee	已求导	0.0180727	RLClip · ae5bce.policy → 0.00341182 · RLClip · ae5bce.value → 0.0394329 · Error · aed822.out → 0.0177551 · RLClip · ae5bce.entropy → 0.0494272
+67d20e3a-450e-42c6-a19e-44b66dd6952e/700748c4-1811-4b16-9292-ab0c3ad69d09	已求导	0.0305653	RLClip · ae5bce.policy → 0.0784104 · RLClip · ae5bce.value → 0.427062 · Error · aed822.out → 0.181766 · RLClip · ae5bce.entropy → 0.348731
+Actor · f70733	已求导	0.00424261	RLClip · ae5bce.policy → 0.422441 · RLClip · ae5bce.value → 无路径 · Error · aed822.out → 无路径 · RLClip · ae5bce.entropy → 0.994689
+Critic · 200faf	已求导	0.00299999	RLClip · ae5bce.policy → 无路径 · RLClip · ae5bce.value → 1.07852 · Error · aed822.out → 无路径 · RLClip · ae5bce.entropy → 无路径
+Predict · 8abaeb	已求导	0.00424263	RLClip · ae5bce.policy → 无路径 · RLClip · ae5bce.value → 无路径 · Error · aed822.out → 0.511789 · RLClip · ae5bce.entropy → 无路径
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141849Z-30f4faa7
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · FlowRL-CameraPendulum-v0 · /home/rob/RL_platform/FlowRL-cu128/runs/20261226T141849Z-30f4faa7/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

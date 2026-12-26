@@ -1,0 +1,57 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 2671 个可训练参数 · 20261226T140828Z-bec7e497
+关闭结果
+训练与梯度
+执行图
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+更新
+1
+总损失
+0.862469
+初始概率比最大误差
+0.0184667
+裁剪前梯度
+0.631668
+采样毫秒
+3.90949
+更新毫秒
+108.2
+回合结束
+3
+时间截断
+0
+zero_grad → backward → clip → step · RLOptimize · 624b08
+参数版本
+1
+总目标
+0.862469
+累积真实步数
+0
+想象动作梯度
+缺失
+总反传裁剪前
+0.631668
+裁剪后
+0.25
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · 29a1db.policy	RLSum · 7e71e4.a	0.000703537	1	0.000703537
+RLClip · 29a1db.value	RLSum · 7e71e4.b	1.76132	0.5	0.880662
+RLClip · 29a1db.entropy	RLSum · 7e71e4.c	-1.8897	0.01	-0.018897
+梯度分项 
+全部损失
+RLClip · 29a1db.policy
+RLClip · 29a1db.value
+RLClip · 29a1db.entropy
+ 分项为原始损失对模块参数的梯度，未乘权重。总反传为实测全局范数，未测量单条边及分叉局部梯度。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+5eb6d5f1-e74d-4a46-8856-43fa4e1b21ce/cc4cf681-983d-4200-b081-5945acdb86a6	已求导	0.0249572	RLClip · 29a1db.policy → 0.0608156 · RLClip · 29a1db.value → 0.252257 · RLClip · 29a1db.entropy → 0.0907363
+CNN · 121bf0	已求导	0.0193705	RLClip · 29a1db.policy → 0.0148994 · RLClip · 29a1db.value → 0.0377473 · RLClip · 29a1db.entropy → 0.0115514
+RLLSTM · c242bc	已求导	0.0357117	RLClip · 29a1db.policy → 0.0414516 · RLClip · 29a1db.value → 0.161547 · RLClip · 29a1db.entropy → 0.0626198
+Actor · e75c3e	已求导	0.00648054	RLClip · 29a1db.policy → 0.294194 · RLClip · 29a1db.value → 无路径 · RLClip · 29a1db.entropy → 0.354635
+Critic · 9466c5	已求导	0.00458258	RLClip · 29a1db.policy → 无路径 · RLClip · 29a1db.value → 1.07977 · RLClip · 29a1db.entropy → 无路径
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261226T140828Z-bec7e497

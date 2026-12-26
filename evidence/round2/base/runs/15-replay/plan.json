@@ -1,0 +1,96 @@
+[
+  {
+    "id": "3a18f8dd-2387-45d7-9d10-7737828d8755",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "2810f952-f477-4924-8c65-3479ab1162ff",
+    "op": "RLLayer",
+    "params": {
+      "kind": "dense",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "3a18f8dd-2387-45d7-9d10-7737828d8755.vector"
+    }
+  },
+  {
+    "id": "763caa7f-ccd4-4a27-bd52-40bf95ef52ce",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "2810f952-f477-4924-8c65-3479ab1162ff.out"
+    }
+  },
+  {
+    "id": "61a3d9ea-9270-4026-b4e9-cc67329b7ab8",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "2810f952-f477-4924-8c65-3479ab1162ff.out"
+    }
+  },
+  {
+    "id": "680b3fff-ea1b-4457-8137-6fe3b430feba",
+    "op": "RLSample",
+    "params": {
+      "steps": 8,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "763caa7f-ccd4-4a27-bd52-40bf95ef52ce.out",
+      "critic": "61a3d9ea-9270-4026-b4e9-cc67329b7ab8.out"
+    }
+  },
+  {
+    "id": "b2afa1c2-2a29-4814-beee-378c987b4d37",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "680b3fff-ea1b-4457-8137-6fe3b430feba.batch"
+    }
+  },
+  {
+    "id": "ada6485e-13cb-4b73-a5ec-a933b205eb4b",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "b2afa1c2-2a29-4814-beee-378c987b4d37.policy",
+      "b": "b2afa1c2-2a29-4814-beee-378c987b4d37.value",
+      "c": "b2afa1c2-2a29-4814-beee-378c987b4d37.entropy"
+    }
+  },
+  {
+    "id": "b8828a27-f4ab-4174-8bd5-561fcdd5d152",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 2,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "ada6485e-13cb-4b73-a5ec-a933b205eb4b.out"
+    }
+  }
+]

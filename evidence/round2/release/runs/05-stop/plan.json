@@ -1,0 +1,96 @@
+[
+  {
+    "id": "c1a68795-4d49-4aaf-adf9-3d0fd3efac20",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "4689500d-dd34-4309-84f9-9b976527f28b",
+    "op": "RLLayer",
+    "params": {
+      "kind": "dense",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "c1a68795-4d49-4aaf-adf9-3d0fd3efac20.vector"
+    }
+  },
+  {
+    "id": "775ce968-3b0b-442e-94fb-caa191f6733a",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "4689500d-dd34-4309-84f9-9b976527f28b.out"
+    }
+  },
+  {
+    "id": "ce947a3b-17e1-4772-a77a-fc103c05b7de",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "4689500d-dd34-4309-84f9-9b976527f28b.out"
+    }
+  },
+  {
+    "id": "dac55e41-8e15-495d-af92-4125a5b19ad8",
+    "op": "RLSample",
+    "params": {
+      "steps": 64,
+      "updates": 20
+    },
+    "inputs": {
+      "actor": "775ce968-3b0b-442e-94fb-caa191f6733a.out",
+      "critic": "ce947a3b-17e1-4772-a77a-fc103c05b7de.out"
+    }
+  },
+  {
+    "id": "3d38e390-4640-402e-91d9-7ab6f5c06e39",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "dac55e41-8e15-495d-af92-4125a5b19ad8.batch"
+    }
+  },
+  {
+    "id": "0f923280-e529-4ed2-b3c0-603b0d09605b",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "3d38e390-4640-402e-91d9-7ab6f5c06e39.policy",
+      "b": "3d38e390-4640-402e-91d9-7ab6f5c06e39.value",
+      "c": "3d38e390-4640-402e-91d9-7ab6f5c06e39.entropy"
+    }
+  },
+  {
+    "id": "2fa73551-7191-43f9-af42-a7d9cfce12f3",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 2,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "0f923280-e529-4ed2-b3c0-603b0d09605b.out"
+    }
+  }
+]

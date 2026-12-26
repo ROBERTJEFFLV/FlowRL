@@ -1,0 +1,19 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________ test_reject_axis_alias_and_mask_broadcast ___________________
+
+    def test_reject_axis_alias_and_mask_broadcast():
+        from types import SimpleNamespace
+        x=op("RLInput","input")
+        td=TensorDict(dict(observation=torch.ones(2,3,4),critic_features=torch.zeros(2,3,1),goal=torch.ones(2,3,1),is_init=torch.zeros(2,3,1,dtype=torch.bool)),[2,3])
+        learner=SimpleNamespace(record=lambda *a:None)
+        crop=op("RLCrop","crop",x=x["vector"])
+        crop.params.update(top=1,left=0,height=1,width=2)
+>       with pytest.raises(ValueError,match="空间"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_round2.py:287: Failed
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_reject_axis_alias_and_mask_broadcast - Fail...
+1 failed in 1.39s

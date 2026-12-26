@@ -401,3 +401,32 @@ def test_variable_dt_and_optimizer_cut(tmp_path, visual):
         assert t["elapsed_s"] == pytest.approx(dt)
         assert t["discount"] == pytest.approx(cfg.gamma ** (dt / 0.05))
     assert len(d["physics"]["resets"]) == 2
+
+
+def test_explicit_preflight_order(tmp_path, visual, monkeypatch):
+    from adapters.external import WindowEnv
+    from test_canvas import simple
+    from flowrl.canvas import Graph
+    g,shared,*_=simple()
+    shared.inputs["x"]=shared.inputs["x"].node["pixels"]
+    shared.params.update(kind="cnn",width=4)
+    cfg=config(tmp_path)
+    original=options()
+    original.actions={"noop":"","up":"Up","down":"Down"}
+    cfg.window=original.model_dump_json()
+    cfg.checkpoint=run(cfg,graph=Graph(g.root,g.end))["checkpoint"]
+    def forbidden(*a,**kwargs):
+        pytest.fail("external reset before semantic check")
+    with monkeypatch.context() as m:
+        m.setattr(WindowEnv,"_reset",forbidden)
+        for field,value in [
+            ("actions",{"noop":"","up":"Down","down":"Up"}),
+            ("actions",{"noop":"","down":"Down","up":"Up"}),
+            ("divisor",128.),
+            ("crop",(1,0,16,16)),
+        ]:
+            cfg.window=original.model_copy(update={field:value}).model_dump_json()
+            with pytest.raises(ValueError,match=field):
+                run(cfg,graph=Graph(g.root,g.end))
+    cfg.window=original.model_copy(update={"target":"a different window"}).model_dump_json()
+    assert run(cfg,graph=Graph(g.root,g.end))["restored_update"]==1

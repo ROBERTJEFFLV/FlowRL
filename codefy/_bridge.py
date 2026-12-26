@@ -1,8 +1,88 @@
 """Transfer native declarative specs and tensor state, never Python objects."""
 
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import torch
+
+from flowrl.rewards import WeightedReward
+
+# Only existing vector operators with JSON parameters and wired inputs.
+# Python functions and custom modules are not portable graph edges.
+_ISAAC_NODES = frozenset(
+    "RLInput RLLayer RLCall RLJoin RLDetach RLState RLGRU RLLSTM RLGRUFields "
+    "RLSample RLClip RLProbability RLGAE RLMath RLSum RLParameters RLOptimize".split()
+)
+
+
+def _graph_spec(graph):
+    from flowrl.canvas import Ref
+
+    errors = []
+    for op in graph.nodes.values():
+        if op.kind not in _ISAAC_NODES:
+            errors.append(f"{op.id} ({op.kind})")
+        else:
+            errors.extend(
+                f"{op.id}.{k}" for k, v in op.inputs.items() if not isinstance(v, Ref)
+            )
+    if errors:
+        raise ValueError("Isaac 不支持传递节点或输入 " + ", ".join(errors))
+    if (
+        graph.optimizer_factory is not None
+        and getattr(graph.optimizer_factory, "__name__", None) != "selected_optimizer"
+    ):
+        raise ValueError("Isaac 不支持自定义优化器工厂")
+    return dict(
+        plan=graph.plan,
+        root=repr(graph.root),
+        end=repr(graph.end),
+        codefy_optimizer=graph.optimizer_factory is not None,
+        options={
+            key: getattr(graph, key)
+            for key in (
+                "fixed",
+                "backward",
+                "inspect",
+                "audit",
+                "forward",
+                "restore_mode",
+                "limit",
+                "compare_policy",
+            )
+        },
+    )
+
+
+def _restore_graph(spec):
+    from flowrl.canvas import Graph, Op
+
+    # Graph.plan is already topologically ordered. One Op per instance ID
+    # preserves parameter sharing, recurrent state slots and update order.
+    nodes = {}
+
+    def ref(link):
+        owner, port = link.rsplit(".", 1)
+        return nodes[owner][port]
+
+    for row in spec["plan"]:
+        key, kind = row["id"], row["op"]
+        if kind not in _ISAAC_NODES or key in nodes:
+            raise ValueError(f"Invalid Isaac node {key} ({kind})")
+        nodes[key] = Op(
+            key, kind, {k: ref(v) for k, v in row["inputs"].items()}, row["params"]
+        )
+    factory = None
+    if spec["codefy_optimizer"]:
+        from codefy.nodes.flowrl_nodes import selected_optimizer
+
+        factory = selected_optimizer
+    return Graph(
+        ref(spec["root"]),
+        ref(spec["end"]),
+        optimizer_factory=factory,
+        **spec["options"],
+    )
 
 
 def prepare(path, modules):
@@ -11,7 +91,15 @@ def prepare(path, modules):
     for key, obj in modules.items():
         if obj is None:
             continue
-        if key in ("actor_net", "critic_net", "encoder_net"):
+        if key == "graph":
+            specs[key] = _graph_spec(obj)
+        elif isinstance(obj, WeightedReward) and obj.formula is None:
+            specs[key] = {"weighted": asdict(obj)}
+        elif modules.get("graph") is not None:
+            raise ValueError(
+                f"FlowRLRun.{key} 显式 Isaac 图仅支持无脚本的 FlowRLReward"
+            )
+        elif key in ("actor_net", "critic_net", "encoder_net"):
             layers = getattr(obj, "_flowrl_layers", None)
             if not isinstance(layers, str):
                 raise ValueError(
@@ -40,7 +128,11 @@ def prepare(path, modules):
 def rebuild(path, specs, device):
     result = {}
     for key, s in specs.items():
-        if "layers" in s:
+        if key == "graph":
+            result[key] = _restore_graph(s)
+        elif "weighted" in s:
+            result[key] = WeightedReward(**s["weighted"])
+        elif "layers" in s:
             from app.nodes.utility.sequential_node import SequentialModelNode
 
             model = SequentialModelNode().build_module({"layers": s["layers"]})

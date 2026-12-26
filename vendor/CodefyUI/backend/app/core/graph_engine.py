@@ -3535,6 +3535,12 @@ async def execute_graph(
                     if context is not None:
                         node_context = copy.copy(context)
                         node_context.current_node_id = node_id
+                        if node_map[node_id]["type"] == "FlowRLRun":
+                            # Even when both training wires are removed, the submitted
+                            # document still declares its sampler and optimizers.
+                            node_context.flowrl_explicit = any(
+                                n["type"] in ("RLSample", "RLOptimize") for n in (*nodes, *expanded_nodes)
+                            )
 
                     # Per-node seeding (#134). Every node starts from a seed
                     # derived from (run seed, node id), so its weight init,
