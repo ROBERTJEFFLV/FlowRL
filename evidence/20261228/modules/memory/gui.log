@@ -1,0 +1,305 @@
+browser 147.0.7727.15 {'width': 1920, 'height': 1080} ['http://127.0.0.1:37515/assets/index-7_iNsXdx.js']
+R2_GRU-blank
+add 開始
+add FlowRLEnv
+add RLInput
+add CNN
+add RLGRU
+wire 開始.trigger FlowRLEnv.__trigger
+wire RLInput.pixels CNN.x
+wire CNN.out RLGRU.x
+first-wires
+add Actor
+add Critic
+add RLSample
+wire RLGRU.y Actor.x
+wire RLGRU.y Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+add RLClip
+add RLSum
+add RLOptimize
+add FlowRLRun
+wire FlowRLEnv.env FlowRLRun.env
+wire RLSample.batch FlowRLRun.rollout
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+wire RLClip.entropy RLSum.c
+predict R2_GRU 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_GRU-preview-graph
+R2_GRU-preview
+R2_GRU-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202221Z-79f970c9
+R2_GRU-graph
+R2_GRU
+R2_GRU-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202227Z-7a00f61a
+R2_GRU-reopened
+R2_GRU-eval-graph
+R2_GRU-eval
+R2_GRU-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202235Z-b024e022
+predict R2_GRU 仅选 RLGRU。初值、批次与首个损失不变。写入仅发生在所选记忆，撤销选择后全网更新恢复。
+wire RLGRU.model RLOptimize.parameters
+R2_GRU-only-graph
+R2_GRU-only
+R2_GRU-only-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202243Z-a18d1700
+unlink RLOptimize parameters
+R2_GRU-all-graph
+R2_GRU-all
+R2_GRU-all-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202249Z-7b82b9f8
+predict 冻结 GRU。仅该组无梯度、无参数变化、无 Adam 状态，CNN 和头继续写入。
+Frozen-graph
+Frozen
+Frozen-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202256Z-92bc51ba
+Thawed-graph
+Thawed
+Thawed-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202301Z-9bb5d0de
+predict 只在 CNN → GRU 之间插入 Detach，CNN 梯度消失，GRU 与头的原始梯度不变，接回后全部恢复。
+unlink RLGRU x
+add RLDetach
+wire CNN.out RLDetach.x
+wire RLDetach.out RLGRU.x
+Cut-graph
+Cut
+Cut-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202310Z-43058b20
+wire CNN.out RLGRU.x
+Rejoined-graph
+Rejoined
+Rejoined-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202317Z-19363549
+add RLLSTM
+add RLState
+replacement-clear
+wire CNN.out RLLSTM.x
+wire RLState.state RLLSTM.c_in
+wire RLLSTM.y Actor.x
+wire RLLSTM.y Critic.x
+add HiddenInit
+wire HiddenInit.state RLLSTM.h_in
+predict R2_LSTM 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_LSTM-preview-graph
+R2_LSTM-preview
+R2_LSTM-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202336Z-1660b6c6
+R2_LSTM-graph
+R2_LSTM
+R2_LSTM-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202341Z-be4d8c6d
+R2_LSTM-reopened
+R2_LSTM-eval-graph
+R2_LSTM-eval
+R2_LSTM-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202349Z-e00bba3a
+predict R2_LSTM 仅选 RLLSTM。初值、批次与首个损失不变。写入仅发生在所选记忆，撤销选择后全网更新恢复。
+wire RLLSTM.model RLOptimize.parameters
+R2_LSTM-only-graph
+R2_LSTM-only
+R2_LSTM-only-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202356Z-21740c4b
+unlink RLOptimize parameters
+R2_LSTM-all-graph
+R2_LSTM-all
+R2_LSTM-all-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202402Z-7a5bb973
+add RLGRU
+add RLJoin
+add Actor
+add Critic
+wire RLInput.vector RLGRU.x
+wire RLGRU.y RLJoin.a
+wire RLLSTM.y RLJoin.b
+wire RLJoin.out Actor.x
+wire RLJoin.out Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+predict R2_Fusion 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Fusion-preview-graph
+R2_Fusion-preview
+R2_Fusion-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202422Z-0554ddee
+R2_Fusion-graph
+R2_Fusion
+R2_Fusion-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202426Z-a2ee6c24
+R2_Fusion-reopened
+R2_Fusion-eval-graph
+R2_Fusion-eval
+R2_Fusion-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202434Z-e2842e84
+predict 并联记忆按四种学习率同时更新，价值头未选。保持首步前向与选择组梯度，恢复原参数组后匹配原增量。
+add RLParameters
+wire CNN.model RLParameters.first
+wire RLGRU.model RLParameters.second
+wire Actor.model RLParameters.third
+wire RLLSTM.model RLParameters.fourth
+wire RLParameters.group RLOptimize.parameters
+R2_Rates-graph
+R2_Rates
+R2_Rates-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202445Z-b0d0f4ec
+R2_SingleRate-graph
+R2_SingleRate
+R2_SingleRate-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202452Z-81fb37bc
+predict 将双层 GRU 展开，两组投影不变，门顺序 r/z/n，候选状态在隐藏投影后乘复位门。输出和梯度应匹配并联基线。
+add RLGRUFields
+add ResetIn
+add Reset
+wire RLGRUFields.ir ResetIn.a
+wire RLGRUFields.hr ResetIn.b
+wire ResetIn.out Reset.a
+add UpdateIn
+add Update
+wire RLGRUFields.iz UpdateIn.a
+wire RLGRUFields.hz UpdateIn.b
+wire UpdateIn.out Update.a
+add ResetHidden
+add CandidateIn
+add Candidate
+wire Reset.out ResetHidden.a
+wire RLGRUFields.hn ResetHidden.b
+wire RLGRUFields.inn CandidateIn.a
+wire ResetHidden.out CandidateIn.b
+wire CandidateIn.out Candidate.a
+add Difference
+add Correction
+add NextHidden
+wire RLGRUFields.prev Difference.a
+wire Candidate.out Difference.b
+wire Update.out Correction.a
+wire Difference.out Correction.b
+wire Candidate.out NextHidden.a
+wire Correction.out NextHidden.b
+wire NextHidden.out RLGRU.cell
+cell-math
+GRU Gates-collapsed
+GRU Cell-collapsed
+GRU Cell-opened
+GRU Gates-opened
+predict R2_Cell 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Cell-preview-graph
+R2_Cell-preview
+R2_Cell-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202548Z-e00b696f
+R2_Cell-graph
+R2_Cell
+R2_Cell-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202552Z-764575d6
+R2_Cell-reopened
+R2_Cell-eval-graph
+R2_Cell-eval
+R2_Cell-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202600Z-2070884f
+predict GateChanged 仅改 UpdateIn.a 为 ir。ir 只读对比应改变动作概率，iz 接回后应恢复基线梯度。
+GRU Cell-opened
+GRU Gates-opened
+unlink UpdateIn a
+wire RLGRUFields.ir UpdateIn.a
+GateChanged-edge
+GateChanged-graph
+GateChanged
+GateChanged-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202615Z-7a563c97
+predict GateRestored 仅改 UpdateIn.a 为 iz。ir 只读对比应改变动作概率，iz 接回后应恢复基线梯度。
+GRU Cell-opened
+GRU Gates-opened
+unlink UpdateIn a
+wire RLGRUFields.iz UpdateIn.a
+GateRestored-edge
+GateRestored-graph
+GateRestored
+GateRestored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202628Z-5b41e520
+copied
+wire RLInput.vector Dormant.x
+predict 两处子图调用各自命名，未连接输出时不应进入策略。换线后应使用另一条实例路径，输出仍一致。
+instances
+predict R2_Instances 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Instances-preview-graph
+R2_Instances-preview
+R2_Instances-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202646Z-aa400cb9
+R2_Instances-graph
+R2_Instances
+R2_Instances-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202651Z-cfe94056
+R2_Instances-reopened
+R2_Instances-eval-graph
+R2_Instances-eval
+R2_Instances-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202701Z-1cc98079
+Active-opened
+GRU Gates-opened
+nested-edit
+nested-undo
+warning-menu
+['删除影响共享子图端口 out。相关实例 Active (e5b269)、Dormant (2ce10e) / GRU Gates (6108fc)。返回时会移除关联连线，可按 Ctrl+Z 撤销。']
+warning-key
+['删除影响共享子图端口 out。相关实例 Active (e5b269)、Dormant (2ce10e) / GRU Gates (6108fc)。返回时会移除关联连线，可按 Ctrl+Z 撤销。', '删除影响共享子图端口 out。相关实例 Active (e5b269)、Dormant (2ce10e) / GRU Gates (6108fc)。返回时会移除关联连线，可按 Ctrl+Z 撤销。']
+predict R2_Rerouted 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Rerouted-preview-graph
+R2_Rerouted-preview
+R2_Rerouted-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202724Z-308c526a
+R2_Rerouted-graph
+R2_Rerouted
+R2_Rerouted-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202729Z-7304ab40
+R2_Rerouted-reopened
+R2_Rerouted-eval-graph
+R2_Rerouted-eval
+R2_Rerouted-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202738Z-cd95f754
+predict CNN 连接二元局部算子，正常预览后断开 b，预期函数局部报错。补回 b，清空代码，执行应再次被拒绝。
+add Duo
+add RLFunction
+wire Duo.out1 RLFunction.fn
+wire CNN.out RLFunction.a
+wire CNN.out RLFunction.b
+ready
+First-graph
+First
+First-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202754Z-cecf0f22
+unlink RLFunction b
+missing-b
+运行结果与梯度
+节点执行失败
+关闭结果
+
+RLFunction 7eabd66b-14c2-4716-b46c-1d7abca81954.out 计算失败，检查来源和形状。7eabd66b-14c2-4716-b46c-1d7abca81954.fn 输入 [[2, 16]]，请检查函数和 a/b 连线。run.<locals>.<lambda>() missing 1 required positional argument: 'b' → RLGRU 5412411a-c7c8-4c1b-99f1-de7d9d50cac7.y → RLLayer eee2581c-7d1e-4b0d-a61
+wire CNN.out RLFunction.b
+empty
+empty-retry
+empty-fn
+运行结果与梯度
+节点执行失败
+关闭结果
+
+PythonScript needs a 'def run(inputs, params):' function; the script defines none.
+
+定位报错节点 Duo · a49d12
+ready
+Last-graph
+Last
+Last-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202813Z-ab9c2421
+R2_Script-reopened
+predict 重开已保存的 R2_Script，仅清空 Duo。执行应在此节点终止，下游结果入口能显示本次上游错误，点击后应选中 Duo。修复后预览应恢复正常。
+failed-node
+upstream
+located
+correction
+Recovered-graph
+Recovered
+Recovered-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202828Z-95eeefa3

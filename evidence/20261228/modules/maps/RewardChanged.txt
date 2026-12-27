@@ -1,0 +1,177 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 3347 个可训练参数 · 20261227T200754Z-3c2cb08d
+关闭结果
+固定批试验 · 更新实验副本
+诊断 full
+参数版本 1
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+0.731964
+重放概率比最大误差
+2.38419e-7
+优化步数
+1
+更新吞吐量（帧/秒）
+44.8799
+显存峰值（MiB）
+92.2593
+裁剪前梯度
+0.785774
+采样毫秒
+15.3811
+更新毫秒
+178.254
+回合结束
+1
+时间截断
+0
+逐步与序列重放 · 最大绝对误差
+value
+1.49012e-8
+RLGRU · d6de09.h
+0
+RLLSTM · 16cbe9.h
+0
+RLLSTM · 16cbe9.c
+0
+zero_grad → backward → clip → step · RLOptimize · 715c81
+参数版本
+1
+总目标
+0.731964
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+2.38419e-7
+动作梯度
+未采集
+总反传裁剪前
+0.785774
+裁剪后
+0.25
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · 3bedf2.policy	RLSum · aead5a.a	-1.19209e-7	1	-1.19209e-7
+RLClip · 3bedf2.value	RLSum · aead5a.b	1.49038	0.5	0.745188
+RLClip · 3bedf2.entropy	RLSum · aead5a.c	-1.71118	0.01	-0.0171118
+Error · 03ba35.out	RLSum · aead5a.d	0.025924	0.15	0.0038886
+连线梯度 · 已记录 32 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 32
+无需梯度 8
+已求导 23
+无路径 1
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 76d37d.pixels → CropA · 6d90b8.x	无需梯度	—
+CropA · 6d90b8.out → EncodeA · 2aae08.x	无需梯度	—
+EncodeA · 2aae08.out → Mix · 4db4d3.a	已求导	
+0.0116691
+
+RLInput · 76d37d.pixels → CropB · 53b64b.x	无需梯度	—
+CropB · 53b64b.out → EncodeB · bd0b86.x	无需梯度	—
+EncodeB · bd0b86.out → Mix · 4db4d3.b	已求导	
+0.00701245
+
+Mix · 4db4d3.out → TailA · 9fab16.x	已求导	
+0.00342582
+
+TailA · 9fab16.out → Vision · 20451f.a	已求导	
+0.0516995
+
+Mix · 4db4d3.second → TailB · 472f80.x	已求导	
+0.00348844
+
+TailB · 472f80.out → Vision · 20451f.b	已求导	
+0.0660625
+
+Vision · 20451f.out → State · 85cf8f.a	已求导	
+0.0838873
+
+RLInput · 76d37d.vector → State · 85cf8f.b	无需梯度	—
+State · 85cf8f.out → Features · 463853.a	已求导	
+0.0963496
+
+RLInput · 76d37d.goal → Target · 9f94e7.a	无需梯度	—
+Target · 9f94e7.out → Features · 463853.b	无需梯度	—
+Features · 463853.out → RLGRU · d6de09.x	已求导	
+0.0891578
+
+RLGRU · d6de09.y → Merged · a6c646.a	已求导	
+0.233903
+
+Features · 463853.out → RLLSTM · 16cbe9.x	已求导	
+0.0339413
+
+RLLSTM · 16cbe9.y → Merged · a6c646.b	已求导	
+0.242247
+
+Merged · a6c646.out → Actor · 2bff06.x	已求导	
+0.321809
+
+Actor · 2bff06.out → RLSample · 4556c6.actor	已求导	
+0.486424
+
+Merged · a6c646.out → Critic · baa9f0.x	已求导	
+0.0976958
+
+Critic · baa9f0.out → RLSample · 4556c6.critic	已求导	
+0.165572
+
+RLClip · 3bedf2.policy → RLSum · aead5a.a	已求导	
+1
+
+RLClip · 3bedf2.value → RLSum · aead5a.b	已求导	
+0.5
+
+RLClip · 3bedf2.entropy → RLSum · aead5a.c	已求导	
+0.01
+
+EncodeA · 2aae08.out → Predict · f01705.x	已求导	
+0.000611455
+
+Predict · f01705.out → Error · 03ba35.a	已求导	
+0.000754731
+
+EncodeB · bd0b86.out → Stop · 85f497.x	无路径	—
+Stop · 85f497.out → Error · 03ba35.b	无需梯度	—
+Error · 03ba35.out → RLSum · aead5a.d	已求导	
+0.15
+
+RLSum · aead5a.out → RLOptimize · 715c81.loss	已求导	
+1
+损失梯度方向 · 14 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+RLClip · 3bedf2.policy
+RLClip · 3bedf2.value
+RLClip · 3bedf2.entropy
+Error · 03ba35.out
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+ModelA · 8e367a	已求导	0.0131785	RLClip · 3bedf2.policy → 0.0289856 · RLClip · 3bedf2.value → 0.0688575 · RLClip · 3bedf2.entropy → 0.0454209 · Error · 03ba35.out → 0.0879985
+ModelB · c00954	已求导	0.0102241	RLClip · 3bedf2.policy → 0.0103213 · RLClip · 3bedf2.value → 0.139499 · RLClip · 3bedf2.entropy → 0.0148124 · Error · 03ba35.out → 无路径
+TailA · 9fab16	已求导	0.0119168	RLClip · 3bedf2.policy → 0.0228995 · RLClip · 3bedf2.value → 0.178166 · RLClip · 3bedf2.entropy → 0.0383652 · Error · 03ba35.out → 无路径
+TailB · 472f80	已求导	0.0133666	RLClip · 3bedf2.policy → 0.0288923 · RLClip · 3bedf2.value → 0.0125673 · RLClip · 3bedf2.entropy → 0.0429032 · Error · 03ba35.out → 无路径
+RLGRU · d6de09	已求导	0.0234099	RLClip · 3bedf2.policy → 0.177482 · RLClip · 3bedf2.value → 0.190977 · RLClip · 3bedf2.entropy → 0.209511 · Error · 03ba35.out → 无路径
+RLLSTM · 16cbe9	已求导	0.035637	RLClip · 3bedf2.policy → 0.0872275 · RLClip · 3bedf2.value → 0.176217 · RLClip · 3bedf2.entropy → 0.106365 · Error · 03ba35.out → 无路径
+Actor · 2bff06	已求导	0.00648072	RLClip · 3bedf2.policy → 0.523866 · RLClip · 3bedf2.value → 无路径 · RLClip · 3bedf2.entropy → 0.685899 · Error · 03ba35.out → 无路径
+Critic · baa9f0	已求导	0.00458239	RLClip · 3bedf2.policy → 无路径 · RLClip · 3bedf2.value → 1.02152 · RLClip · 3bedf2.entropy → 无路径 · Error · 03ba35.out → 无路径
+Predictor · 10d7eb	已求导	0.00446978	RLClip · 3bedf2.policy → 无路径 · RLClip · 3bedf2.value → 无路径 · RLClip · 3bedf2.entropy → 无路径 · Error · 03ba35.out → 0.160549
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200754Z-3c2cb08d
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · FlowRL-CameraPendulum-v0 · /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200754Z-3c2cb08d/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

@@ -1,0 +1,66 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_rectangular_prefix_matches_physically_cropped_batch ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-190/test_rectangular_prefix_matche0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x724c7036b770>
+
+    def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path, monkeypatch):
+        from dataclasses import replace
+        from flowrl import checkpoint
+    
+        cfg = Config(
+            env_id="CartPole-v1",
+            num_envs=2,
+            steps=6,
+            updates=1,
+            eval_steps=0,
+            output=str(tmp_path),
+        )
+        g = policy("RLLSTM")
+        root = Path(run(cfg, graph=g)["run_dir"])
+        saved = torch.load(root / "batch.pt", weights_only=True)
+        g.sample.params["padding"] = "right"
+        td = TensorDict(saved["data"], saved["shape"])
+        path = root / "rect.pt"
+        torch.save(dict(saved, data=td[:, :3].to_dict(), shape=[2, 3]), path)
+        short = run(replace(cfg, steps=3), graph=Graph(g.root, g.end, str(path)))
+        td["valid"] = (torch.arange(6) < 3).expand(2, -1)
+        torch.save(dict(saved, data=td.to_dict()), path)
+        # The loader has already cleaned every field, including any camera streams.
+        def clean_once(data, *args):
+            assert "_flowrl_valid" not in data
+            return prepare_padding(data, *args)
+    
+        monkeypatch.setattr(checkpoint, "prepare_padding", clean_once)
+>       padded = run(cfg, graph=Graph(g.root, g.end, str(path)))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ppo_padding.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:486: in run
+    return _run(
+flowrl/runner.py:826: in _run
+    stats = policy.update(data, loss_fn)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/canvas.py:1714: in update
+    data = checkpoint.prepare_padding(data, self.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+data = TensorDict(
+    fields={
+        _flowrl_valid: Tensor(shape=torch.Size([2, 6]), device=cpu, dtype=torch.bool, is_shar...evice=cpu, dtype=torch.bool, is_shared=False)},
+    batch_size=torch.Size([2, 6]),
+    device=cpu,
+    is_shared=False)
+args = (<flowrl.canvas.Graph object at 0x724c5a1cdbb0>,)
+
+    def clean_once(data, *args):
+>       assert "_flowrl_valid" not in data
+E       AssertionError: assert '_flowrl_valid' not in TensorDict(\n    fields={\n        _flowrl_valid: Tensor(shape=torch.Size([2, 6]), device=cpu, dtype=torch.bool, is_shar...evice=cpu, dtype=torch.bool, is_shared=False)},\n    batch_size=torch.Size([2, 6]),\n    device=cpu,\n    is_shared=False)
+
+tests/test_ppo_padding.py:174: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ppo_padding.py::test_rectangular_prefix_matches_physically_cropped_batch
+1 failed, 6 deselected in 1.93s

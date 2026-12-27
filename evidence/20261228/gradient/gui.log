@@ -1,0 +1,81 @@
+Screenshots in /home/rob/RL_platform/FlowRL-cu128/.runs/ponytail-20261228-Rck127fa/release-ui/gradient
+bundle /assets/index-7_iNsXdx.js
+P0-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Shared
+add Actor
+add Critic
+add RLSample
+wire RLInput.vector Shared.x
+wire Shared.out Actor.x
+wire Shared.out Critic.x
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+add RLClip
+add RLSum
+add RLOptimize
+wire RLSample.batch RLClip.batch
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLClip.entropy RLSum.c
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+pre-graph
+pre
+pre-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201030Z-1ed03f48
+on-graph
+on
+on-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201034Z-8669609d
+scope-wave
+scope-histogram
+P0-reopened
+Verified wires and execution {'graph': '.runs/ponytail-20261228-Rck127fa/release-ui/gradient/P0.json', 'run': 'runs/20261227T201034Z-8669609d', 'nodes': 11, 'edges': 14, 'matched_rl_wires': 10, 'steps': 8, 'updates': 2, 'trace': 173} {'trace_schema': 2, 'coverage': '端口和调用', 'operators': 18, 'calls': 81, 'reads': 87, 'output_ports': 173}
+compare-graph
+compare
+compare-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201043Z-f546f0d7
+repeat-graph
+repeat
+repeat-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201047Z-8d7a8853
+forward-graph
+forward
+forward-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201051Z-ffb9f8fb
+before-grad-graph
+before-grad
+before-grad-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201055Z-1bda80cb
+P0-edge
+cut-grad-graph
+cut-grad
+cut-grad-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201102Z-6d39a190
+cut-graph
+cut
+cut-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201106Z-e1f060d7
+gradient-map
+gradient-fit-small
+wire Shared.out Critic.x
+back-grad-graph
+back-grad
+back-grad-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201115Z-8524a171
+back-graph
+back
+back-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201119Z-4ae288a8
+online-graph
+online
+online-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201123Z-2b42402e
+{'bundle': '/assets/index-7_iNsXdx.js', 'readonly_version': 0, 'loss': 1.7092375755310059, 'before_value_grad': 0.4836289584636688, 'cut_value_grad': None, 'mapped': 10, 'back_value_grad': 0.4836289584636688, 'restored_steps': 2}

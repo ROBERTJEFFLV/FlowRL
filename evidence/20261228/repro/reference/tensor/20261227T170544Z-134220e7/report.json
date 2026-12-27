@@ -1,0 +1,3924 @@
+{
+  "run_dir": "/home/rob/RL_platform/FlowRL-cu128/.runs/ponytail-20261228-Rck127fa/reference/tensor/20261227T170544Z-134220e7",
+  "mode": "preview",
+  "versions": {
+    "python": "3.12.11",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "torchrl": "0.14.1",
+    "tensordict": "0.14.3",
+    "numpy": "2.3.1",
+    "ale-py": "0.12.1",
+    "gymnasium": "1.2.3",
+    "mujoco": "3.4.0"
+  },
+  "hardware": {
+    "requested_device": "cuda:0",
+    "device": "cuda:0",
+    "torch": "2.11.0+cu128",
+    "torchvision": "0.26.0+cu128",
+    "cuda_runtime": "12.8",
+    "cuda_available": true,
+    "gpu_count": 1,
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti",
+    "cuda_smoke": true,
+    "compute_capability": [
+      8,
+      9
+    ],
+    "precision": "fp32",
+    "parameter_devices": [
+      "cuda:0"
+    ],
+    "loss_buffer_devices": [
+      "cuda:0"
+    ],
+    "observation_device": "cuda:0",
+    "gradient_devices": []
+  },
+  "status": "completed",
+  "checkpoint": "",
+  "config": {
+    "backend": "gym",
+    "env_id": "TorchRL-Pendulum-v0",
+    "num_envs": 16,
+    "device": "cuda:0",
+    "obs_key": "observation",
+    "critic_key": "",
+    "dt": 0.0,
+    "seed": 7,
+    "steps": 8,
+    "updates": 1,
+    "epochs": 2,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "entropy": 0.0,
+    "value_coef": 0.5,
+    "grad_clip": 1.0,
+    "hidden": 64,
+    "model": "mlp",
+    "include_target": false,
+    "source": "constant",
+    "target": 0.0,
+    "csv_path": "",
+    "udp_port": 9876,
+    "timeout": 2.0,
+    "index": 0,
+    "weight": 0.0,
+    "scale": 1.0,
+    "reward_mode": "add",
+    "aux_weight": 0.0,
+    "output": "/home/rob/RL_platform/FlowRL-cu128/.runs/ponytail-20261228-Rck127fa/reference/tensor",
+    "checkpoint": "",
+    "eval_steps": 4,
+    "eval_one_episode": false,
+    "eval_score_goal": 0.0,
+    "image_key": "",
+    "max_steps": 5,
+    "freeze_actor": false,
+    "freeze_critic": false,
+    "window": "",
+    "shared_visual": false,
+    "inspect_updates": false,
+    "ale_frameskip": 4,
+    "ale_sticky": 0.25,
+    "workers": "serial"
+  },
+  "history": [],
+  "evaluation": {},
+  "sample": {
+    "env_index": 0,
+    "step": 0,
+    "episode": 0,
+    "time_s": 0.0,
+    "observation": [
+      2.8563179969787598,
+      -0.00992041826248169
+    ],
+    "target": 0.0,
+    "action": [
+      0.2261631339788437
+    ],
+    "value": -0.4148578345775604,
+    "log_prob": -1.4061814546585083,
+    "next_observation": [
+      2.8680717945098877,
+      0.23506979644298553
+    ],
+    "actual": 2.8680717945098877,
+    "env_reward": -8.158612251281738,
+    "reward": -8.158612251281738,
+    "terms": {},
+    "tracking": 0.0,
+    "terminated": false,
+    "truncated": false
+  },
+  "resume": "new_episode",
+  "engine": "explicit",
+  "physics": {
+    "backend": "TorchRL PendulumEnv",
+    "device": "cuda:0",
+    "workers": "tensor",
+    "env_id": "TorchRL-Pendulum-v0",
+    "num_envs": 16,
+    "step_dt": 0.05000000074505806,
+    "max_steps": 5,
+    "worker_pids": [],
+    "seeds": [
+      7
+    ]
+  },
+  "restore": {
+    "mode": "new",
+    "differences": []
+  },
+  "restored_update": 0,
+  "source": {
+    "source": "constant",
+    "field": "target",
+    "unit": "unspecified",
+    "value": 0.0
+  },
+  "control_dt": 0.05000000074505806,
+  "eval_seed": 10007,
+  "actor_inputs": 16,
+  "critic_inputs": 16,
+  "distribution": "TanhNormal",
+  "raw_actor_outputs": 2,
+  "trainable": 99,
+  "action_spec": "BoundedContinuous(\n    shape=torch.Size([16, 1]),\n    space=ContinuousBox(\n        low=Tensor(shape=torch.Size([16, 1]), device=cuda:0, dtype=torch.float32, contiguous=True),\n        high=Tensor(shape=torch.Size([16, 1]), device=cuda:0, dtype=torch.float32, contiguous=True)),\n    device=cuda:0,\n    dtype=torch.float32,\n    domain=continuous)",
+  "image_channels": 0,
+  "sample_limit": "first 64 values per vector",
+  "bindings": {
+    "observation": {
+      "key": "observation",
+      "shape": [
+        16,
+        2
+      ],
+      "consumer": "RLInput.vector",
+      "dtype": "torch.float32"
+    },
+    "critic": {
+      "key": "observation",
+      "shape": [
+        16,
+        2
+      ],
+      "consumer": "RLInput.critic"
+    },
+    "image": null,
+    "target": {
+      "shape": [
+        16,
+        1
+      ],
+      "sample": "before_action",
+      "unit": "unspecified",
+      "policy_input": false,
+      "reward_mode": "add",
+      "actor_input": false,
+      "critic_input": false
+    },
+    "actual": {
+      "key": "observation",
+      "index": 0,
+      "sample": "after_action_before_reset"
+    },
+    "custom_reward": false,
+    "custom_loss": false,
+    "feature_prediction": false
+  },
+  "trainable_groups": {
+    "shared": 48,
+    "actor": 34,
+    "critic": 17
+  },
+  "process_peak_rss_mib": 1782.25390625,
+  "process_peak_cuda_mib": 18.1953125,
+  "canvas": {
+    "plan": [
+      {
+        "id": "input",
+        "op": "RLInput",
+        "params": {},
+        "inputs": {}
+      },
+      {
+        "id": "shared",
+        "op": "RLLayer",
+        "params": {},
+        "inputs": {
+          "x": "input.vector"
+        }
+      },
+      {
+        "id": "actor",
+        "op": "RLLayer",
+        "params": {
+          "kind": "actor"
+        },
+        "inputs": {
+          "x": "shared.out"
+        }
+      },
+      {
+        "id": "critic",
+        "op": "RLLayer",
+        "params": {
+          "kind": "critic"
+        },
+        "inputs": {
+          "x": "shared.out"
+        }
+      },
+      {
+        "id": "rollout",
+        "op": "RLSample",
+        "params": {},
+        "inputs": {
+          "actor": "actor.out",
+          "critic": "critic.out"
+        }
+      },
+      {
+        "id": "ppo",
+        "op": "RLClip",
+        "params": {},
+        "inputs": {
+          "batch": "rollout.batch"
+        }
+      },
+      {
+        "id": "sum",
+        "op": "RLSum",
+        "params": {},
+        "inputs": {
+          "a": "ppo.policy",
+          "b": "ppo.value"
+        }
+      },
+      {
+        "id": "opt",
+        "op": "RLOptimize",
+        "params": {},
+        "inputs": {
+          "loss": "sum.out"
+        }
+      }
+    ],
+    "trace_schema": 2,
+    "graph_id": "0d84b9e1cefd44099ea05e08f8686d97900c5a0075a982ea45de85b34bbe5319",
+    "reads": [
+      {
+        "source": "input",
+        "port": "vector",
+        "source_call": 1,
+        "target": "shared",
+        "target_phase": "evaluate",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "shared",
+        "port": "out",
+        "source_call": 1,
+        "target": "actor",
+        "target_phase": "evaluate",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "actor",
+        "port": "out",
+        "source_call": 1,
+        "target": "rollout",
+        "target_phase": "evaluate",
+        "input": "actor",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "shared",
+        "port": "out",
+        "source_call": 1,
+        "target": "critic",
+        "target_phase": "evaluate",
+        "input": "x",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "critic",
+        "port": "out",
+        "source_call": 1,
+        "target": "rollout",
+        "target_phase": "evaluate",
+        "input": "critic",
+        "phase": "evaluate",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "input",
+        "port": "vector",
+        "source_call": 1,
+        "target": "shared",
+        "target_phase": "bootstrap",
+        "input": "x",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "shared",
+        "port": "out",
+        "source_call": 1,
+        "target": "critic",
+        "target_phase": "bootstrap",
+        "input": "x",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      },
+      {
+        "source": "critic",
+        "port": "out",
+        "source_call": 1,
+        "target": "rollout",
+        "target_phase": "bootstrap",
+        "input": "critic",
+        "phase": "bootstrap",
+        "version": 0,
+        "call": 1
+      }
+    ],
+    "identity": {},
+    "audit": "full",
+    "offline": false,
+    "intent": "preview",
+    "actor_goal": false,
+    "critic_goal": false,
+    "limit": 8,
+    "dropped": 0,
+    "bytes": 0,
+    "estimated_per_update": 1584,
+    "trace": [
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.8563179969787598,
+              -0.00992041826248169
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.7768733501434326,
+              0.18516051769256592
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.2541252374649048,
+              -0.5825510621070862
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1013480424880981,
+              -0.03794455528259277
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.8377565145492554,
+              0.14662635326385498
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.589698314666748,
+              0.4414968490600586
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.5940985679626465,
+              -0.14166146516799927
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.14548568427562714,
+              0.19681191444396973
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.461711883544922,
+              -0.35853898525238037
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.0517139434814453,
+              -0.0889354944229126
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.9506975412368774,
+              0.9025572538375854
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1774591207504272,
+              -0.6053056716918945
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.7845606803894043,
+              -0.8425827026367188
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.2165536880493164,
+              0.8983832597732544
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4517247676849365,
+              -0.057754576206207275
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.25541266798973083,
+              0.39073193073272705
+            ]
+          }
+        ],
+        "key": "observation",
+        "position": "t",
+        "step_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -2.2165536880493164,
+        "max": 2.8563179969787598,
+        "mean": 0.3326277732849121,
+        "values": [
+          2.8563179969787598,
+          -0.00992041826248169,
+          2.7768733501434326,
+          0.18516051769256592,
+          1.2541252374649048,
+          -0.5825510621070862
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.8563179969787598,
+              -0.00992041826248169
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.7768733501434326,
+              0.18516051769256592
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.2541252374649048,
+              -0.5825510621070862
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1013480424880981,
+              -0.03794455528259277
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.8377565145492554,
+              0.14662635326385498
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.589698314666748,
+              0.4414968490600586
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.5940985679626465,
+              -0.14166146516799927
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.14548568427562714,
+              0.19681191444396973
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.461711883544922,
+              -0.35853898525238037
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.0517139434814453,
+              -0.0889354944229126
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.9506975412368774,
+              0.9025572538375854
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1774591207504272,
+              -0.6053056716918945
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.7845606803894043,
+              -0.8425827026367188
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.2165536880493164,
+              0.8983832597732544
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4517247676849365,
+              -0.057754576206207275
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.25541266798973083,
+              0.39073193073272705
+            ]
+          }
+        ],
+        "key": "critic_features",
+        "position": "t",
+        "step_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -2.2165536880493164,
+        "max": 2.8563179969787598,
+        "mean": 0.3326277732849121,
+        "values": [
+          2.8563179969787598,
+          -0.00992041826248169,
+          2.7768733501434326,
+          0.18516051769256592,
+          1.2541252374649048,
+          -0.5825510621070862
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "goal",
+        "position": "t",
+        "step_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.0
+            ]
+          }
+        ],
+        "key": "is_init",
+        "position": "t",
+        "step_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 1.0,
+        "max": 1.0,
+        "mean": 1.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.3134837746620178,
+              0.6283040642738342,
+              -0.6253561973571777,
+              -0.48964956402778625,
+              -0.608363151550293,
+              0.7775419354438782,
+              -0.7758408784866333,
+              -0.5722090005874634
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.23302389681339264,
+              0.6434300541877747,
+              -0.6196292638778687,
+              -0.43568912148475647,
+              -0.5329644680023193,
+              0.7671225666999817,
+              -0.7975742816925049,
+              -0.5937595367431641
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.45357418060302734,
+              0.24567724764347076,
+              -0.06744338572025299,
+              0.02303026057779789,
+              -0.5951550006866455,
+              0.1912461221218109,
+              -0.3040883541107178,
+              -0.3905346095561981
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.24460560083389282,
+              0.32501405477523804,
+              -0.06742098927497864,
+              0.18411895632743835,
+              -0.3678789734840393,
+              0.1549137681722641,
+              -0.4575062692165375,
+              -0.4691216051578522
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.15672706067562103,
+              0.3084622621536255,
+              0.012534945271909237,
+              0.3178897202014923,
+              -0.23933839797973633,
+              0.037135474383831024,
+              -0.45528653264045715,
+              -0.48170650005340576
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.11839441955089569,
+              0.6519805192947388,
+              -0.5920586585998535,
+              -0.32955607771873474,
+              -0.4063948094844818,
+              0.73421311378479,
+              -0.8150692582130432,
+              -0.6168652176856995
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.30786195397377014,
+              0.4012839198112488,
+              -0.23809900879859924,
+              -0.0368882454931736,
+              -0.4864095151424408,
+              0.3765588104724884,
+              -0.5367781519889832,
+              -0.4827532470226288
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.08786521852016449,
+              0.1081690788269043,
+              0.36167868971824646,
+              0.6326407194137573,
+              -0.03185097500681877,
+              -0.4241864085197449,
+              -0.21250088512897491,
+              -0.429136723279953
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4246995449066162,
+              0.5171266198158264,
+              -0.4987736940383911,
+              -0.4104059040546417,
+              -0.6664560437202454,
+              0.6728503704071045,
+              -0.6475627422332764,
+              -0.5011069774627686
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.11515068262815475,
+              -0.36618632078170776,
+              0.8108564019203186,
+              0.9020323753356934,
+              0.18704238533973694,
+              -0.8917136788368225,
+              0.44426485896110535,
+              -0.24862591922283173
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.2470722198486328,
+              0.083685003221035,
+              0.5429555177688599,
+              0.836333155632019,
+              0.43989479541778564,
+              -0.667453944683075,
+              -0.26005643606185913,
+              -0.4905261993408203
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4582526385784149,
+              0.22460108995437622,
+              -0.036144062876701355,
+              0.050574686378240585,
+              -0.5930204391479492,
+              0.15231290459632874,
+              -0.2742524743080139,
+              -0.38161543011665344
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4217994511127472,
+              -0.4550701975822449,
+              0.8035065531730652,
+              0.8437584638595581,
+              -0.23171663284301758,
+              -0.8741514086723328,
+              0.610681414604187,
+              -0.12407504767179489
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.30319318175315857,
+              -0.19935834407806396,
+              0.7958492040634155,
+              0.939345121383667,
+              0.6113891005516052,
+              -0.8940703272819519,
+              0.11663031578063965,
+              -0.41167253255844116
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2222498655319214,
+              0.18444384634494781,
+              0.17816762626171112,
+              0.42330366373062134,
+              -0.26555365324020386,
+              -0.16968688368797302,
+              -0.2822202444076538,
+              -0.42563626170158386
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0252850241959095,
+              0.2372765690088272,
+              0.20385557413101196,
+              0.5478590130805969,
+              -0.011887646280229092,
+              -0.2332088053226471,
+              -0.39455389976501465,
+              -0.48427918553352356
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "shared",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.9809010624885559,
+        "max": 0.939345121383667,
+        "mean": 0.12216005474328995,
+        "values": [
+          0.3134837746620178,
+          0.6283040642738342,
+          -0.6253561973571777,
+          -0.48964956402778625,
+          -0.608363151550293,
+          0.7775419354438782
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.1135673001408577,
+              0.24717757105827332
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.13059771060943604,
+              0.24909159541130066
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.1321631371974945,
+              0.008511334657669067
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.18790116906166077,
+              0.03785458207130432
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2179277241230011,
+              0.023378431797027588
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.16171646118164062,
+              0.2422339916229248
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.15888743102550507,
+              0.0916699469089508
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2624923884868622,
+              -0.09463957697153091
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.10789409279823303,
+              0.18653139472007751
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.27461308240890503,
+              -0.406360387802124
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.39028406143188477,
+              -0.1651896983385086
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.13244158029556274,
+              -0.004557371139526367
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.1500971019268036,
+              -0.41681867837905884
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4120238423347473,
+              -0.34379881620407104
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.20856565237045288,
+              -0.04228852689266205
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2714959383010864,
+              -0.025452077388763428
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "actor",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.41681867837905884,
+        "max": 0.4120238423347473,
+        "mean": 0.09062539041042328,
+        "values": [
+          0.1135673001408577,
+          0.24717757105827332,
+          0.13059771060943604,
+          0.24909159541130066,
+          0.1321631371974945,
+          0.008511334657669067
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4148578345775604
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.3909057080745697
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.525436520576477
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4148280918598175
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.35375481843948364
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.34551504254341125
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.44147709012031555
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.266727089881897
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4527799189090729
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.11454427242279053
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.04027548432350159
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.5316438674926758
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.31025102734565735
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.03271699696779251
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.39119234681129456
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.24091961979866028
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "critic",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.5316438674926758,
+        "max": 0.03271699696779251,
+        "mean": -0.3251494765281677,
+        "values": [
+          -0.4148578345775604,
+          -0.3909057080745697,
+          -0.525436520576477,
+          -0.4148280918598175,
+          -0.35375481843948364,
+          -0.34551504254341125
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2261631339788437
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2597205340862274
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2627979516983032
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.371441125869751
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.42908409237861633
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.3206426203250885
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.31512752175331116
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.5132505297660828
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.21495473384857178
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.5358241200447083
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.7432101368904114
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.26334521174430847
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.29795998334884644
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.7803794741630554
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4111863672733307
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.5300325155258179
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "rollout",
+        "op": "RLSample",
+        "port": "action",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.21495473384857178,
+        "max": 0.7803794741630554,
+        "mean": 0.4046950042247772,
+        "values": [
+          0.2261631339788437,
+          0.2597205340862274,
+          0.2627979516983032,
+          0.371441125869751,
+          0.42908409237861633,
+          0.3206426203250885
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.4061814546585083
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.4033470153808594
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.2344334125518799
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.2378039360046387
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.2154138088226318
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.389643669128418
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.2860195636749268
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.1086235046386719
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.3658275604248047
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.8653704524040222
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.9758173227310181
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.2249386310577393
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.9092114567756653
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.823391318321228
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.1718865633010864
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.1544862985610962
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "rollout",
+        "op": "RLSample",
+        "port": "logp",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -1.4061814546585083,
+        "max": -0.823391318321228,
+        "mean": -1.1732747554779053,
+        "values": [
+          -1.4061814546585083,
+          -1.4033470153808594,
+          -1.2344334125518799,
+          -1.2378039360046387,
+          -1.2154138088226318,
+          -1.389643669128418
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4148578345775604
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.3909057080745697
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.525436520576477
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4148280918598175
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.35375481843948364
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.34551504254341125
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.44147709012031555
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.266727089881897
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4527799189090729
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.11454427242279053
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.04027548432350159
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.5316438674926758
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.31025102734565735
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.03271699696779251
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.39119234681129456
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 0,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.24091961979866028
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "rollout",
+        "op": "RLSample",
+        "port": "value",
+        "phase": "evaluate",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.5316438674926758,
+        "max": 0.03271699696779251,
+        "mean": -0.3251494765281677,
+        "values": [
+          -0.4148578345775604,
+          -0.3909057080745697,
+          -0.525436520576477,
+          -0.4148280918598175,
+          -0.35375481843948364,
+          -0.34551504254341125
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.8680717945098877,
+              0.23506979644298553
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.801454782485962,
+              0.49163389205932617
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.262603998184204,
+              0.16957664489746094
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1356799602508545,
+              0.6866351962089539
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.876173734664917,
+              0.7683468461036682
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.6338393688201904,
+              0.8828191757202148
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.626868486404419,
+              0.6554040908813477
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.13723230361938477,
+              0.16506974399089813
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.468973398208618,
+              0.14522945880889893
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.085388422012329,
+              -0.6734899878501892
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.930513858795166,
+              0.4036729633808136
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.183805227279663,
+              0.12692242860794067
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.8611016273498535,
+              -1.530818223953247
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.1957309246063232,
+              0.41645699739456177
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4682903289794922,
+              0.3313118517398834
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.28839874267578125,
+              0.6597203612327576
+            ]
+          }
+        ],
+        "key": "observation",
+        "position": "t",
+        "step_id": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "vector",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -2.1957309246063232,
+        "max": 2.8680717945098877,
+        "mean": 0.44805482029914856,
+        "values": [
+          2.8680717945098877,
+          0.23506979644298553,
+          2.801454782485962,
+          0.49163389205932617,
+          1.262603998184204,
+          0.16957664489746094
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.8680717945098877,
+              0.23506979644298553
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.801454782485962,
+              0.49163389205932617
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.262603998184204,
+              0.16957664489746094
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.1356799602508545,
+              0.6866351962089539
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.876173734664917,
+              0.7683468461036682
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.6338393688201904,
+              0.8828191757202148
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.626868486404419,
+              0.6554040908813477
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.13723230361938477,
+              0.16506974399089813
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              2.468973398208618,
+              0.14522945880889893
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.085388422012329,
+              -0.6734899878501892
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.930513858795166,
+              0.4036729633808136
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              1.183805227279663,
+              0.12692242860794067
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -1.8611016273498535,
+              -1.530818223953247
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -2.1957309246063232,
+              0.41645699739456177
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.4682903289794922,
+              0.3313118517398834
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.28839874267578125,
+              0.6597203612327576
+            ]
+          }
+        ],
+        "key": "critic_features",
+        "position": "t",
+        "step_id": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "critic",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          2
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -2.1957309246063232,
+        "max": 2.8680717945098877,
+        "mean": 0.44805482029914856,
+        "values": [
+          2.8680717945098877,
+          0.23506979644298553,
+          2.801454782485962,
+          0.49163389205932617,
+          1.262603998184204,
+          0.16957664489746094
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "goal",
+        "position": "t",
+        "step_id": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "goal",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.0
+            ]
+          }
+        ],
+        "key": "is_init",
+        "position": "t",
+        "step_id": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "episode_id": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "call": 1,
+        "node": "input",
+        "op": "RLInput",
+        "port": "reset",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.bool",
+        "device": "cuda:0",
+        "grad": false,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.2171180248260498,
+              0.6615771055221558,
+              -0.6435202360153198,
+              -0.4585855305194855,
+              -0.5276291370391846,
+              0.7866841554641724,
+              -0.8144581913948059,
+              -0.6046639680862427
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.10763571411371231,
+              0.684503436088562,
+              -0.6446985006332397,
+              -0.3976462483406067,
+              -0.4191928505897522,
+              0.7809157371520996,
+              -0.8415923118591309,
+              -0.6329662799835205
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.16763868927955627,
+              0.3965896964073181,
+              -0.14933499693870544,
+              0.1562286764383316,
+              -0.30370187759399414,
+              0.24685829877853394,
+              -0.5573310852050781,
+              -0.5100240111351013
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.057214412838220596,
+              0.4666198194026947,
+              -0.15600453317165375,
+              0.2958481013774872,
+              -0.03254734352231026,
+              0.2218475490808487,
+              -0.6670670509338379,
+              -0.5755620002746582
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.10451599210500717,
+              0.4345077574253082,
+              -0.0677688792347908,
+              0.40319135785102844,
+              0.05739838629961014,
+              0.10087694972753525,
+              -0.6417523622512817,
+              -0.572953999042511
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.06675242632627487,
+              0.7097072601318359,
+              -0.6317259073257446,
+              -0.2725752294063568,
+              -0.21695438027381897,
+              0.7581093907356262,
+              -0.8713231086730957,
+              -0.6702404618263245
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.019712531939148903,
+              0.5437093377113342,
+              -0.3271336555480957,
+              0.09547019004821777,
+              -0.14069151878356934,
+              0.43812528252601624,
+              -0.7354702949523926,
+              -0.5965207815170288
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.10166831314563751,
+              0.10304240882396698,
+              0.36189141869544983,
+              0.6270647048950195,
+              -0.04916263371706009,
+              -0.4226628243923187,
+              -0.20226562023162842,
+              -0.4244949221611023
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.234727680683136,
+              0.5952892303466797,
+              -0.5397521257400513,
+              -0.33342644572257996,
+              -0.5046062469482422,
+              0.6941218376159668,
+              -0.7541494369506836,
+              -0.5727440118789673
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.3478497266769409,
+              -0.4786970913410187,
+              0.8349316716194153,
+              0.8831090927124023,
+              -0.09442153573036194,
+              -0.9031848907470703,
+              0.6233495473861694,
+              -0.13419224321842194
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.038772910833358765,
+              -0.022261211648583412,
+              0.5740753412246704,
+              0.8036919832229614,
+              0.2169240266084671,
+              -0.681517481803894,
+              -0.06496161222457886,
+              -0.4128504991531372
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.1814805120229721,
+              0.3734182119369507,
+              -0.11563947796821594,
+              0.18034040927886963,
+              -0.30930158495903015,
+              0.20642825961112976,
+              -0.5280833840370178,
+              -0.49913617968559265
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.628696084022522,
+              -0.5790373682975769,
+              0.8367680311203003,
+              0.8142496347427368,
+              -0.5104347467422485,
+              -0.8933777213096619,
+              0.7694278955459595,
+              0.018182717263698578
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.10632088780403137,
+              -0.2952462434768677,
+              0.8111532926559448,
+              0.9268275499343872,
+              0.43639153242111206,
+              -0.8988339900970459,
+              0.3013860285282135,
+              -0.3304533362388611
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              0.06103840470314026,
+              0.26978662610054016,
+              0.13182432949543,
+              0.4747864603996277,
+              -0.08177042007446289,
+              -0.1341889351606369,
+              -0.427371621131897,
+              -0.48787349462509155
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.08743402361869812,
+              0.2995229661464691,
+              0.16427619755268097,
+              0.5723463296890259,
+              0.11494357883930206,
+              -0.19895686209201813,
+              -0.49211254715919495,
+              -0.5260366201400757
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "shared",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          16
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.9667268395423889,
+        "max": 0.9479717016220093,
+        "mean": 0.10804043710231781,
+        "values": [
+          0.2171180248260498,
+          0.6615771055221558,
+          -0.6435202360153198,
+          -0.4585855305194855,
+          -0.5276291370391846,
+          0.7866841554641724
+        ]
+      },
+      {
+        "batch_axes": [
+          "environment"
+        ],
+        "samples": [
+          {
+            "env": 0,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.3858778774738312
+            ]
+          },
+          {
+            "env": 1,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.34462693333625793
+            ]
+          },
+          {
+            "env": 2,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.3653618097305298
+            ]
+          },
+          {
+            "env": 3,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.20332977175712585
+            ]
+          },
+          {
+            "env": 4,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.16047075390815735
+            ]
+          },
+          {
+            "env": 5,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.2542065680027008
+            ]
+          },
+          {
+            "env": 6,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.24526336789131165
+            ]
+          },
+          {
+            "env": 7,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.27668529748916626
+            ]
+          },
+          {
+            "env": 8,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.39242008328437805
+            ]
+          },
+          {
+            "env": 9,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.22673165798187256
+            ]
+          },
+          {
+            "env": 10,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.14072909951210022
+            ]
+          },
+          {
+            "env": 11,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.37414026260375977
+            ]
+          },
+          {
+            "env": 12,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.4418378174304962
+            ]
+          },
+          {
+            "env": 13,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.019445210695266724
+            ]
+          },
+          {
+            "env": 14,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.2742559015750885
+            ]
+          },
+          {
+            "env": 15,
+            "time": 0,
+            "step": 1,
+            "episode": 0,
+            "behavior_version": 0,
+            "values": [
+              -0.16111713647842407
+            ]
+          }
+        ],
+        "call": 1,
+        "node": "critic",
+        "op": "RLLayer",
+        "port": "out",
+        "phase": "bootstrap",
+        "version": 0,
+        "shape": [
+          16,
+          1
+        ],
+        "dtype": "torch.float32",
+        "device": "cuda:0",
+        "grad": false,
+        "min": -0.4418378174304962,
+        "max": -0.019445210695266724,
+        "mean": -0.26665621995925903,
+        "values": [
+          -0.3858778774738312,
+          -0.34462693333625793,
+          -0.3653618097305298,
+          -0.20332977175712585,
+          -0.16047075390815735,
+          -0.2542065680027008
+        ]
+      }
+    ],
+    "counts": [
+      {
+        "phase": "evaluate",
+        "node": "input",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "shared",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "actor",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "critic",
+        "calls": 1
+      },
+      {
+        "phase": "evaluate",
+        "node": "rollout",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "input",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "shared",
+        "calls": 1
+      },
+      {
+        "phase": "bootstrap",
+        "node": "critic",
+        "calls": 1
+      }
+    ],
+    "environment_steps": 16,
+    "version": 0
+  }
+}

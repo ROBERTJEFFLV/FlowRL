@@ -1,0 +1,30 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_both_policies_reject_unsupported_actions_before_build __________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-116/test_both_policies_reject_unsu0')
+
+    def test_both_policies_reject_unsupported_actions_before_build(tmp_path):
+        from types import SimpleNamespace
+        from torchrl.data import Binary, Bounded, MultiCategorical, OneHot, Unbounded
+        from flowrl.canvas import CanvasLearner
+        from flowrl.models import Learner
+    
+        cfg = config(tmp_path)
+        for spec, reason in (
+            (MultiCategorical([2, 3]), "Discrete"),
+            (OneHot(3), "Discrete"),
+            (Binary(2), "Discrete"),
+            (Unbounded((1,)), "Box"),
+            (Bounded(-1, 1, ()), "Box"),
+            (Bounded(-1, 1, (2, 3, 4)), "Box"),
+            (Bounded(torch.tensor([[-1.0], [-2.0]]), torch.ones(2, 1)), "Box"),
+        ):
+>           with pytest.raises(ValueError, match=reason):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE ValueError
+
+tests/test_training_contract.py:41: Failed
+=========================== short test summary info ============================
+FAILED tests/test_training_contract.py::test_both_policies_reject_unsupported_actions_before_build
+1 failed, 16 deselected in 1.34s

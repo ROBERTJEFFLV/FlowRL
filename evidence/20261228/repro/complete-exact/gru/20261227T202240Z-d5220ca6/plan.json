@@ -1,0 +1,99 @@
+[
+  {
+    "id": "input",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "encoder",
+    "op": "RLLayer",
+    "params": {
+      "width": 6
+    },
+    "inputs": {
+      "x": "input.vector"
+    }
+  },
+  {
+    "id": "h",
+    "op": "RLState",
+    "params": {
+      "initial": -0.3,
+      "carry": true
+    },
+    "inputs": {}
+  },
+  {
+    "id": "memory",
+    "op": "RLGRU",
+    "params": {
+      "hidden": 5,
+      "layers": 2,
+      "sequence": 5,
+      "bptt": 3,
+      "initial": 0.0,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "encoder.out",
+      "h_in": "h.state"
+    }
+  },
+  {
+    "id": "actor",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor"
+    },
+    "inputs": {
+      "x": "memory.y"
+    }
+  },
+  {
+    "id": "critic",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic"
+    },
+    "inputs": {
+      "x": "memory.y"
+    }
+  },
+  {
+    "id": "sample",
+    "op": "RLSample",
+    "params": {},
+    "inputs": {
+      "actor": "actor.out",
+      "critic": "critic.out"
+    }
+  },
+  {
+    "id": "clip",
+    "op": "RLClip",
+    "params": {},
+    "inputs": {
+      "batch": "sample.batch"
+    }
+  },
+  {
+    "id": "loss",
+    "op": "RLSum",
+    "params": {},
+    "inputs": {
+      "a": "clip.policy",
+      "b": "clip.value"
+    }
+  },
+  {
+    "id": "opt",
+    "op": "RLOptimize",
+    "params": {
+      "lr": 0.003
+    },
+    "inputs": {
+      "loss": "loss.out"
+    }
+  }
+]

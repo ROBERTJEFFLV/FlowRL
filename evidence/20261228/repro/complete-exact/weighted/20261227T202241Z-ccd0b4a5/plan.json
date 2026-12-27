@@ -1,0 +1,70 @@
+[
+  {
+    "id": "input",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "shared",
+    "op": "RLLayer",
+    "params": {},
+    "inputs": {
+      "x": "input.vector"
+    }
+  },
+  {
+    "id": "actor",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor"
+    },
+    "inputs": {
+      "x": "shared.out"
+    }
+  },
+  {
+    "id": "critic",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic"
+    },
+    "inputs": {
+      "x": "shared.out"
+    }
+  },
+  {
+    "id": "rollout",
+    "op": "RLSample",
+    "params": {},
+    "inputs": {
+      "actor": "actor.out",
+      "critic": "critic.out"
+    }
+  },
+  {
+    "id": "ppo",
+    "op": "RLClip",
+    "params": {},
+    "inputs": {
+      "batch": "rollout.batch"
+    }
+  },
+  {
+    "id": "sum",
+    "op": "RLSum",
+    "params": {},
+    "inputs": {
+      "a": "ppo.policy",
+      "b": "ppo.value"
+    }
+  },
+  {
+    "id": "opt",
+    "op": "RLOptimize",
+    "params": {},
+    "inputs": {
+      "loss": "sum.out"
+    }
+  }
+]

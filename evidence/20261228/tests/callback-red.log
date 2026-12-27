@@ -1,0 +1,24 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_callback_loss_reports_the_last_value_before_adam_updates_its_view ____
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-182/test_callback_loss_reports_the0')
+
+    def test_callback_loss_reports_the_last_value_before_adam_updates_its_view(tmp_path):
+        seen = []
+    
+        def callback(context):
+            loss = next(context["actor"].parameters()).flatten()[0]
+            seen.append(loss.item())
+            return loss
+    
+        result = run(config(tmp_path, epochs=2), loss_fn=callback)
+        assert len(seen) == 2 and seen[0] != seen[1]
+        row = result["history"][0]
+>       assert row["custom_loss"] == seen[-1]
+E       assert 0.030635666102170944 == 0.03093566931784153
+
+tests/test_training_contract.py:181: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_training_contract.py::test_callback_loss_reports_the_last_value_before_adam_updates_its_view
+1 failed, 19 deselected in 1.72s

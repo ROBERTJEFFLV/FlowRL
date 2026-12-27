@@ -1,0 +1,34 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______________ test_loss_view_reports_the_value_used_by_backward _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-168/test_loss_view_reports_the_val0')
+
+    def test_loss_view_reports_the_value_used_by_backward(tmp_path):
+        # A user-defined scalar objective may expose a view of a trainable coefficient.
+        scalars = {}
+    
+        class Coefficient(nn.Linear):
+            def forward(self, x):
+                scalars["cost"] = self.bias.view(())
+                return super().forward(x)
+    
+        g, shared, *_ = simple()
+        net = Coefficient(16, 1)
+        nn.init.ones_(net.bias)
+        coefficient = op("RLNetwork", "coefficient", network=net)
+        call = op("RLCall", "call", x=shared["out"], model=coefficient["model"])
+        loss = op("RLFunction", "scalar", a=call["out"], fn=lambda _: scalars["cost"])
+        g.end.node.inputs.update(loss=loss["out"], parameters=coefficient["model"])
+        result = run(config(tmp_path), graph=Graph(g.root, g.end))
+        step = result["history"][0]["steps"][0]
+        assert step["delta"]["coefficient"] > 0
+        assert step["loss"] == 1.0 and list(step["terms"].values()) == [1.0]
+        update = next(t for t in result["canvas"]["trace"] if t["phase"] == "update")
+>       assert update["mean"] == 1.0 and update["grad"]
+E       assert (1.0 == 1.0 and False)
+
+tests/test_training_contract.py:109: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_training_contract.py::test_loss_view_reports_the_value_used_by_backward
+1 failed, 1 passed, 15 deselected in 1.55s

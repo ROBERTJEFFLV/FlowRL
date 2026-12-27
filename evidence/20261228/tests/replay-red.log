@@ -1,0 +1,55 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________ test_replay_restore_before_parameter_write __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-161/test_replay_restore_before_par0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7dc548b3c8f0>
+
+    def test_replay_restore_before_parameter_write(tmp_path, monkeypatch):
+        with session(tmp_path, recurrent(capacity=6)) as (sim, learner):
+            learner.update(sim.collect(learner, 4), 1)
+            path = tmp_path / "resume.pt"
+            learner.save(path, 1)
+            assert learner.restore(path, True) == 1
+            before = learner.replay_state()
+            monkeypatch.setattr(torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore"))
+            for damage in ("mask_dtype", "cursor", "missing_mask"):
+                doc = torch.load(path, weights_only=True)
+                ring = doc["replay"]
+                if damage == "missing_mask":
+                    del ring["slots"]["replay_end"]
+                elif damage == "mask_dtype":
+                    ring["slots"]["replay_end"] = ring["slots"]["replay_end"].float()
+                else:
+                    ring["writer"]["_cursor"] = 1.5
+                bad = tmp_path / f"{damage}.pt"
+                torch.save(doc, bad)
+                with pytest.raises(ValueError, match="序列边界|写指针"):
+>                   learner.restore(bad, True)
+
+tests/test_replay_sequences.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:413: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=6, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor(...    [ 0.4316,  0.3895,  0.1136, -0.4130]]), '0.bias': tensor([ 0.0341, -0.1463,  0.1481, -0.1476,  0.1500, -0.0118])}))
+
+>   monkeypatch.setattr(torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore"))
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: partial restore
+
+tests/test_replay_sequences.py:105: Failed
+----------------------------- Captured stdout call -----------------------------
+[92m2026-12-28 02:52:43,507 [torchrl][INFO][0m    Initialized LazyTensorStorage with torch.Size([6]) shape[92m [END][0m
+------------------------------ Captured log call -------------------------------
+INFO     torchrl:tensor.py:1115 Initialized LazyTensorStorage with torch.Size([6]) shape
+=========================== short test summary info ============================
+FAILED tests/test_replay_sequences.py::test_replay_restore_before_parameter_write
+1 failed, 5 deselected in 1.86s

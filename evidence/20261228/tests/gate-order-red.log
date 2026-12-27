@@ -1,0 +1,128 @@
+.FF                                                                      [100%]
+=================================== FAILURES ===================================
+_____________________ test_recurrent_port_coverage[RLLSTM] _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-208/test_recurrent_port_coverage_R1')
+kind = 'RLLSTM'
+
+    @pytest.mark.parametrize("kind", ["RLDelay", "RLLSTM", "RLGRU"])
+    def test_recurrent_port_coverage(tmp_path, kind):
+        base, trunk, *_ = simple()
+        # More than 16 gate calls, still below the global 2048-port trace budget for LSTM.
+        steps = 9
+        base.sample.params.update(steps=steps, updates=1)
+        p = dict(initial=0.0, hidden=4, bptt=2, sequence=0)
+        inputs = {"x": trunk.inputs["x"]}
+        if kind == "RLLSTM":
+            p["layers"] = 2
+            inputs["cell"], inputs["cell_c"] = gate_pair()
+        elif kind == "RLGRU":
+            p["layers"] = 2
+            fields = Op("fields", "RLGRUFields", {}, {})
+            inputs["cell"] = Op(
+                "sum_gates",
+                "RLMath",
+                dict(a=fields["prev"], b=fields["inn"]),
+                dict(op="add"),
+            )["out"]
+        rec = Op("rec", kind, inputs, p)
+        trunk.inputs["x"] = rec["y"]
+        g = Graph(base.root, base.end)
+        if kind != "RLDelay":
+            g.nodes["fields"].id = "gate/f"
+            g = Graph(base.root, base.end)
+        doc = exported(g)
+        if kind != "RLDelay":
+            nested_fields(doc)
+        cfg = Config(
+            env_id="CartPole-v1", steps=steps, updates=1, output=str(tmp_path), eval_steps=0
+        )
+        result = run(cfg, graph=g)["canvas"]
+        assert result["dropped"] == 0
+        assert detailed(doc, result)["reads"] == len(result["reads"])
+        missing = deepcopy(result)
+        missing["trace"].remove(next(t for t in missing["trace"] if t["port"] == "h_out"))
+        with pytest.raises(AssertionError):
+            detailed(doc, missing)
+        if kind != "RLDelay":
+            key = "cell_c" if kind == "RLLSTM" else "cell"
+            reads = [
+                r for r in result["reads"] if r["input"] == key and r["phase"] == "learn"
+            ]
+            assert [r["source_call"] for r in reads] == list(range(1, 2 * steps + 1))
+            for phase in ("collect", "bootstrap"):
+                axes = {(r["time"], r["layer"]) for r in result["trace"]
+                        if r["node"] == "gate/f" and r["phase"] == phase}
+                assert axes == {(t, layer) for t in range(steps) for layer in (0, 1)}
+            swapped = deepcopy(result)
+            next(t for t in swapped["trace"] if t["node"] == "gate/f")["layer"] ^= 1
+>           with pytest.raises(AssertionError, match="循环步或层号"):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE AssertionError
+
+tests/test_trace_memory.py:89: Failed
+_____________________ test_recurrent_port_coverage[RLGRU] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-208/test_recurrent_port_coverage_R2')
+kind = 'RLGRU'
+
+    @pytest.mark.parametrize("kind", ["RLDelay", "RLLSTM", "RLGRU"])
+    def test_recurrent_port_coverage(tmp_path, kind):
+        base, trunk, *_ = simple()
+        # More than 16 gate calls, still below the global 2048-port trace budget for LSTM.
+        steps = 9
+        base.sample.params.update(steps=steps, updates=1)
+        p = dict(initial=0.0, hidden=4, bptt=2, sequence=0)
+        inputs = {"x": trunk.inputs["x"]}
+        if kind == "RLLSTM":
+            p["layers"] = 2
+            inputs["cell"], inputs["cell_c"] = gate_pair()
+        elif kind == "RLGRU":
+            p["layers"] = 2
+            fields = Op("fields", "RLGRUFields", {}, {})
+            inputs["cell"] = Op(
+                "sum_gates",
+                "RLMath",
+                dict(a=fields["prev"], b=fields["inn"]),
+                dict(op="add"),
+            )["out"]
+        rec = Op("rec", kind, inputs, p)
+        trunk.inputs["x"] = rec["y"]
+        g = Graph(base.root, base.end)
+        if kind != "RLDelay":
+            g.nodes["fields"].id = "gate/f"
+            g = Graph(base.root, base.end)
+        doc = exported(g)
+        if kind != "RLDelay":
+            nested_fields(doc)
+        cfg = Config(
+            env_id="CartPole-v1", steps=steps, updates=1, output=str(tmp_path), eval_steps=0
+        )
+        result = run(cfg, graph=g)["canvas"]
+        assert result["dropped"] == 0
+        assert detailed(doc, result)["reads"] == len(result["reads"])
+        missing = deepcopy(result)
+        missing["trace"].remove(next(t for t in missing["trace"] if t["port"] == "h_out"))
+        with pytest.raises(AssertionError):
+            detailed(doc, missing)
+        if kind != "RLDelay":
+            key = "cell_c" if kind == "RLLSTM" else "cell"
+            reads = [
+                r for r in result["reads"] if r["input"] == key and r["phase"] == "learn"
+            ]
+            assert [r["source_call"] for r in reads] == list(range(1, 2 * steps + 1))
+            for phase in ("collect", "bootstrap"):
+                axes = {(r["time"], r["layer"]) for r in result["trace"]
+                        if r["node"] == "gate/f" and r["phase"] == phase}
+                assert axes == {(t, layer) for t in range(steps) for layer in (0, 1)}
+            swapped = deepcopy(result)
+            next(t for t in swapped["trace"] if t["node"] == "gate/f")["layer"] ^= 1
+>           with pytest.raises(AssertionError, match="循环步或层号"):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE AssertionError
+
+tests/test_trace_memory.py:89: Failed
+=========================== short test summary info ============================
+FAILED tests/test_trace_memory.py::test_recurrent_port_coverage[RLLSTM] - Fai...
+FAILED tests/test_trace_memory.py::test_recurrent_port_coverage[RLGRU] - Fail...
+2 failed, 1 passed, 1 deselected in 2.23s

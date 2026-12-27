@@ -1,0 +1,357 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 6 个可训练参数 · 20261227T202030Z-fcc865e3
+关闭结果
+仅反向检查 · 不更新参数
+诊断 full
+参数版本 0
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+4.41258
+重放概率比最大误差
+未采集
+优化步数
+0
+显存峰值（MiB）
+199.879
+裁剪前梯度
+0.00512308
+采样毫秒
+3.15829
+更新毫秒
+52.2638
+回合结束
+0
+时间截断
+0
+zero_grad → backward → clip · RLOptimize · 182c15
+参数版本
+0
+总目标
+3.61488
+累积真实步数
+0
+训练轮次
+1
+小批次
+1
+环境编号（学习顺序）
+4, 6, 3, 1
+时间顺序
+连续 · 每个环境 4 步
+动作梯度
+0.000371432
+总反传裁剪前
+0.00593694
+裁剪后
+0.00593694
+学习率
+0.001
+分项	原始值
+RLLoop · 9779ef.loss	3.61488
+
+本次仅检查反向传播。参数未更新。
+
+连线梯度 · 已记录 26 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+网络层
+全部
+0
+时间步
+全部
+0
+1
+2
+目标调用
+全部
+1
+2
+3
+请选择实例和时间位置。层与时间步从 0 开始。重复测量无法唯一定位时，连线不着色。
+在画布显示梯度
+全部 26
+无需梯度 7
+已求导 13
+无路径 6
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 40ea04.vector → RLLoop · 9779ef.initial
+来源 #1 · 目标 #1
+	无需梯度	—
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=0 · 来源 #1 · 目标 #1
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=0 · 来源 #1 · 目标 #1
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=0 · 来源 #1 · 目标 #1
+	已求导	
+0.000225285
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=0 · 来源 #1 · 目标 #1
+	已求导	
+0.000183703
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=0 · 来源 #1 · 目标 #1
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=0 · 来源 #1 · 目标 #1
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=0 · 来源 #1 · 目标 #1
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=0 · 来源 #1 · 目标 #1
+	已求导	
+0.0833333
+
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=1 · 来源 #2 · 目标 #2
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=1 · 来源 #2 · 目标 #2
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=1 · 来源 #2 · 目标 #2
+	已求导	
+0.000227638
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=1 · 来源 #2 · 目标 #2
+	已求导	
+0.000215755
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=1 · 来源 #2 · 目标 #1
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=1 · 来源 #2 · 目标 #1
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=1 · 来源 #2 · 目标 #2
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=1 · 来源 #2 · 目标 #1
+	已求导	
+0.0833333
+
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=2 · 来源 #3 · 目标 #3
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=2 · 来源 #3 · 目标 #3
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=2 · 来源 #3 · 目标 #3
+	已求导	
+0.000211161
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=2 · 来源 #3 · 目标 #3
+	已求导	
+0.000240134
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=2 · 来源 #3 · 目标 #1
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=2 · 来源 #3 · 目标 #1
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=2 · 来源 #3 · 目标 #3
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=2 · 来源 #3 · 目标 #1
+	已求导	
+0.0833333
+
+RLLoop · 9779ef.loss → RLOptimize · 182c15.loss
+来源 #1 · 目标 #1
+	已求导	
+1
+参数模块
+梯度分项 
+全部损失
+RLLoop · 9779ef.loss
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Collector · 6eff0a	已求导	0	RLLoop · 9779ef.loss → 0.00593694
+zero_grad → backward → clip · RLOptimize · 182c15
+参数版本
+0
+总目标
+4.41258
+累积真实步数
+0
+训练轮次
+1
+小批次
+2
+环境编号（学习顺序）
+5, 2, 7, 0
+时间顺序
+连续 · 每个环境 4 步
+动作梯度
+0.000266708
+总反传裁剪前
+0.00512308
+裁剪后
+0.00512308
+学习率
+0.001
+分项	原始值
+RLLoop · 9779ef.loss	4.41258
+
+本次仅检查反向传播。参数未更新。
+
+连线梯度 · 已记录 26 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+网络层
+全部
+0
+时间步
+全部
+0
+1
+2
+目标调用
+全部
+2
+4
+5
+6
+请选择实例和时间位置。层与时间步从 0 开始。重复测量无法唯一定位时，连线不着色。
+在画布显示梯度
+全部 26
+无需梯度 7
+已求导 13
+无路径 6
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 40ea04.vector → RLLoop · 9779ef.initial
+来源 #2 · 目标 #2
+	无需梯度	—
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=0 · 来源 #4 · 目标 #4
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=0 · 来源 #4 · 目标 #4
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=0 · 来源 #4 · 目标 #4
+	已求导	
+0.000200905
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=0 · 来源 #4 · 目标 #4
+	已求导	
+0.000134687
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=0 · 来源 #4 · 目标 #2
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=0 · 来源 #4 · 目标 #2
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=0 · 来源 #4 · 目标 #4
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=0 · 来源 #4 · 目标 #2
+	已求导	
+0.0833333
+
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=1 · 来源 #5 · 目标 #5
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=1 · 来源 #5 · 目标 #5
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=1 · 来源 #5 · 目标 #5
+	已求导	
+0.000206706
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=1 · 来源 #5 · 目标 #5
+	已求导	
+0.000154077
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=1 · 来源 #5 · 目标 #2
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=1 · 来源 #5 · 目标 #2
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=1 · 来源 #5 · 目标 #5
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=1 · 来源 #5 · 目标 #2
+	已求导	
+0.0833333
+
+RLLoopFields · 97fc52.state → Physics · 4c77a9.state
+层 0 · t=2 · 来源 #6 · 目标 #6
+	无需梯度	—
+RLLoopFields · 97fc52.state → Controller · 409a69.x
+层 0 · t=2 · 来源 #6 · 目标 #6
+	无需梯度	—
+Controller · 409a69.out → RLAction · 62365b.x
+层 0 · t=2 · 来源 #6 · 目标 #6
+	已求导	
+0.000202126
+
+RLAction · 62365b.action → Physics · 4c77a9.action
+层 0 · t=2 · 来源 #6 · 目标 #6
+	已求导	
+0.000171035
+
+Physics · 4c77a9.next_state → RLLoop · 9779ef.next_state
+层 0 · t=2 · 来源 #6 · 目标 #2
+	无路径	—
+RLAction · 62365b.action → RLLoop · 9779ef.action
+层 0 · t=2 · 来源 #6 · 目标 #2
+	无路径	—
+Physics · 4c77a9.reward → Penalty · 4ba8f3.a
+层 0 · t=2 · 来源 #6 · 目标 #6
+	已求导	
+0.0833333
+
+Penalty · 4ba8f3.out → RLLoop · 9779ef.cost
+层 0 · t=2 · 来源 #6 · 目标 #2
+	已求导	
+0.0833333
+
+RLLoop · 9779ef.loss → RLOptimize · 182c15.loss
+来源 #2 · 目标 #2
+	已求导	
+1
+参数模块
+梯度分项 
+全部损失
+RLLoop · 9779ef.loss
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Collector · 6eff0a	已求导	0	RLLoop · 9779ef.loss → 0.00512308
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202030Z-fcc865e3

@@ -1,0 +1,213 @@
+browser 147.0.7727.15 {'width': 1920, 'height': 1080} ['http://127.0.0.1:41871/assets/index-7_iNsXdx.js']
+predict 新空图。MuJoCo 单相机双裁剪，分支 A 与 B 各自保留 4×16×8，第一层卷积后先预测，再分到策略和价值。
+R2_Maps-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add FlowRLTarget
+add FlowRLTracking
+wire FlowRLTarget.reference FlowRLRun.reference
+wire FlowRLTracking.tracking FlowRLRun.tracking
+add SequentialModel
+conv-A
+add CropA
+add ModelA
+add EncodeA
+wire RLInput.pixels CropA.x
+wire CropA.out EncodeA.x
+wire ModelA.model EncodeA.model
+wire CNN A.model ModelA.network
+add SequentialModel
+conv-B
+add CropB
+add ModelB
+add EncodeB
+wire RLInput.pixels CropB.x
+wire CropB.out EncodeB.x
+wire ModelB.model EncodeB.model
+wire CNN B.model ModelB.network
+add Pair
+local-python
+add Mix
+add TailA
+add TailB
+add Vision
+wire Pair.out1 Mix.fn
+wire EncodeA.out Mix.a
+wire EncodeB.out Mix.b
+wire Mix.out TailA.x
+wire Mix.second TailB.x
+wire TailA.out Vision.a
+wire TailB.out Vision.b
+add State
+add Features
+add Target
+wire Vision.out State.a
+wire RLInput.vector State.b
+wire RLInput.goal Target.a
+wire State.out Features.a
+wire Target.out Features.b
+add SequentialModel
+add Predictor
+add Predict
+add Stop
+add Error
+wire Map predictor.model Predictor.network
+wire Predictor.model Predict.model
+wire EncodeA.out Predict.x
+wire EncodeB.out Stop.x
+wire Predict.out Error.a
+wire Stop.out Error.b
+before-flatten
+add RLGRU
+add RLLSTM
+add Merged
+add Actor
+add Critic
+wire Features.out RLGRU.x
+wire Features.out RLLSTM.x
+wire RLGRU.y Merged.a
+wire RLLSTM.y Merged.b
+wire Merged.out Actor.x
+wire Merged.out Critic.x
+add RLSample
+add RLClip
+add RLSum
+add RLOptimize
+wire Actor.out RLSample.actor
+wire Critic.out RLSample.critic
+wire RLSample.batch RLClip.batch
+wire RLSample.batch FlowRLRun.rollout
+wire RLClip.policy RLSum.a
+wire RLClip.value RLSum.b
+wire RLClip.entropy RLSum.c
+wire Error.out RLSum.d
+wire RLSum.out RLOptimize.loss
+wire RLOptimize.step FlowRLRun.optimize
+predict R2_Maps 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Maps-preview-graph
+R2_Maps-preview
+R2_Maps-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200638Z-2848486f
+R2_Maps-graph
+R2_Maps
+R2_Maps-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200644Z-4cb74b3f
+R2_Maps-reopened
+R2_Maps-eval-graph
+R2_Maps-eval
+R2_Maps-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200651Z-8c35528f
+predict 仅改 CropA，第一处分歧为 CropA.out。其他来源、初始权重与行为样本不变。
+AChanged-graph
+AChanged
+AChanged-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200700Z-5622d391
+ARestored-graph
+ARestored
+ARestored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200707Z-be88e9b4
+predict 仅改 CropB，第一处分歧为 CropB.out。其他来源、初始权重与行为样本不变。
+BChanged-graph
+BChanged
+BChanged-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200713Z-9a8c61a8
+BRestored-graph
+BRestored
+BRestored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200720Z-3422ccab
+predict 仅改 Target，第一处分歧为 Target.out。其他来源、初始权重与行为样本不变。
+GoalChanged-graph
+GoalChanged
+GoalChanged-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200726Z-a78e89f2
+GoalRestored-graph
+GoalRestored
+GoalRestored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200733Z-80320fe9
+predict 交换局部函数两个输入，两个非对称输出均应不同，权重和两支输入不变。再接回。
+Swapped-graph
+Swapped
+Swapped-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200740Z-1062e962
+Original-graph
+Original
+Original-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200747Z-4fa6fe63
+predict 只改奖励系数，当前决策和预测误差不变，奖励、优势和更新改变。再恢复。
+RewardChanged-graph
+RewardChanged
+RewardChanged-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200754Z-3c2cb08d
+RewardRestored-graph
+RewardRestored
+RewardRestored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200801Z-f7686ab5
+predict 仅更新第一支，另一支的权重及状态不应变化。
+wire ModelA.model RLOptimize.parameters
+SelectA-graph
+SelectA
+SelectA-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200808Z-5e869373
+unlink RLOptimize parameters
+predict 将第二次调用改接第一套权重，ModelA 参数唯一，两输入仍产生独立输出。
+predict R2_Shared 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Shared-preview-graph
+R2_Shared-preview
+R2_Shared-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200817Z-7c02a053
+R2_Shared-graph
+R2_Shared
+R2_Shared-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200822Z-007cdc82
+R2_Shared-reopened
+R2_Shared-eval-graph
+R2_Shared-eval
+R2_Shared-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200831Z-cdab2743
+predict 旧 targets.csv 在 0.28 秒内全零。换用独立 0.04 秒间隔非对称目标探针，固定批后将 Target.k 置零，Target 后的决策改变，原始奖励和目标保持。
+csv
+predict R2_Goal 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_Goal-preview-graph
+R2_Goal-preview
+R2_Goal-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200844Z-7acc7690
+R2_Goal-graph
+R2_Goal
+R2_Goal-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200849Z-24e66749
+R2_Goal-reopened
+R2_Goal-eval-graph
+R2_Goal-eval
+R2_Goal-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200857Z-ba04bc96
+ZeroGoal-graph
+ZeroGoal
+ZeroGoal-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200905Z-5180d7f3
+ResetGoal-graph
+ResetGoal
+ResetGoal-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200912Z-92e72a41
+predict 融合后用一层 20 维 Tanh 替代并联记忆。输入特征和局部损失保留，决策不再有隐藏状态。
+add Dense
+wire Features.out Dense.x
+wire Dense.out Actor.x
+wire Dense.out Critic.x
+predict R2_MLP 预览后正常采样，训练完成时每个参与的模块应有更新。重开后从最新检查点评估，权重不写入。
+R2_MLP-preview-graph
+R2_MLP-preview
+R2_MLP-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200928Z-b973976c
+R2_MLP-graph
+R2_MLP
+R2_MLP-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200933Z-7f085d1c
+R2_MLP-reopened
+R2_MLP-eval-graph
+R2_MLP-eval
+R2_MLP-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/20261227T200941Z-ac5a3684

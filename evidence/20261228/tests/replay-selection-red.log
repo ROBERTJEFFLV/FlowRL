@@ -1,0 +1,301 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_replay_addresses_and_legacy_restore ___________________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-201/test_replay_addresses_and_lega0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x793a2540e4b0>
+
+    def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
+        cfg = Config(
+            env_id="CartPole-v1",
+            steps=4,
+            num_envs=2,
+            max_steps=2,
+            updates=1,
+            eval_steps=0,
+            output=str(tmp_path),
+        )
+        basic, shared, *_ = simple()
+        basic.sample.params.update(steps=cfg.steps, updates=1)
+        replay = op("RLReplay", "replay", batch=basic.root)
+        replay.params.update(capacity=12, size=8)
+        loss = op("RLMath", "cost", a=shared["out"])
+        loss.params.update(op="mean")
+        step = op("RLOptimize", "train", loss=loss["out"])
+        graph = Graph(replay["batch"], step["step"])
+        learners = []
+        update = CanvasLearner.update
+    
+        def capture(learner, data, index):
+            learners.append((learner, data.clone()))
+            return update(learner, data, index)
+    
+        monkeypatch.setattr(CanvasLearner, "update", capture)
+        actual = run(cfg, graph=graph)["canvas"]
+        detailed(exported(graph), actual)
+        learner, data = learners[0]
+        state = learner.replay_state()
+        slots = state["slots"]
+        assert slots["env_id"].flatten().tolist() == [0] * 4 + [1] * 4
+        assert slots["step_id"].flatten().tolist() == [0, 1, 0, 1] * 2
+        rows = [
+            t
+            for t in actual["trace"]
+            if t["phase"] == "learn" and (t["op"] == "RLReplay" or t["port"] == "vector")
+        ]
+        assert len(rows) == 2 and rows[0]["samples"] == rows[1]["samples"]
+        for count in (0, 2):
+            trace = [t for t in actual["trace"] if t is not rows[0]] + [rows[0]] * count
+            with pytest.raises(AssertionError, match="RLReplay.sample"):
+>               detailed(exported(graph), dict(actual, trace=trace))
+
+tests/test_trace_contract.py:145: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+graph = {'nodes': [{'type': 'RLInput', 'id': 'input', 'data': {'params': {}}}, {'type': 'RLLayer', 'id': 'shared', 'data': {'p...tHandle': 'critic'}, {'source': 'rollout', 'sourceHandle': 'batch', 'target': 'replay', 'targetHandle': 'batch'}, ...]}
+actual = {'plan': [{'id': 'input', 'op': 'RLInput', 'params': {}, 'inputs': {}}, {'id': 'shared', 'op': 'RLLayer', 'params': {}...'target': 'rollout', ...}, {'source': 'input', 'port': 'vector', 'source_call': 1, 'target': 'shared', ...}, ...], ...}
+
+    def detailed(graph, actual):
+        """Reconstruct one complete training batch from the exported graph alone.
+    
+        A read binds an output *port and call* to a particular input invocation.
+        Schema 1 did not store producer calls and wrote 1 for virtual consumers.
+        Validate those archives to their historical contract and flag the limit.
+        """
+        from collections import Counter, defaultdict
+    
+        assert (
+            actual.get("audit") == "full"
+            and actual.get("trace")
+            and actual.get("reads")
+            and not actual.get("dropped")
+        ), "证据不足，无法完整核验"
+        graph = _expand(graph)
+        schema = actual.get("trace_schema", 1)
+        assert schema in (1, 2), "未知追踪格式"
+        types = {n["id"]: n["type"] for n in graph["nodes"]}
+        params = {
+            n["id"]: n["data"]["params"]
+            for n in graph["nodes"]
+            if n["type"].startswith("RL")
+        }
+        incoming = defaultdict(dict)
+        used = defaultdict(set)
+        for e in graph["edges"]:
+            node, key = e["target"], e["targetHandle"]
+            assert key not in incoming[node], ("重复输入", node, key)
+            incoming[node][key] = (e["source"], e["sourceHandle"])
+            used[e["source"]].add(e["sourceHandle"])
+        (sample,) = [n for n in types if types[n] == "RLSample"]
+        (run,) = [n for n in types if types[n] == "FlowRLRun"]
+        assert params[sample]["updates"] == 1 and not actual.get("offline"), (
+            "逐端口独立核验范围仅限单批在线训练"
+        )
+        steps = params[sample]["steps"]
+        root = incoming[run]["rollout"][0]
+        train_steps = (
+            params[root].get("sequence", 1) if types[root] == "RLReplay" else steps
+        )
+        counts = Counter()
+        required, outputs = Counter(), set()
+        virtual = Counter()
+        loop_owner, inner_time = object(), object()
+        loop_calls = {}
+    
+        def emit(phase, node, version, ports=None):
+            kind = types[node]
+            if kind == "RLInput":
+                ports = ["vector", "critic", "goal", "reset"]
+                if phase in ("learn", "check"):
+                    ports.extend(("action", "next", "reward", "terminated", "done"))
+                if used[node] & {"pixels", "next_pixels"}:
+                    ports.append("pixels")
+                    if phase in ("learn", "check"):
+                        ports.append("next_pixels")
+            elif kind == "RLLoop":
+                ports = ["final", "states"]
+                if "initial_memory" in incoming[node]:
+                    ports.append("memory")
+                if "action" in incoming[node]:
+                    ports.append("actions")
+                if "cost" in incoming[node]:
+                    ports.extend(("costs", "loss"))
+            elif ports is None:
+                ports = {
+                    "RLSample": ("action", "logp", "value"),
+                    "RLReplay": ("sample",),
+                    "RLClip": ("policy", "value", "entropy"),
+                    "RLProbability": ("logp", "old", "value", "entropy"),
+                    "RLGAE": ("advantage", "target"),
+                    "RLImagine": ("states", "actions"),
+                    "RLPendulum": ("next_state", "reward"),
+                    "RLAction": ("action", "logp"),
+                    "RLDelay": ("y", "h_out"),
+                    "RLGRU": ("y", "h_out"),
+                    "RLGRUFields": ("ir", "iz", "inn", "hr", "hz", "hn", "prev"),
+                    "RLLSTMFields": (
+                        "xi",
+                        "xf",
+                        "xg",
+                        "xo",
+                        "hi",
+                        "hf",
+                        "hg",
+                        "ho",
+                        "prev",
+                        "prev_c",
+                    ),
+                    "RLLSTM": ("y", "h_out", "c_out"),
+                    "RLOptimize": ("loss",),
+                }.get(kind, ("out",))
+                if kind == "RLFunction" and "second" in used[node]:
+                    ports = ("out", "second")
+            counts[phase, node] += 1
+            call = counts[phase, node]
+            for port in ports:
+                outputs.add((phase, node, call, port, version))
+            return call
+    
+        def need(phase, node, key, version, call, cache, repeats=1):
+            src, port = incoming[node][key]
+            source_call = None if port == "batch" else visit(src, phase, version, cache)
+            if source_call is None:
+                assert types[src] == "RLSample" and key == "batch", ("批次来源", node, key)
+            else:
+                assert (phase, src, source_call, port, version) in outputs, (
+                    "缺少上游输出",
+                    phase,
+                    src,
+                    port,
+                    source_call,
+                )
+            target_phase = "update" if types[node] == "RLOptimize" else phase
+            if schema == 1:
+                if target_phase != phase or (node == sample and phase != "collect"):
+                    call = 1
+                source_call, target_phase = None, phase
+            required[
+                phase, src, port, source_call, target_phase, node, key, call, version
+            ] += repeats
+    
+        def sample_inputs(phase, version, cache, keys):
+            if sample not in cache:
+                virtual[phase] += 1
+                cache[sample] = virtual[phase]
+            for key in keys:
+                need(phase, sample, key, version, cache[sample], cache)
+    
+        def visit(node, phase, version, cache):
+            if node in cache:
+                return cache[node]
+            kind = types[node]
+            ports = None
+            if kind == "RLLoopFields":
+                outer = incoming[cache[loop_owner]]
+                ports = ["state", "index"]
+                for key, port in (
+                    ("context", "context"),
+                    ("controls", "control"),
+                    ("initial_memory", "memory"),
+                ):
+                    if key in outer:
+                        ports.append(port)
+            call = cache[node] = emit(phase, node, version, ports)
+            if loop_owner in cache:
+                loop_calls[phase, node, call] = cache[inner_time]
+            if kind == "RLLoop":
+                for key in ("initial", "initial_memory", "context", "controls"):
+                    if key in incoming[node]:
+                        need(phase, node, key, version, call, cache)
+                for t in range(params[node].get("horizon", 3)):
+                    body = {loop_owner: node, inner_time: t}
+                    for key in (
+                        "valid",
+                        "reset",
+                        "next_state",
+                        "next_memory",
+                        "action",
+                        "cost",
+                    ):
+                        if key in incoming[node]:
+                            need(phase, node, key, version, call, body)
+                return call
+            for key, (_, port) in incoming[node].items():
+                if port in ("model", "step", "group") or key in (
+                    "fn",
+                    "cell",
+                    "cell_c",
+                    "h_in",
+                    "c_in",
+                ):
+                    continue
+                n = 1 + (
+                    params[node]["horizon"] if kind == "RLImagine" and key == "state" else 0
+                )
+                need(phase, node, key, version, call, cache, n)
+            if kind in ("RLGRU", "RLLSTM", "RLDelay"):
+                # Callable cells have no internal tensor graph in the export.
+                # An explicit formula gets one fresh cache per layer and step.
+                # The h and c outputs of one LSTM call share that cache.
+                src = incoming[node].get("cell", (None,))[0]
+                gates = src in params
+                paired = kind == "RLLSTM" and gates
+                assert ("cell_c" in incoming[node]) == paired, (
+                    "cell/cell_c 必须成对",
+                    node,
+                )
+                if gates:
+                    assert kind != "RLDelay", "RLDelay.cell 只接受脚本"
+                    time = {"learn": train_steps, "check": steps}.get(phase, 1)
+                    for _ in range(time * params[node].get("layers", 1)):
+                        inner = {}
+                        for key in ("cell", "cell_c") if paired else ("cell",):
+                            if schema == 2:
+                                need(phase, node, key, version, call, inner)
+                            else:
+                                # Original GRU reports omitted this last virtual read.
+                                visit(incoming[node][key][0], phase, version, inner)
+            if kind in ("RLProbability", "RLClip"):
+                keys = ["critic"]
+                if kind == "RLClip" or "policy_cached" not in cache:
+                    keys.append("actor")
+                    if kind == "RLProbability":
+                        cache["policy_cached"] = True
+                sample_inputs(phase, version, cache, keys)
+            return call
+    
+        for _ in range(steps):
+            visit(sample, "collect", 0, {})
+            if "critic" in incoming[sample]:
+                sample_inputs("bootstrap", 0, {}, ["critic"])
+        if types[root] == "RLReplay":
+            call = emit("learn", root, 0)
+            if schema >= 2:
+                need("learn", root, "batch", 0, call, {})
+        if schema == 2 and types[root] == "RLReplay":
+            # In this one-batch run the initial buffer was empty. Each physical
+            # slot is the flattened [environment, time] index modulo capacity.
+            capacity = params[root]["capacity"]
+            n = actual["environment_steps"]
+            assert n > 0 and n % steps == 0
+            envs = n // steps
+            collected = {
+                (s["env"], t["call"] - 1): s
+                for t in actual["trace"]
+                if t["node"] == sample and t["port"] == "action"
+                for s in t.get("samples", [])
+            }
+>           (selection,) = [
+            ^^^^^^^^^^^^
+                t for t in actual["trace"] if t["node"] == root and t["port"] == "sample"
+            ]
+E           ValueError: not enough values to unpack (expected 1, got 0)
+
+tests/check_execution.py:373: ValueError
+----------------------------- Captured stdout call -----------------------------
+[92m2026-12-28 04:19:49,066 [torchrl][INFO][0m    Initialized LazyTensorStorage with torch.Size([12]) shape[92m [END][0m
+------------------------------ Captured log call -------------------------------
+INFO     torchrl:tensor.py:1115 Initialized LazyTensorStorage with torch.Size([12]) shape
+=========================== short test summary info ============================
+FAILED tests/test_trace_contract.py::test_replay_addresses_and_legacy_restore
+1 failed, 6 deselected in 2.44s

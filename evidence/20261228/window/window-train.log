@@ -1,0 +1,113 @@
+Pong_Visual_Trial-blank
+01-selected
+03-live
+06-Crop
+07-Resize
+08-Grayscale
+09-Normalize
+10-Tensor
+11-Window
+12-calibrated
+13-UP_A
+14-NOOP
+15-DOWN_A
+16-UP
+17-DOWN
+18-A
+19-B
+20-reset
+21-configured
+add FlowRLRun
+22-lower-right
+wire FlowRLEnv.env FlowRLRun.env
+23-connected
+add 開始
+add FlowRLReward
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLReward.reward_fn FlowRLRun.reward_fn
+add SequentialModel
+24-encoder
+add RLInput
+add Visual
+add Encode
+wire Encoder.model Visual.network
+wire Visual.model Encode.model
+wire RLInput.pixels Encode.x
+add Memory
+add ActionHead
+add ValueHead
+add RLSample
+wire Encode.out Memory.x
+wire RLInput.reset Memory.reset
+wire Memory.y ActionHead.x
+wire Memory.y ValueHead.x
+wire ActionHead.out RLSample.actor
+wire ValueHead.out RLSample.critic
+wire RLSample.batch FlowRLRun.rollout
+25-shared
+add RLProbability
+add RLGAE
+add Advantage
+add LogRatio
+add Ratio
+wire RLSample.batch RLProbability.batch
+wire RLSample.batch RLGAE.batch
+wire RLGAE.advantage Advantage.a
+wire RLProbability.logp LogRatio.a
+wire RLProbability.old LogRatio.b
+wire LogRatio.out Ratio.a
+add Clip
+add Plain
+add Clipped
+add Surrogate
+wire Ratio.out Clip.a
+wire Ratio.out Plain.a
+wire Advantage.out Plain.b
+wire Clip.out Clipped.a
+wire Advantage.out Clipped.b
+wire Plain.out Surrogate.a
+wire Clipped.out Surrogate.b
+add Objective
+add ValueLoss
+add Entropy
+add Loss
+add Update
+wire Surrogate.out Objective.a
+wire RLProbability.value ValueLoss.a
+wire RLGAE.target ValueLoss.b
+wire RLProbability.entropy Entropy.a
+wire Objective.out Loss.a
+wire ValueLoss.out Loss.b
+wire Entropy.out Loss.c
+wire Loss.out Update.loss
+wire Update.step FlowRLRun.optimize
+26-expanded
+add NextImage
+add TargetCut
+add Condition
+add Predictor
+add NextMSE
+wire RLInput.next_pixels NextImage.x
+wire Visual.model NextImage.model
+wire NextImage.out TargetCut.x
+wire Encode.out Condition.a
+wire RLInput.action Condition.b
+wire Condition.out Predictor.x
+wire Predictor.out NextMSE.a
+wire TargetCut.out NextMSE.b
+wire NextMSE.out Loss.d
+27-target
+visual-preview-graph
+visual-preview
+visual-preview-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/ui/pn-extern/20261227T203703Z-332990e0
+visual-train-graph
+visual-train
+visual-train-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/ui/pn-extern/20261227T203710Z-122785a3
+Pong_Visual_Trial-reopened
+visual-eval-graph
+visual-eval
+visual-eval-trace
+eval /home/rob/RL_platform/FlowRL-cu128/runs/ui/pn-extern/20261227T203727Z-163d5e13
+PASS train

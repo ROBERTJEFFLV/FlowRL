@@ -1,0 +1,105 @@
+[
+  {
+    "id": "40ea04ac-2e28-44a9-9c7b-6a7ec46c50c6",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "6eff0ad4-1f00-4259-a56d-ef7d33fbc098",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "40ea04ac-2e28-44a9-9c7b-6a7ec46c50c6.vector"
+    }
+  },
+  {
+    "id": "de8589b4-f66f-4d60-8512-bc8bd573a767",
+    "op": "RLSample",
+    "params": {
+      "steps": 4,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "6eff0ad4-1f00-4259-a56d-ef7d33fbc098.out"
+    }
+  },
+  {
+    "id": "97fc52d6-d7fc-490c-af19-3a9929f6ddc4",
+    "op": "RLLoopFields",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "409a69de-9383-4771-81d6-52856431e3ad",
+    "op": "RLCall",
+    "params": {},
+    "inputs": {
+      "x": "97fc52d6-d7fc-490c-af19-3a9929f6ddc4.state",
+      "model": "6eff0ad4-1f00-4259-a56d-ef7d33fbc098.model"
+    }
+  },
+  {
+    "id": "62365b62-0f1d-46a3-aa3d-3065154f5dbf",
+    "op": "RLAction",
+    "params": {
+      "deterministic": true
+    },
+    "inputs": {
+      "x": "409a69de-9383-4771-81d6-52856431e3ad.out"
+    }
+  },
+  {
+    "id": "4c77a91a-3d65-4d40-8682-67251f215e3f",
+    "op": "RLPendulum",
+    "params": {},
+    "inputs": {
+      "state": "97fc52d6-d7fc-490c-af19-3a9929f6ddc4.state",
+      "action": "62365b62-0f1d-46a3-aa3d-3065154f5dbf.action"
+    }
+  },
+  {
+    "id": "4ba8f39a-7e9a-4125-adc1-5dd5eb1d2228",
+    "op": "RLMath",
+    "params": {
+      "op": "negative",
+      "k": 0.2
+    },
+    "inputs": {
+      "a": "4c77a91a-3d65-4d40-8682-67251f215e3f.reward"
+    }
+  },
+  {
+    "id": "9779efea-e351-4ec4-a549-247d89ccd6f8",
+    "op": "RLLoop",
+    "params": {
+      "horizon": 3,
+      "bptt": 1
+    },
+    "inputs": {
+      "initial": "40ea04ac-2e28-44a9-9c7b-6a7ec46c50c6.vector",
+      "next_state": "4c77a91a-3d65-4d40-8682-67251f215e3f.next_state",
+      "action": "62365b62-0f1d-46a3-aa3d-3065154f5dbf.action",
+      "cost": "4ba8f39a-7e9a-4125-adc1-5dd5eb1d2228.out"
+    }
+  },
+  {
+    "id": "182c15f4-b4b8-466d-849d-e79edc066440",
+    "op": "RLOptimize",
+    "params": {
+      "minibatch_envs": 4,
+      "repeats": 1,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "9779efea-e351-4ec4-a549-247d89ccd6f8.loss",
+      "parameters": "6eff0ad4-1f00-4259-a56d-ef7d33fbc098.model"
+    }
+  }
+]

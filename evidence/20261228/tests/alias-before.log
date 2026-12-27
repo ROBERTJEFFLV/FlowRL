@@ -1,0 +1,27 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_parameter_alias_respects_shared_network_freeze ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-101/test_parameter_alias_respects_0')
+
+    def test_parameter_alias_respects_shared_network_freeze(tmp_path):
+        g, shared, *_ = simple()
+        net = nn.Linear(16, 2)
+        owner = op("RLNetwork", "owner", network=net)
+        alias = op("RLNetwork", "alias", network=net)
+        g.sample.inputs["actor"] = op(
+            "RLCall", "call", x=shared["out"], model=owner["model"]
+        )["out"]
+        g.end.node.inputs["parameters"] = alias["model"]
+        result = run(config(tmp_path), graph=Graph(g.root, g.end))
+        delta = result["history"][0]["steps"][0]["delta"]
+        assert delta["owner"] > 0 and "alias" not in delta
+        alias.params["freeze"] = True
+>       with pytest.raises(ValueError, match="冻结"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_training_contract.py:59: Failed
+=========================== short test summary info ============================
+FAILED tests/test_training_contract.py::test_parameter_alias_respects_shared_network_freeze
+1 failed, 14 deselected in 1.58s

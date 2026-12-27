@@ -1,0 +1,200 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 22 个可训练参数 · 20261227T201840Z-400cfc13
+关闭结果
+固定批试验 · 更新实验副本
+诊断 full
+参数版本 2
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+-0.121452
+重放概率比最大误差
+未采集
+优化步数
+2
+更新吞吐量（帧/秒）
+212.705
+显存峰值（MiB）
+190.751
+裁剪前梯度
+0.237369
+采样毫秒
+14.3253
+更新毫秒
+75.2217
+回合结束
+3
+时间截断
+0
+zero_grad → backward → clip → step · FitQ · 72bf20
+参数版本
+1
+总目标
+2.82009
+累积真实步数
+0
+动作梯度
+未采集
+总反传裁剪前
+3.34691
+裁剪后
+1
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+Error1 · 66778e.out	Qloss · b28891.a	1.13804	1	1.13804
+Error2 · a48a49.out	Qloss · b28891.b	1.68205	1	1.68205
+连线梯度 · 已记录 25 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 25
+无需梯度 20
+已求导 5
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 6e1222.vector → Pair · 870393.a	无需梯度	—
+RLInput · 6e1222.action → Pair · 870393.b	无需梯度	—
+Pair · 870393.out → Q1 · e5d117.x	无需梯度	—
+Q1 · e5d117.out → Error1 · 66778e.a	已求导	
+0.754335
+
+RLInput · 6e1222.reward → TD · d44d91.reward	无需梯度	—
+RLInput · 6e1222.terminated → TD · d44d91.terminated	无需梯度	—
+RLInput · 6e1222.next → NextPair · 0ff80a.a	无需梯度	—
+RLInput · 6e1222.next → NextPolicy · 354df4.x	无需梯度	—
+NextPolicy · 354df4.out → NextSample · b48feb.x	无需梯度	—
+NextSample · b48feb.action → NextPair · 0ff80a.b	无需梯度	—
+NextPair · 0ff80a.out → NextQ1 · 45ca12.x	无需梯度	—
+NextQ1 · 45ca12.out → MinNext · 9b6555.a	无需梯度	—
+NextPair · 0ff80a.out → NextQ2 · 1c3140.x	无需梯度	—
+NextQ2 · 1c3140.out → MinNext · 9b6555.b	无需梯度	—
+MinNext · 9b6555.out → SoftValue · 856a14.a	无需梯度	—
+NextSample · b48feb.logp → NextAlpha · 46b9ae.a	无需梯度	—
+NextAlpha · 46b9ae.out → SoftValue · 856a14.b	无需梯度	—
+SoftValue · 856a14.out → TD · d44d91.next	无需梯度	—
+TD · d44d91.out → Error1 · 66778e.b	无需梯度	—
+Error1 · 66778e.out → Qloss · b28891.a	已求导	
+1
+
+Pair · 870393.out → Q2 · e2fd13.x	无需梯度	—
+Q2 · e2fd13.out → Error2 · a48a49.a	已求导	
+0.917073
+
+TD · d44d91.out → Error2 · a48a49.b	无需梯度	—
+Error2 · a48a49.out → Qloss · b28891.b	已求导	
+1
+
+Qloss · b28891.out → FitQ · 72bf20.loss	已求导	
+1
+参数模块
+梯度分项 
+全部损失
+Error1 · 66778e.out
+Error2 · a48a49.out
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · ce2a62	未选	0	Error1 · 66778e.out → 未选 · Error2 · a48a49.out → 未选
+Q1 · e5d117	已求导	0.00244948	Error1 · 66778e.out → 1.80062 · Error2 · a48a49.out → 无路径
+Slow1 · c4befc	冻结	0	Error1 · 66778e.out → 冻结 · Error2 · a48a49.out → 冻结
+Q2 · e2fd13	已求导	0.00244947	Error1 · 66778e.out → 无路径 · Error2 · a48a49.out → 2.82127
+Slow2 · 8c8202	冻结	0	Error1 · 66778e.out → 冻结 · Error2 · a48a49.out → 冻结
+zero_grad → backward → clip → step · Improve · aa6887
+参数版本
+2
+总目标
+-0.121452
+累积真实步数
+0
+动作梯度
+0.0622812
+总反传裁剪前
+0.237369
+裁剪后
+0.237369
+学习率
+0.001
+分项	原始值
+PolicyLoss · 2aa5a6.out	-0.121452
+连线梯度 · 已记录 13 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 13
+无需梯度 2
+已求导 11
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 6e1222.vector → Actor · ce2a62.x	无需梯度	—
+Actor · ce2a62.out → Resample · dedfe4.x	已求导	
+0.193851
+
+Resample · dedfe4.logp → Alpha · 623903.a	已求导	
+0.0707107
+
+Alpha · 623903.out → SoftCost · fe26a3.a	已求导	
+0.353553
+
+RLInput · 6e1222.vector → Current · 354e3a.a	无需梯度	—
+Resample · dedfe4.action → Current · 354e3a.b	已求导	
+0.0622812
+
+Current · 354e3a.out → Current1 · f9186b.x	已求导	
+0.140325
+
+Current1 · f9186b.out → MinQ · 2afeac.a	已求导	
+0.306186
+
+Current · 354e3a.out → Current2 · e97c97.x	已求导	
+0.136737
+
+Current2 · e97c97.out → MinQ · 2afeac.b	已求导	
+0.176777
+
+MinQ · 2afeac.out → SoftCost · fe26a3.b	已求导	
+0.353553
+
+SoftCost · fe26a3.out → PolicyLoss · 2aa5a6.a	已求导	
+0.353553
+
+PolicyLoss · 2aa5a6.out → Improve · aa6887.loss	已求导	
+1
+参数模块
+梯度分项 
+全部损失
+PolicyLoss · 2aa5a6.out
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · ce2a62	已求导	0.00316223	PolicyLoss · 2aa5a6.out → 0.237369
+Q1 · e5d117	未选	0	PolicyLoss · 2aa5a6.out → 未选
+Slow1 · c4befc	冻结	0	PolicyLoss · 2aa5a6.out → 冻结
+Q2 · e2fd13	未选	0	PolicyLoss · 2aa5a6.out → 未选
+Slow2 · 8c8202	冻结	0	PolicyLoss · 2aa5a6.out → 冻结
+目标网络软更新 · Polyak · b0f8a2
+id
+b0f8a299-f69b-4566-b07a-e3392e240c1e
+target
+c4befc59-77dc-4fd4-98f6-db8c7144d60c
+tau
+0.005
+delta
+0.000012258
+目标网络软更新 · Polyak · b0f8a2
+id
+b0f8a299-f69b-4566-b07a-e3392e240c1e
+target
+8c820200-77bf-4298-a412-b998b80fc60d
+tau
+0.005
+delta
+0.000012261
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201840Z-400cfc13
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · InvertedPendulum-v5 · /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201840Z-400cfc13/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

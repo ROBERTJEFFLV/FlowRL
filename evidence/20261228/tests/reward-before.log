@@ -1,0 +1,136 @@
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_________ test_weighted_feature_only_reads_the_selected_inputs[next-2] _________
+
+op = 'next', expected = 2
+
+    @pytest.mark.parametrize("op, expected", [
+        ("next", 2), ("delta", -3), ("abs_delta", 3), ("square_error", 4)
+    ])
+    def test_weighted_feature_only_reads_the_selected_inputs(op, expected):
+        from flowrl.rewards import WeightedReward
+    
+        ctx = dict(observation=torch.tensor([[5.]]), next_observation=torch.tensor([[2.]]),
+                   reward=torch.ones(1, 1), terminated=torch.zeros(1, 1, dtype=torch.bool))
+        if op == "square_error":
+            ctx["target"] = torch.tensor([[4.]])
+        terms = {}
+>       result = WeightedReward(operation=op, feature_weight=2)(ctx, terms=terms)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_core.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = WeightedReward(base_weight=1.0, index=0, operation='next', feature_weight=2, end_weight=0.0, custom_weight=1.0, formula=None)
+ctx = {'observation': tensor([[5.]]), 'next_observation': tensor([[2.]]), 'reward': tensor([[1.]]), 'terminated': tensor([[False]])}
+terms = {}
+
+    def __call__(self, ctx, *, terms=None):
+        before, after = ctx["observation"], ctx["next_observation"]
+        if not 0 <= self.index < after.size(-1):
+            raise ValueError(
+                f"观测 index {self.index} 越界，可用 0..{after.size(-1) - 1}，请检查测量区域"
+            )
+        i = slice(self.index, self.index + 1)
+        x, y = before[:, i], after[:, i]
+        value = {
+            "next": y,
+            "delta": y - x,
+            "abs_delta": (y - x).abs(),
+>           "square_error": (y - ctx["target"]).square(),
+                                 ^^^^^^^^^^^^^
+        }.get(self.operation)
+E       KeyError: 'target'
+
+flowrl/rewards.py:31: KeyError
+________ test_weighted_feature_only_reads_the_selected_inputs[delta--3] ________
+
+op = 'delta', expected = -3
+
+    @pytest.mark.parametrize("op, expected", [
+        ("next", 2), ("delta", -3), ("abs_delta", 3), ("square_error", 4)
+    ])
+    def test_weighted_feature_only_reads_the_selected_inputs(op, expected):
+        from flowrl.rewards import WeightedReward
+    
+        ctx = dict(observation=torch.tensor([[5.]]), next_observation=torch.tensor([[2.]]),
+                   reward=torch.ones(1, 1), terminated=torch.zeros(1, 1, dtype=torch.bool))
+        if op == "square_error":
+            ctx["target"] = torch.tensor([[4.]])
+        terms = {}
+>       result = WeightedReward(operation=op, feature_weight=2)(ctx, terms=terms)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_core.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = WeightedReward(base_weight=1.0, index=0, operation='delta', feature_weight=2, end_weight=0.0, custom_weight=1.0, formula=None)
+ctx = {'observation': tensor([[5.]]), 'next_observation': tensor([[2.]]), 'reward': tensor([[1.]]), 'terminated': tensor([[False]])}
+terms = {}
+
+    def __call__(self, ctx, *, terms=None):
+        before, after = ctx["observation"], ctx["next_observation"]
+        if not 0 <= self.index < after.size(-1):
+            raise ValueError(
+                f"观测 index {self.index} 越界，可用 0..{after.size(-1) - 1}，请检查测量区域"
+            )
+        i = slice(self.index, self.index + 1)
+        x, y = before[:, i], after[:, i]
+        value = {
+            "next": y,
+            "delta": y - x,
+            "abs_delta": (y - x).abs(),
+>           "square_error": (y - ctx["target"]).square(),
+                                 ^^^^^^^^^^^^^
+        }.get(self.operation)
+E       KeyError: 'target'
+
+flowrl/rewards.py:31: KeyError
+______ test_weighted_feature_only_reads_the_selected_inputs[abs_delta-3] _______
+
+op = 'abs_delta', expected = 3
+
+    @pytest.mark.parametrize("op, expected", [
+        ("next", 2), ("delta", -3), ("abs_delta", 3), ("square_error", 4)
+    ])
+    def test_weighted_feature_only_reads_the_selected_inputs(op, expected):
+        from flowrl.rewards import WeightedReward
+    
+        ctx = dict(observation=torch.tensor([[5.]]), next_observation=torch.tensor([[2.]]),
+                   reward=torch.ones(1, 1), terminated=torch.zeros(1, 1, dtype=torch.bool))
+        if op == "square_error":
+            ctx["target"] = torch.tensor([[4.]])
+        terms = {}
+>       result = WeightedReward(operation=op, feature_weight=2)(ctx, terms=terms)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_core.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = WeightedReward(base_weight=1.0, index=0, operation='abs_delta', feature_weight=2, end_weight=0.0, custom_weight=1.0, formula=None)
+ctx = {'observation': tensor([[5.]]), 'next_observation': tensor([[2.]]), 'reward': tensor([[1.]]), 'terminated': tensor([[False]])}
+terms = {}
+
+    def __call__(self, ctx, *, terms=None):
+        before, after = ctx["observation"], ctx["next_observation"]
+        if not 0 <= self.index < after.size(-1):
+            raise ValueError(
+                f"观测 index {self.index} 越界，可用 0..{after.size(-1) - 1}，请检查测量区域"
+            )
+        i = slice(self.index, self.index + 1)
+        x, y = before[:, i], after[:, i]
+        value = {
+            "next": y,
+            "delta": y - x,
+            "abs_delta": (y - x).abs(),
+>           "square_error": (y - ctx["target"]).square(),
+                                 ^^^^^^^^^^^^^
+        }.get(self.operation)
+E       KeyError: 'target'
+
+flowrl/rewards.py:31: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_core.py::test_weighted_feature_only_reads_the_selected_inputs[next-2]
+FAILED tests/test_core.py::test_weighted_feature_only_reads_the_selected_inputs[delta--3]
+FAILED tests/test_core.py::test_weighted_feature_only_reads_the_selected_inputs[abs_delta-3]
+3 failed, 2 passed, 9 deselected in 1.59s

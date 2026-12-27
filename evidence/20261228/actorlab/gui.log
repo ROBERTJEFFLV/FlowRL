@@ -1,0 +1,53 @@
+Screenshots in /home/rob/RL_platform/FlowRL-cu128/.runs/ponytail-20261228-Rck127fa/alg-final/actorlab
+bundle /assets/index-7_iNsXdx.js
+ActorLab-blank
+add 開始
+add FlowRLEnv
+add FlowRLRun
+add RLInput
+wire 開始.trigger FlowRLEnv.__trigger
+wire FlowRLEnv.env FlowRLRun.env
+add Collector
+add RLSample
+add RLLoopFields
+add Controller
+add RLAction
+wire RLInput.vector Collector.x
+wire Collector.out RLSample.actor
+wire RLSample.batch FlowRLRun.rollout
+wire RLLoopFields.state Controller.x
+wire Collector.model Controller.model
+wire Controller.out RLAction.x
+add Physics
+add Penalty
+add RLLoop
+add RLOptimize
+wire RLInput.vector RLLoop.initial
+wire RLLoopFields.state Physics.state
+wire RLAction.action Physics.action
+wire Physics.next_state RLLoop.next_state
+wire Physics.reward Penalty.a
+wire RLAction.action RLLoop.action
+wire Penalty.out RLLoop.cost
+wire RLLoop.loss RLOptimize.loss
+wire Collector.model RLOptimize.parameters
+wire RLOptimize.step FlowRLRun.optimize
+pre-graph
+pre
+pre-trace
+preview /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202017Z-a22263f5
+full-graph
+full
+full-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202020Z-91567ba8
+ActorLab-reopened
+Verified wires and execution {'graph': '.runs/ponytail-20261228-Rck127fa/alg-final/actorlab/ActorLab.json', 'run': 'runs/20261227T202020Z-91567ba8', 'nodes': 13, 'edges': 18, 'matched_rl_wires': 14, 'steps': 32, 'updates': 2, 'trace': 110} {'trace_schema': 2, 'coverage': '端口和调用', 'operators': 11, 'calls': 48, 'reads': 60, 'output_ports': 110}
+cut-graph
+cut
+cut-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202030Z-fcc865e3
+restored-graph
+restored
+restored-trace
+train /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202037Z-ec1c8372
+{'bundle': '/assets/index-7_iNsXdx.js', 'loss': 3.6148810386657715, 'grad': 0.20291844010353088, 'action_grad': 0.014407225884497166, 'updated': 'Collector', 'delta': [0.0017320350743830204, 0.0016912665450945497], 'cut': {'loss': 3.6148810386657715, 'grad': 0.005936938337981701}, 'restored': {'loss': 3.6148810386657715, 'grad': 0.20291844010353088}}

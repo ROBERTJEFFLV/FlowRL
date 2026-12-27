@@ -1,0 +1,62 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_both_policies_reject_unsupported_actions_before_build __________
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-97/test_both_policies_reject_unsu0')
+
+    def test_both_policies_reject_unsupported_actions_before_build(tmp_path):
+        from types import SimpleNamespace
+        from torchrl.data import Bounded, MultiCategorical, Unbounded
+        from flowrl.canvas import CanvasLearner
+        from flowrl.models import Learner
+    
+        cfg = config(tmp_path)
+        for spec, reason in (
+            (MultiCategorical([2, 3]), "Discrete"),
+            (Unbounded((1,)), "Box"),
+            (Bounded(-1, 1, ()), "Box"),
+            (Bounded(-1, 1, (2, 3, 4)), "Box"),
+            (Bounded(torch.tensor([[-1.0], [-2.0]]), torch.ones(2, 1)), "Box"),
+        ):
+            with pytest.raises(ValueError, match=reason):
+>               Learner(cfg, 4, 4, spec)
+
+tests/test_training_contract.py:40: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <flowrl.models.Learner object at 0x799b8cc4c2f0>
+cfg = Config(backend='gym', env_id='CartPole-v1', num_envs=1, device='cpu', obs_key='observation', critic_key='', dt=0.0, se...ritic=False, window='', shared_visual=False, inspect_updates=False, ale_frameskip=4, ale_sticky=0.25, workers='serial')
+actor_dim = 4, critic_dim = 4
+action_spec = MultiCategorical(
+    shape=torch.Size([2]),
+    space=BoxList(boxes=[CategoricalBox(n=2), CategoricalBox(n=3)]),
+    device=cpu,
+    dtype=torch.int64,
+    domain=discrete)
+actor_net = None, critic_net = None, channels = 0, encoder_net = None
+image_sample = None, prediction = None
+
+    def __init__(
+        self,
+        cfg,
+        actor_dim,
+        critic_dim,
+        action_spec,
+        actor_net=None,
+        critic_net=None,
+        channels=0,
+        encoder_net=None,
+        image_sample=None,
+        prediction=None,
+    ):
+        self.cfg = cfg
+        self.discrete = action_spec.domain == "discrete"
+        if self.discrete:
+>           self.n = action_spec.space.n
+                     ^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'BoxList' object has no attribute 'n'
+
+flowrl/models.py:223: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_training_contract.py::test_both_policies_reject_unsupported_actions_before_build
+1 failed, 13 deselected in 1.33s

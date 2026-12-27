@@ -1,0 +1,115 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 1531 个可训练参数 · 20261227T202310Z-43058b20
+关闭结果
+固定批试验 · 更新实验副本
+诊断 full
+参数版本 1
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+0.721528
+重放概率比最大误差
+1.19209e-7
+优化步数
+1
+更新吞吐量（帧/秒）
+269.36
+显存峰值（MiB）
+77.4443
+裁剪前梯度
+0.547977
+采样毫秒
+14.3254
+更新毫秒
+74.2501
+回合结束
+3
+时间截断
+0
+逐步与序列重放 · 最大绝对误差
+value
+1.49012e-8
+RLGRU · 541241.h
+2.98023e-8
+zero_grad → backward → clip → step · RLOptimize · 05401e
+参数版本
+1
+总目标
+0.721528
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+1.19209e-7
+动作梯度
+未采集
+总反传裁剪前
+0.547977
+裁剪后
+0.25
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · 2b70a4.policy	RLSum · 4fddcc.a	0	1	0
+RLClip · 2b70a4.value	RLSum · 4fddcc.b	1.47471	0.5	0.737353
+RLClip · 2b70a4.entropy	RLSum · 4fddcc.c	-1.58252	0.01	-0.0158252
+连线梯度 · 已记录 11 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 11
+无需梯度 2
+无路径 1
+已求导 8
+来源 → 目标	反向状态	梯度 L₂
+RLInput · a86740.pixels → CNN · a9a3d1.x	无需梯度	—
+CNN · a9a3d1.out → RLDetach · 62375b.x	无路径	—
+RLDetach · 62375b.out → RLGRU · 541241.x	无需梯度	—
+RLGRU · 541241.y → Actor · eee258.x	已求导	
+0.199711
+
+Actor · eee258.out → RLSample · dcf05f.actor	已求导	
+0.405678
+
+RLGRU · 541241.y → Critic · e73c9d.x	已求导	
+0.0572358
+
+Critic · e73c9d.out → RLSample · dcf05f.critic	已求导	
+0.100239
+
+RLClip · 2b70a4.policy → RLSum · 4fddcc.a	已求导	
+1
+
+RLClip · 2b70a4.value → RLSum · 4fddcc.b	已求导	
+0.5
+
+RLClip · 2b70a4.entropy → RLSum · 4fddcc.c	已求导	
+0.01
+
+RLSum · 4fddcc.out → RLOptimize · 05401e.loss	已求导	
+1
+损失梯度方向 · 0 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+RLClip · 2b70a4.policy
+RLClip · 2b70a4.value
+RLClip · 2b70a4.entropy
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+CNN · a9a3d1	无路径	0	RLClip · 2b70a4.policy → 无路径 · RLClip · 2b70a4.value → 无路径 · RLClip · 2b70a4.entropy → 无路径
+RLGRU · 541241	已求导	0.0303915	RLClip · 2b70a4.policy → 0.12551 · RLClip · 2b70a4.value → 0.341936 · RLClip · 2b70a4.entropy → 0.244738
+Actor · eee258	已求导	0.00424248	RLClip · 2b70a4.policy → 0.207978 · RLClip · 2b70a4.value → 无路径 · RLClip · 2b70a4.entropy → 0.639391
+Critic · e73c9d	已求导	0.00299999	RLClip · 2b70a4.policy → 无路径 · RLClip · 2b70a4.value → 0.855632 · RLClip · 2b70a4.entropy → 无路径
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202310Z-43058b20
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · FlowRL-CameraPendulum-v0 · /home/rob/RL_platform/FlowRL-cu128/runs/20261227T202310Z-43058b20/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

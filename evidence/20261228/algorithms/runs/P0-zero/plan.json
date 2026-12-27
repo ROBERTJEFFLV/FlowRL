@@ -1,0 +1,96 @@
+[
+  {
+    "id": "ece3ec35-e819-4753-8d77-42299d9b6e02",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "4d0d866f-18e0-4cad-8cc1-5fc9130140f4",
+    "op": "RLLayer",
+    "params": {
+      "kind": "dense",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "ece3ec35-e819-4753-8d77-42299d9b6e02.vector"
+    }
+  },
+  {
+    "id": "fce1f5b5-48cf-4aab-b41c-9da5d42bffe9",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "4d0d866f-18e0-4cad-8cc1-5fc9130140f4.out"
+    }
+  },
+  {
+    "id": "647c3b62-20cd-45d0-be1d-ce1ce1dc7ba2",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "4d0d866f-18e0-4cad-8cc1-5fc9130140f4.out"
+    }
+  },
+  {
+    "id": "46f74ed6-31ed-4907-9146-3450fcb0fa5d",
+    "op": "RLSample",
+    "params": {
+      "steps": 8,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "fce1f5b5-48cf-4aab-b41c-9da5d42bffe9.out",
+      "critic": "647c3b62-20cd-45d0-be1d-ce1ce1dc7ba2.out"
+    }
+  },
+  {
+    "id": "b56ca929-74b2-48ad-8a48-8b680790b275",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "46f74ed6-31ed-4907-9146-3450fcb0fa5d.batch"
+    }
+  },
+  {
+    "id": "92e10c02-fe9b-4001-9d6e-c9a3213ec6ae",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "b56ca929-74b2-48ad-8a48-8b680790b275.policy",
+      "b": "b56ca929-74b2-48ad-8a48-8b680790b275.value",
+      "c": "b56ca929-74b2-48ad-8a48-8b680790b275.entropy"
+    }
+  },
+  {
+    "id": "dafbf74a-d8d6-4f58-93e7-d45cbb6699d6",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 2,
+      "lr": 0.001,
+      "clip": 1,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "92e10c02-fe9b-4001-9d6e-c9a3213ec6ae.out"
+    }
+  }
+]

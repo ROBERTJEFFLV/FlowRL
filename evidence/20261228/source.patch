@@ -1,0 +1,2610 @@
+diff --git a/flowrl/__main__.py b/flowrl/__main__.py
+index a3a1382..544783f 100644
+--- a/flowrl/__main__.py
++++ b/flowrl/__main__.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ import argparse
+-from dataclasses import asdict
+ import json
+ import os
+ from pathlib import Path
+@@ -25,7 +24,7 @@ def main():
+         type=Path,
+         help="Saved config.json. Explicit options replace its fields.",
+     )
+-    for key, value in asdict(Config()).items():
++    for key, value in vars(Config()).items():
+         opts = (
+             {"action": argparse.BooleanOptionalAction}
+             if type(value) is bool
+diff --git a/flowrl/canvas.py b/flowrl/canvas.py
+index 22e07db..44c8ea1 100644
+--- a/flowrl/canvas.py
++++ b/flowrl/canvas.py
+@@ -5,6 +5,7 @@ from __future__ import annotations
+ from collections import Counter
+ import hashlib
+ import json
++import math
+ from itertools import combinations
+ from copy import deepcopy
+ from contextlib import nullcontext
+@@ -16,12 +17,11 @@ from torch import nn
+ from torch.nn import functional as F
+ from torch.distributions import Categorical
+ from tensordict import TensorDict
+-from tensordict.nn import TensorDictModule
+-from torchrl.modules import ProbabilisticActor, TanhNormal, ValueOperator
++from torchrl.modules import TanhNormal, ValueOperator
+ from torchrl.objectives import ClipPPOLoss
+ from torchrl.objectives.value.functional import generalized_advantage_estimate
+ 
+-from .models import encoder_input
++from .models import action_distribution, encoder_input, make_actor, normal_params, unique_trainable
+ from .memory import Memory
+ from . import checkpoint
+ from .preflight import unavailable
+@@ -333,12 +333,6 @@ def gae(td, p):
+     )
+ 
+ 
+-class Split(nn.Module):
+-    def forward(self, raw):
+-        loc, s = raw.chunk(2, -1)
+-        return loc, F.softplus(s) + 1e-4
+-
+-
+ class PortError(ValueError):
+     """Keep the failing port first for editor navigation, then its consumers."""
+ 
+@@ -520,10 +514,10 @@ class Frame:
+             err = dist.log_prob(td["action"]) - td["action_log_prob"]
+             if "_flowrl_valid" in td:
+                 err = err[td["_flowrl_valid"]]
+-            gap = err.expm1().abs().amax()
+-            if not torch.isfinite(gap):
++            gap = err.expm1().abs().amax().item()
++            if not math.isfinite(gap):
+                 raise ValueError("训练前向的动作概率比非有限")
+-            self.ratio_error = max(self.ratio_error or 0.0, gap.item())
++            self.ratio_error = max(self.ratio_error or 0.0, gap)
+             learner = self.learner
+             if (not learner.graph.compare_policy
+                     and learner.version == getattr(learner, "rollout_version", None)
+@@ -597,7 +591,8 @@ class Frame:
+                 raise ValueError(
+                     f"{source} 缺少批次 {list(td.batch_size)} 后的特征轴，请检查上游 Reshape"
+                 )
+-            if owner.kind == "RLLayer":
++            builtin = owner.kind == "RLLayer"
++            if builtin:
+                 kind = owner.params.get("kind", "dense")
+                 if kind == "cnn" and x.ndim != b + 3:
+                     raise ValueError(
+@@ -608,9 +603,7 @@ class Frame:
+                         f"{source} {kind} 需要 [F] 特征，请先池化或 Flatten"
+                     )
+             model = learner.model(owner, x)
+-            learner.widths[n] = (
+-                x.size(-1) if x.ndim == td.ndim + 1 else list(x.shape[td.ndim :])
+-            )
++            learner.widths[n] = x.size(-1) if x.ndim == b + 1 else list(x.shape[b:])
+             learn_mode = (owner.kind == "RLNetwork" and owner.params.get("train_on_update")
+                           and not owner.params.get("freeze") and self.phase == "learn"
+                           and not learner.graph.forward and not learner.graph.backward
+@@ -618,32 +611,29 @@ class Frame:
+             try:
+                 if learn_mode:
+                     model.train()
+-                try:
+-                    # eval() does not imply sample independence. BatchNorm
+-                    # without running stats and custom modules may mix examples.
+-                    if owner.kind == "RLNetwork" and b == 2 and n in learner.graph.online:
+-                        # Keep the policy causal. BatchNorm sees B, never B*T.
+-                        y = torch.stack([model(step.clone()) for step in x.unbind(1)], 1)
+-                        if y.shape[:2] != td.batch_size:
+-                            raise ValueError("在线模型必须保留批次和时间轴")
+-                        y = y.flatten(0, 1)
++                if owner.kind == "RLNetwork" and b == 2 and n in learner.graph.online:
++                    # Even in eval mode a custom layer can mix examples across time.
++                    y = torch.stack([model(step.clone()) for step in x.unbind(1)], 1)
++                    if y.shape[:2] != td.batch_size:
++                        raise ValueError("在线模型必须保留批次和时间轴")
++                    y = y.flatten(0, 1)
++                else:
++                    xflat = x.flatten(0, b - 1)
++                    if not builtin:
++                        # User modules and their targets may modify their input in place.
++                        y = model(xflat.clone())
++                    elif kind in ("cnn", "dense", "linear") and getattr(learner, "use_bf16", False):
++                        with torch.autocast("cuda", dtype=torch.bfloat16):
++                            y = model(xflat).float()
+                     else:
+-                        # Only autocast built-in feature projections. Restore
+-                        # FP32 before recurrent state, distributions and losses.
+-                        xflat = x.flatten(0, b - 1).clone()
+-                        if (owner.kind == "RLLayer" and kind in ("cnn", "dense", "linear")
+-                                and getattr(learner, "use_bf16", False)):
+-                            with torch.autocast("cuda", dtype=torch.bfloat16):
+-                                y = model(xflat).float()
+-                        else:
+-                            y = model(xflat)
+-                finally:
+-                    if learn_mode:
+-                        model.eval()
++                        y = model(xflat)
+             except (RuntimeError, ValueError) as error:
+                 raise ValueError(
+                     f"{source} 请检查 {owner.id} 输入宽度、通道和 Flatten。{error}"
+                 ) from error
++            finally:
++                if learn_mode:
++                    model.eval()
+             if not torch.is_tensor(y) or y.ndim < 2 or y.shape[0] != td.numel():
+                 raise ValueError(
+                     f"{source} 模型输出应为 [N,*特征]，N={td.numel()}，请检查 Reshape"
+@@ -947,24 +937,73 @@ def gradient_conflicts(nets, gradients):
+     """
+     if len(gradients) < 2:
+         return []
+-    out = []
++    pairs, products, lengths = [], [], []
+     for name, module in nets.items():
+         params = tuple(module.parameters())
+-        norms = {}
++        vectors, norms = {}, {}
+         for key, terms in gradients.items():
+-            sq = [terms[p].float().square().sum() for p in params if terms.get(p) is not None]
+-            if sq:
+-                norms[key] = torch.stack(sq).sum().sqrt()
++            parts = {p: terms[p].float().flatten() for p in params if terms.get(p) is not None}
++            if parts:
++                vectors[key] = parts
++                norms[key] = torch.stack([v.dot(v) for v in parts.values()]).sum().sqrt()
+         for a, b in combinations(norms, 2):
+-            denominator = norms[a] * norms[b]
+-            if not denominator.isfinite() or denominator <= 0:
+-                continue
+-            x, y = gradients[a], gradients[b]
+-            dots = [(x[p].float() * y[p].float()).sum()
+-                    for p in params if x.get(p) is not None and y.get(p) is not None]
+-            cosine = (torch.stack(dots).sum() / denominator).clamp(-1, 1).item() if dots else 0.
+-            out.append(dict(module=name, left=a, right=b, cosine=cosine))
+-    return out
++            y = vectors[b]
++            dots = [v.dot(y[p]) for p, v in vectors[a].items() if p in y]
++            pairs.append((name, a, b))
++            products.append(torch.stack(dots).sum() if dots else norms[a].new_zeros(()))
++            lengths.append(norms[a] * norms[b])
++    if not pairs:
++        return []
++    # One host transfer for the full report, including undefined directions.
++    scale = torch.stack(lengths)
++    cos = (torch.stack(products) / scale).clamp_(-1, 1)
++    cos.masked_fill_(~scale.isfinite() | (scale <= 0), torch.nan)
++    return [
++        dict(module=name, left=a, right=b, cosine=value)
++        for (name, a, b), value in zip(pairs, cos.tolist()) if math.isfinite(value)
++    ]
++
++
++def _batch_trace(td, call, *, full, replay, inputs):
++    """Select valid batch rows once and keep their original time and replay positions."""
++    times = td.shape[1] if td.ndim == 2 else 1
++    axes = ["replay_index", "time" if times > 1 else "singleton"] if replay else ["environment", "time"]
++    meta = dict(batch_axes=axes[:td.ndim])
++    valid = td.get("_flowrl_valid", None)
++    rows = valid.flatten().nonzero().flatten() if valid is not None else None
++    count = td.numel() if rows is None else rows.numel()
++    if rows is not None:
++        meta["valid_steps"] = count
++    show = full and td.ndim in (1, 2) and count > 0
++    stamps = {}
++    for key in ("step_id", "episode_id", "env_id", "behavior_version", "replay_index"):
++        header = inputs and key in ("step_id", "episode_id")
++        if (header or show) and key in td:
++            column = td[key].flatten()
++            values = column[:16] if rows is None else column.index_select(0, rows[:16])
++            stamps[key] = values.tolist()
++            if header:
++                meta[key] = stamps[key][:6]
++
++    samples = []
++    if show:
++        positions = range(min(16, count)) if rows is None else rows[:16].tolist()
++        for j, pos in enumerate(positions):
++            def stamp(key, default=None):
++                value = stamps[key][j] if key in stamps else default
++                return value if value is not None and value >= 0 else None
++
++            sample = dict(
++                env=stamp("env_id", pos // times),
++                time=pos % times if td.ndim == 2 else call - 1,
++                step=stamp("step_id"),
++                episode=stamp("episode_id"),
++                behavior_version=stamp("behavior_version"),
++            )
++            if replay:
++                sample.update(sample_index=pos // times, replay_index=stamp("replay_index"))
++            samples.append(sample)
++    return rows, meta, samples
+ 
+ 
+ class CanvasLearner:
+@@ -981,7 +1020,7 @@ class CanvasLearner:
+                 if not torch.cuda.is_bf16_supported(including_emulation=False):
+                     raise ValueError("所选 GPU 不支持原生 BF16，请选择 fp32")
+         self.nets = {}
+-        self.names = {}
++        self.network_owners = {}
+         self.clips = {}
+         self.optimizers = {}
+         self.calls = Counter()
+@@ -1000,30 +1039,12 @@ class CanvasLearner:
+         self.prediction = None
+         self.loss_device = None
+         spec = sim.action_spec if graph.fixed else sim.env.action_spec
+-        self.discrete = spec.domain == "discrete"
++        self.n, self.dist_cls, self.kwargs = action_distribution(spec, cfg.device)
++        self.discrete = self.dist_cls is Categorical
+         self._sampling_dist = None
+-        self.n = spec.space.n if self.discrete else spec.shape[-1]
+         self.head = SimpleNamespace(
+             width=self.n if self.discrete else 2 * self.n, feature_dim=sim.actor_dim
+         )
+-        if self.discrete:
+-            self.dist_cls, self.kwargs = Categorical, {}
+-        else:
+-            lo, hi = [
+-                t.to(cfg.device).reshape(-1, self.n) for t in (spec.low, spec.high)
+-            ]
+-            if not (
+-                torch.isfinite(lo).all()
+-                and torch.isfinite(hi).all()
+-                and (lo < hi).all()
+-                and (lo == lo[0]).all()
+-                and (hi == hi[0]).all()
+-            ):
+-                raise ValueError("需要一致的有界 Box 动作")
+-            self.dist_cls, self.kwargs = (
+-                TanhNormal,
+-                dict(low=lo[0], high=hi[0], event_dims=1),
+-            )
+         for node in graph.online - graph.online_weights_only:
+             if cfg.backend == "window" and any(
+                 isinstance(ref, Ref)
+@@ -1116,11 +1137,7 @@ class CanvasLearner:
+                         raise ValueError(
+                             f"{op.id}.{key} 的 {op.inputs[key]} 未参与前向，请连接 RLCall 后再软更新"
+                         )
+-        self.params = list(
+-            dict.fromkeys(
+-                p for m in self.nets.values() for p in m.parameters() if p.requires_grad
+-            )
+-        )
++        self.params = unique_trainable(*self.nets.values())
+         for op in self.graph.steps:
+             if op.kind != "RLOptimize":
+                 continue
+@@ -1145,14 +1162,7 @@ class CanvasLearner:
+                     explicit.add(item.node)
+                     owner = model_ref(item, owner=True)
+                     if owner.kind == "RLNetwork":
+-                        owner = next(
+-                            (
+-                                n
+-                                for n in self.names
+-                                if n.inputs["network"] is owner.inputs["network"]
+-                            ),
+-                            owner,
+-                        )
++                        owner = self._network_owner(owner)
+                     net = self.nets.get(owner.id)
+                     if net is None:
+                         raise ValueError(f"{item} 没有连接到计算路径")
+@@ -1251,11 +1261,14 @@ class CanvasLearner:
+             (self.graph.audit == "summary" and (phase, node.id) in self.seen)
+             or self.invocation > self.graph.limit
+             or len(self.trace) >= 2048
+-            or (phase in ("collect", "bootstrap", "evaluate") and call > 16)
++            # Cell gates run once per layer. Bound the trace by rollout time.
++            or (phase in ("collect", "bootstrap", "evaluate")
++                and (time if time is not None else call - 1) >= 16)
+         ):
+             self.dropped += 1
+             return call
+         self.seen.add((phase, node.id))
++        batch = None
+         for port, x in outputs.items():
+             if not torch.is_tensor(x):
+                 continue
+@@ -1270,51 +1283,20 @@ class CanvasLearner:
+                 and x.ndim >= td.ndim
+                 and x.shape[: td.ndim] == td.batch_size
+             ):
+-                replay = self.graph.replay is not None and phase == "learn"
+-                metadata["batch_axes"] = (
+-                    ["environment", "time"][: td.ndim]
+-                    if not replay
+-                    else ["replay_index", "time" if td.shape[1] > 1 else "singleton"]
+-                )
+-                valid = td.get("_flowrl_valid", None)
+-                count = td.numel()
+-                if valid is not None:
+-                    a = a[valid]
+-                    count = metadata["valid_steps"] = len(a)
+-
+-                def column(key):
+-                    value = td[key]
+-                    return (value if valid is None else value[valid]).flatten()
+-
+-                if self.graph.audit == "full" and td.ndim in (1, 2) and td.numel():
+-                    # Bound the preview independently of the feature dimension.
+-                    vals = a.reshape(count, -1)[:16, :8].tolist()
+-                    indices = (range(len(vals)) if valid is None
+-                               else valid.flatten().nonzero()[:16, 0].tolist())
+-                    stamps = {
+-                        k: column(k)[:16].tolist()
+-                        for k in ("step_id", "episode_id", "env_id", "behavior_version", "replay_index")
+-                        if k in td
+-                    }
+-                    times = td.shape[1] if td.ndim == 2 else 1
+-                    def stamp(k, j):
+-                        value = stamps[k][j] if k in stamps else None
+-                        return value if value is not None and value >= 0 else None
+-
+-                    metadata["samples"] = []
+-                    for j, v in enumerate(vals):
+-                        pos = indices[j]
+-                        sample = dict(
+-                            env=stamp("env_id", j) if "env_id" in stamps else pos // times,
+-                            time=pos % times if td.ndim == 2 else call - 1,
+-                            step=stamp("step_id", j),
+-                            episode=stamp("episode_id", j),
+-                            behavior_version=stamp("behavior_version", j),
+-                            values=v,
+-                        )
+-                        if replay:
+-                            sample.update(sample_index=j // times, replay_index=stamp("replay_index", j))
+-                        metadata["samples"].append(sample)
++                if batch is None:
++                    batch = _batch_trace(
++                        td, call, full=self.graph.audit == "full",
++                        replay=self.graph.replay is not None and phase == "learn",
++                        inputs=node.kind == "RLInput",
++                    )
++                rows, meta, samples = batch
++                metadata.update(meta)
++                if rows is not None:
++                    a = a.flatten(0, td.ndim - 1).index_select(0, rows)
++                if samples:
++                    count = meta.get("valid_steps", td.numel())
++                    values = a.reshape(count, -1)[:16, :8].tolist()
++                    metadata["samples"] = [dict(s, values=v) for s, v in zip(samples, values)]
+                 if node.kind == "RLInput":
+                     field = {
+                         "vector": "observation",
+@@ -1330,10 +1312,11 @@ class CanvasLearner:
+                         key=field,
+                         position="before_reset" if field.startswith("next.") else "t",
+                     )
+-                    for k in ("step_id", "episode_id"):
+-                        if k in td:
+-                            metadata[k] = column(k)[:6].tolist()
+-            if not torch.isfinite(a).all():
++            if not a.numel():
++                raise ValueError(f"{node.id}.{port} 没有可检查的有效数据")
++            low, high = torch.aminmax(a)
++            stats = torch.stack((low, high, a.mean())).tolist()
++            if not all(map(math.isfinite, stats)):
+                 raise FloatingPointError(f"{node.id}.{port} 非有限值")
+             self.trace.append(
+                 dict(
+@@ -1348,15 +1331,28 @@ class CanvasLearner:
+                     dtype=str(x.dtype),
+                     device=str(x.device),
+                     grad=x.requires_grad,
+-                    min=a.min().item(),
+-                    max=a.max().item(),
+-                    mean=a.mean().item(),
++                    min=stats[0],
++                    max=stats[1],
++                    mean=stats[2],
+                     values=a.flatten()[:6].tolist(),
+                 )
+             )
+         return call
+ 
++    def _network_owner(self, node):
++        owner = self.network_owners.setdefault(id(node.inputs["network"]), node)
++        if owner is not node and any(
++            owner.params.get(k, False) != node.params.get(k, False)
++            for k in ("freeze", "train_on_update")
++        ):
++            raise ValueError(
++                f"{owner.id} 和 {node.id} 引用同一模型，冻结设置和 train_on_update 必须一致"
++            )
++        return owner
++
+     def model(self, n, x):
++        if n.kind == "RLNetwork":
++            n = self._network_owner(n)
+         if n.id not in self.nets:
+             p = n.params
+             kind = p.get("kind", "dense")
+@@ -1373,11 +1369,6 @@ class CanvasLearner:
+                     )
+                 return self.model(owner, x)
+             if n.kind == "RLNetwork":
+-                for other in self.names:
+-                    if other.inputs["network"] is n.inputs["network"]:
+-                        if other.params != n.params:
+-                            raise ValueError("同一模型不能设置两种冻结规则")
+-                        return self.nets[other.id]
+                 net = deepcopy(n.inputs["network"])
+                 if any(
+                     isinstance(layer, (nn.RNNBase, nn.MultiheadAttention))
+@@ -1386,7 +1377,6 @@ class CanvasLearner:
+                     raise ValueError(
+                         f"{n.id} RLCall 按样本合并批次，不能隐式处理时间轴。记忆请使用 RLGRU/RLLSTM"
+                     )
+-                self.names[n] = True
+             elif n.kind == "RLTarget":
+                 net = deepcopy(self.model(model_ref(n.inputs["model"]), x))
+                 frozen = True
+@@ -1430,7 +1420,7 @@ class CanvasLearner:
+             )
+         if self.discrete:
+             return Categorical(logits=raw)
+-        params = Split()(raw)
++        params = normal_params(raw)
+         # The collector has fixed bounds. TorchRL can refresh loc and scale
+         # without reading those CUDA bounds back to the host on every step.
+         # Never mutate a distribution held by a differentiable loss frame.
+@@ -1444,19 +1434,9 @@ class CanvasLearner:
+ 
+     def clip(self, n):
+         if n.id not in self.clips:
+-            keys = ["logits"] if self.discrete else ["loc", "scale"]
+-            actor = ProbabilisticActor(
+-                module=TensorDictModule(
+-                    nn.Identity() if self.discrete else Split(),
+-                    in_keys=["raw"],
+-                    out_keys=keys,
+-                ),
+-                in_keys=keys,
+-                out_keys=["action"],
+-                distribution_class=self.dist_cls,
+-                distribution_kwargs=self.kwargs,
+-                return_log_prob=True,
+-                log_prob_key="action_log_prob",
++            actor = make_actor(
++                nn.Identity() if self.discrete else normal_params,
++                ["raw"], self.dist_cls, self.kwargs,
+             )
+             value = ValueOperator(
+                 nn.Identity(), in_keys=["v"], out_keys=["state_value"]
+@@ -1570,15 +1550,13 @@ class CanvasLearner:
+             ):
+                 raise ValueError("RLReplay 缺少匹配的 GRU/LSTM 初态，请重新采集")
+             flat["replay_end"] = self._sequence_ends(data).reshape(-1, 1)
+-            # No duplicate destinations in a single write, including on CUDA.
+-            for part in flat.detach().split(p["capacity"], 0):
+-                buffer.extend(part)
+-            if not buffer.can_sample(size * length):
+-                raise ValueError(
+-                    f"RLReplay 没有连续 {length} 步的有效窗口，请减少 sequence 或增加采样步数"
+-                )
+-        else:
+-            buffer.extend(flat)
++        # No duplicate destinations in a single write, including on CUDA.
++        for part in flat.detach().split(p["capacity"], 0):
++            buffer.extend(part)
++        if length > 1 and not buffer.can_sample(size * length):
++            raise ValueError(
++                f"RLReplay 没有连续 {length} 步的有效窗口，请减少 sequence 或增加采样步数"
++            )
+         selected, info = buffer.sample(size * length, return_info=True)
+         slots = info["index"]
+         if isinstance(slots, tuple):
+@@ -1623,20 +1601,24 @@ class CanvasLearner:
+         if state.get("capacity", capacity) != capacity:
+             raise ValueError("checkpoint 回放容量不同")
+         if "slots" in state:
+-            valid = TensorDict(
+-                state["slots"], batch_size=[state["size"]], device=self.cfg.device
+-            )
+-            writer = state["writer"]
++            slots, size, writer = state["slots"], state["size"], state["writer"]
+         else:
+-            length = state["_storage"]["_len"]
+-            valid = TensorDict(
+-                {k: v[:length] for k, v in state["_storage"]["_storage"].items()},
+-                batch_size=[length],
+-                device=self.cfg.device,
+-            ).unflatten_keys(".")
+-            writer = state["_writer"]
+-        if self.graph.replay.params.get("sequence", 1) > 1 and "replay_end" not in valid:
+-            raise ValueError("checkpoint 缺少 RLReplay 序列边界，请重新采集或切回单步")
++            size, writer = state["_storage"]["_len"], state["_writer"]
++            slots = {k: v[:size] for k, v in state["_storage"]["_storage"].items()}
++        cursor = writer.get("_cursor")
++        if (
++            type(size) is not int or not 0 < size <= capacity
++            or type(cursor) is not int or not 0 <= cursor < capacity
++            or (size < capacity and cursor != size)
++        ):
++            raise ValueError("checkpoint 回放槽位或写指针无效")
++        valid = TensorDict(slots, batch_size=[size], device=self.cfg.device)
++        if "slots" not in state:
++            valid = valid.unflatten_keys(".")
++        if self.graph.replay.params.get("sequence", 1) > 1:
++            end = valid.get("replay_end", None)
++            if end is None or end.shape != (size, 1) or end.dtype != torch.bool:
++                raise ValueError("checkpoint 的 RLReplay 序列边界无效，请重新采集或切回单步")
+         buffer.extend(self._replay_fields(valid))
+         buffer.writer.load_state_dict(writer)
+ 
+@@ -1731,7 +1713,9 @@ class CanvasLearner:
+     def update(self, data, _):
+         if data.ndim != 2:
+             raise ValueError("请使用 [环境,时间] 批")
+-        data = checkpoint.prepare_padding(data, self.graph)
++        # Only offline_inputs can supply this marker. It rejects it on disk.
++        if "_flowrl_valid" not in data:
++            data = checkpoint.prepare_padding(data, self.graph)
+         valid = data.get("_flowrl_valid", None)
+ 
+         if self.buffer is not None:
+@@ -1853,7 +1837,8 @@ class CanvasLearner:
+         opt = self.optimizers[op.id]
+         self.invocation += 1
+         selected = [p for group in opt.param_groups for p in group["params"]]
+-        if len(set(selected)) != len(selected):
++        chosen = set(selected)
++        if len(chosen) != len(selected):
+             raise ValueError(f"{op.id} 同一步参数重复选择")
+         detailed = (
+             self.graph.inspect
+@@ -1862,40 +1847,38 @@ class CanvasLearner:
+         )
+         if self.graph.audit == "full" and not detailed:
+             self.dropped += 1
+-        chosen = set(selected)
+-        before = {
+-            p: p.detach().clone() if detailed else None
+-            for m in self.nets.values()
+-            for p in m.parameters()
++        flags = {} if self.graph.forward else {
++            p: p.requires_grad for m in self.nets.values() for p in m.parameters()
+         }
+-        if not self.graph.forward:
+-            for p in before:
+-                p.grad = None
+-            opt.zero_grad(set_to_none=True)
++        before = {p: p.detach().clone() for p in flags} if detailed else {}
+         order = ["zero_grad"]
+-        flags = {p: p.requires_grad for p in before}
+         try:
+             if not self.graph.forward:
+-                for p in before:
++                opt.zero_grad(set_to_none=True)
++                for p in flags:
++                    if p not in chosen:
++                        p.grad = None
+                     p.requires_grad_(p in chosen)
+             frame = Frame(self, data, "learn")
+             if detailed and not self.graph.forward:
+                 frame.edge_views = _EdgeViews()
+             with torch.set_grad_enabled(not self.graph.forward):
+                 loss = frame.get(op.inputs["loss"], op, "loss")
+-            if loss.numel() != 1 or not torch.isfinite(loss):
++            if loss.numel() != 1 or loss.is_complex() or not math.isfinite(loss_value := loss.item()):
+                 raise ValueError(f"{op.id}.loss 需要有限标量")
+             self.loss_device = loss.device
+             if not self.graph.forward and not loss.requires_grad:
+                 raise ValueError(f"{op.id}.loss 到所选参数没有梯度路径")
+             paths = {}
+             parts = frame.parts or {repr(op.inputs["loss"]): loss}
++            # A custom objective can be a view of a parameter that step() mutates.
++            terms = {k: loss_value if v is loss else v.item() for k, v in parts.items()}
+             components = [
+                 dict(
+                     c,
+                     final=c["group"] == op.inputs["loss"].node.id,
+-                    raw=parts[c["label"]].item(),
+-                    contribution=parts[c["label"]].item() * c["weight"],
++                    raw=terms[c["label"]],
++                    contribution=terms[c["label"]] * c["weight"],
+                 )
+                 for c in frame.components
+             ]
+@@ -1906,11 +1889,11 @@ class CanvasLearner:
+                     version=self.version,
+                     order=["forward"],
+                     ratio_error=frame.ratio_error,
+-                    loss=loss.item(),
++                    loss=loss_value,
+                     norm=None,
+                     clip=None,
+                     paths={},
+-                    terms={k: v.item() for k, v in parts.items()},
++                    terms=terms,
+                     components=components,
+                     delta={},
+                     real_steps=self.real_steps,
+@@ -1954,17 +1937,17 @@ class CanvasLearner:
+             total = nn.utils.clip_grad_norm_(selected, limit, error_if_nonfinite=True)
+             order.append("clip")
+             version_before = self.version
++            reported = loss.clone() if self.graph.inspect and self.graph.audit != "off" else loss
+             if not self.graph.backward:
+                 opt.step()
+                 order.append("step")
+                 self.version += 1
+-            changes = {
+-                k: norm(p - before[p] for p in m.parameters()) if detailed else None
+-                for k, m in self.nets.items()
+-            }
++            delta = {p: p.detach() - saved for p, saved in before.items()}
++            changes = {}
+             status = {}
+             for k, m in self.nets.items():
+                 ps = list(m.parameters())
++                changes[k] = norm(delta[p] for p in ps) if detailed else None
+                 state = (
+                     "冻结"
+                     if not any(flags[p] for p in ps)
+@@ -1989,7 +1972,7 @@ class CanvasLearner:
+                             before=before[p],
+                             raw=pre.get(p),
+                             clipped=p.grad,
+-                            delta=p.detach() - before[p],
++                            delta=delta[p],
+                             paths={label: g.get(p) for label, g in gradients.items()},
+                         )
+                 suffix = f"-call{self.invocation}" if self.graph.backward else ""
+@@ -1999,11 +1982,14 @@ class CanvasLearner:
+                 )
+                 torch.save(audit, file)
+                 self.audit_bytes += file.stat().st_size
+-            self.record(op, {"loss": loss}, "update", version_before=version_before)
++            self.record(op, {"loss": reported}, "update", version_before=version_before)
+             edge_gradients = []
+-            for src, dst, value, meta in frame.edge_views or ():
+-                g = norm([value.grad]) if value.requires_grad else None
+-                state = ("无需梯度" if not value.requires_grad else "无路径" if g is None
++            edges = frame.edge_views or ()
++            magnitudes = [edge.grad.detach().float().norm() for _, _, edge, _ in edges if edge.grad is not None]
++            values = iter(torch.stack(magnitudes).tolist() if magnitudes else ())
++            for src, dst, edge, meta in edges:
++                g = next(values) if edge.grad is not None else None
++                state = ("无需梯度" if not edge.requires_grad else "无路径" if g is None
+                          else "零梯度" if g == 0 else "已求导")
+                 edge_gradients.append(dict(source=src, target=dst, norm=g, state=state, **meta))
+             return dict(
+@@ -2016,7 +2002,7 @@ class CanvasLearner:
+                 id=op.id,
+                 version=self.version,
+                 order=order,
+-                loss=loss.item(),
++                loss=loss_value,
+                 norm=total.item(),
+                 clip=limit,
+                 clipped=norm(p.grad for p in selected),
+@@ -2026,7 +2012,7 @@ class CanvasLearner:
+                 invocation=self.invocation,
+                 learning_rates=[group["lr"] for group in opt.param_groups],
+                 delta=changes,
+-                terms={k: v.item() for k, v in parts.items()},
++                terms=terms,
+                 action_grad=norm(a.grad for a in frame.actions),
+                 real_steps=self.real_steps,
+                 parameters=len(selected),
+diff --git a/flowrl/checkpoint.py b/flowrl/checkpoint.py
+index a0c10ae..f27ac2e 100644
+--- a/flowrl/checkpoint.py
++++ b/flowrl/checkpoint.py
+@@ -246,9 +246,78 @@ def rng_state():
+     )
+ 
+ 
++def _check_finite(name, t):
++    if (t.is_floating_point() or t.is_complex()) and not torch.isfinite(t).all():
++        raise ValueError(f"checkpoint {name} 包含非有限值")
++
++
++def compatible_weights(name, net, saved):
++    expected = net.state_dict()
++    if not isinstance(saved, dict) or expected.keys() != saved.keys():
++        return False
++    for k, t in saved.items():
++        if not torch.is_tensor(t) or t.shape != expected[k].shape or t.dtype != expected[k].dtype:
++            return False
++        _check_finite(f"{name}.{k}", t)
++    return True
++
++
++def check_torch_rng(cpu, cuda, device):
++    """Validate encodings with private generators, leaving the live RNGs untouched."""
++    try:
++        torch.Generator().set_state(cpu)
++        if device.startswith("cuda") and cuda is not None:
++            torch.Generator(device=device).set_state(cuda)
++    except (RuntimeError, TypeError) as exc:
++        raise ValueError("checkpoint RNG 状态无效") from exc
++
++
++def check_optimizer(name, opt, saved, *, override_lr=False):
++    """Check saved IDs against live parameters before loading any network."""
++    if not isinstance(saved, dict) or not isinstance(saved.get("state"), dict):
++        raise ValueError(f"{name} 优化器状态缺失")
++    groups = opt.state_dict()["param_groups"]
++    sources = saved.get("param_groups")
++    if not isinstance(sources, list) or len(groups) != len(sources):
++        raise ValueError(f"{name} 优化器参数组数量不匹配")
++    params = {}
++    for live, expected, source in zip(opt.param_groups, groups, sources):
++        if not isinstance(source, dict):
++            raise ValueError(f"{name} 优化器参数组格式无效")
++        for key, value in expected.items():
++            if key == "lr" and override_lr:
++                continue
++            if value != source.get(key):
++                label = "参数数量或顺序" if key == "params" else key
++                raise ValueError(f"{name} 优化器 {label} 不匹配")
++        params.update(zip(expected["params"], live["params"]))
++    for idx, state in saved["state"].items():
++        if idx not in params or not isinstance(state, dict):
++            raise ValueError(f"{name} 优化器参数 {idx} 无效")
++        # Adam initializes lazily. An untouched parameter has no entry, but a
++        # populated one needs both moments and an integral update count.
++        if isinstance(opt, torch.optim.Adam):
++            step = state.get("step")
++            if torch.is_tensor(step) and step.ndim == 0:
++                step = step.item()
++            if type(step) not in (int, float) or step < 0 or not float(step).is_integer():
++                raise ValueError(f"{name} 优化器步数无效")
++            if not {"exp_avg", "exp_avg_sq"} <= state.keys():
++                raise ValueError(f"{name} 优化器缺少 Adam 动量")
++        p = params[idx]
++        for key, t in state.items():
++            if key == "step":
++                continue
++            if not torch.is_tensor(t) or t.shape != p.shape or t.dtype != p.dtype:
++                raise ValueError(f"{name} 优化器 {key} 张量形状或类型不匹配")
++            _check_finite(f"{name} 优化器 {idx}.{key}", t)
++            if key == "exp_avg_sq" and (t < 0).any():
++                raise ValueError(f"{name} 优化器二阶矩不能为负")
++
++
+ def restore(learner, path, train, comparison):
+     ck = torch.load(Path(path).expanduser(), map_location="cpu", weights_only=True)
+-    if ck.get("format") != "canvas1":
++    if not isinstance(ck, dict) or ck.get("format") != "canvas1":
+         raise ValueError("无效 checkpoint，请选择显式图权重")
+     mode = learner.graph.restore_mode
+     transferring = mode in ("transfer", "transfer_preview") and not comparison
+@@ -265,31 +334,21 @@ def restore(learner, path, train, comparison):
+             or "observation_fn" in learner.spec["settings"]
+         ):
+             raise ValueError(warnings[0])
+-    fields = (
+-        ("input",)
+-        if comparison
+-        else (("input", "policy") if not train else tuple(learner.semantics))
+-    )
+-    diff = (
+-        [
+-            s
+-            for k in fields
+-            for s in differences((metadata or {}).get(k), learner.semantics[k], k)
+-        ]
+-        if metadata
+-        else []
+-    )
++    diff = []
++    if metadata is not None:
++        if not isinstance(metadata, dict):
++            raise ValueError("checkpoint 语义格式无效")
++        fields = ("input",) if comparison else ("input", "policy")
++        for key in learner.semantics if train and not comparison else fields:
++            diff.extend(differences(metadata.get(key), learner.semantics[key], key))
+     compatible = []
++    if not isinstance(ck.get("modules"), dict):
++        raise ValueError("checkpoint 缺少模块权重")
+     for key, net in learner.nets.items():
+-        stored = ck["modules"].get(key, {})
+-        actual = net.state_dict()
+-        if actual.keys() != stored.keys() or any(
+-            a.shape != stored[k].shape or a.dtype != stored[k].dtype
+-            for k, a in actual.items()
+-        ):
+-            diff.append(f"模块 {key} 缺失或形状、类型不匹配")
+-        else:
++        if compatible_weights(key, net, ck["modules"].get(key)):
+             compatible.append(key)
++        else:
++            diff.append(f"模块 {key} 缺失或形状、类型不匹配")
+     if set(ck["modules"]) - set(learner.nets):
+         diff.append("checkpoint 中存在未连接的模块")
+     learner.restoration = dict(
+@@ -313,78 +372,37 @@ def restore(learner, path, train, comparison):
+         raise ValueError(
+             "checkpoint 语义不匹配，请还原设置或预览迁移。" + "；".join(diff[:8])
+         )
++    if not transferring and any(
++        type(ck.get(k)) is not int or ck[k] < 0 for k in ("version", "update")
++    ):
++        raise ValueError("checkpoint 更新版本无效")
+     continuing = train and not transferring
+-    same = learner.schedule() == ck["schedule"]
+     if continuing:
++        same = learner.schedule() == ck["schedule"]
+         if not same and (
+             not comparison or any(v["state"] for v in ck["optim"].values())
+         ):
+             raise ValueError("checkpoint 优化器参数组或调度不匹配")
+-        if not isinstance(ck["version"], int) or ck["version"] < 0 or ck["update"] < 0:
+-            raise ValueError("checkpoint 更新版本无效")
+         if same:
++            if learner.optimizers.keys() != ck["optim"].keys():
++                raise ValueError("checkpoint 优化器集合不匹配")
+             for k, o in learner.optimizers.items():
+-                saved = ck["optim"][k]
+-
+-                def lengths(groups):
+-                    return [len(g["params"]) for g in groups]
+-
+-                if lengths(o.param_groups) != lengths(saved["param_groups"]):
+-                    raise ValueError(f"{k} 优化器参数数量不匹配")
+-                for expected, source in zip(
+-                    o.state_dict()["param_groups"], saved["param_groups"]
+-                ):
+-                    if expected["params"] != source["params"]:
+-                        raise ValueError(f"{k} 优化器参数顺序不匹配")
+-                    for key in (
+-                        "lr",
+-                        "betas",
+-                        "eps",
+-                        "weight_decay",
+-                        "amsgrad",
+-                        "momentum",
+-                        "nesterov",
+-                        "maximize",
+-                    ):
+-                        if expected.get(key) != source.get(key):
+-                            raise ValueError(f"{k} 优化器 {key} 不匹配")
+-                for group, source in zip(o.param_groups, saved["param_groups"]):
+-                    for param, idx in zip(group["params"], source["params"]):
+-                        if any(
+-                            t.ndim and t.shape != param.shape
+-                            for t in saved["state"].get(idx, {}).values()
+-                            if torch.is_tensor(t)
+-                        ):
+-                            raise ValueError(f"{k} 优化器张量形状不匹配")
+-        if ck["replay"] is not None and (
+-            learner.buffer is None
+-            or ck["replay"]["capacity"] != learner.graph.replay.params["capacity"]
+-        ):
+-            raise ValueError("checkpoint 回放容量不匹配")
+-        replay = ck.get("replay")
++                check_optimizer(k, o, ck["optim"][k])
++        replay = ck["replay"]
+         if replay is not None:
+-            count = replay["size"]
+-            cursor = int(replay["writer"]["_cursor"])
+-            if (
+-                not 0 < count <= replay["capacity"]
+-                or not 0 <= cursor < replay["capacity"]
+-                or (count < replay["capacity"] and cursor != count)
+-            ):
+-                raise ValueError("checkpoint 回放槽位或写指针无效")
+-            TensorDict(replay["slots"], batch_size=[count])
+-        # Validate RNG encodings with private generators before changing live state.
+-        torch.Generator().set_state(ck["rng"])
+-        if learner.cfg.device.startswith("cuda"):
+-            if ck["cuda"] is None and not comparison:
+-                raise ValueError("checkpoint 缺少 CUDA RNG，不能精确续训")
+-            if ck["cuda"] is not None:
+-                torch.Generator(device=learner.cfg.device).set_state(ck["cuda"])
++            if learner.buffer is None:
++                raise ValueError("checkpoint 回放容量不匹配")
++            # Decode once, before committing any weights or optimizer state.
++            restored = learner._new_replay()
++            learner.load_replay(replay, into=restored)
++        if learner.cfg.device.startswith("cuda") and ck["cuda"] is None and not comparison:
++            raise ValueError("checkpoint 缺少 CUDA RNG，不能精确续训")
++        check_torch_rng(ck["rng"], ck["cuda"], learner.cfg.device)
+         if "python" in ck:
+             random.Random().setstate(ck["python"])
+             algo, keys, *rest = ck["numpy"]
+-            np.random.RandomState(0).set_state(
+-                (algo, keys.numpy().astype("uint32"), *rest)
+-            )
++            numpy_state = (algo, keys.numpy().astype("uint32"), *rest)
++            np.random.RandomState(0).set_state(numpy_state)
+     for k in compatible:
+         learner.nets[k].load_state_dict(ck["modules"][k])
+     if transferring:
+@@ -394,15 +412,14 @@ def restore(learner, path, train, comparison):
+         if same:
+             for k, o in learner.optimizers.items():
+                 o.load_state_dict(ck["optim"][k])
+-        if ck["replay"] is not None:
+-            learner.load_replay(ck["replay"])
++        if replay is not None:
++            learner.buffer = restored
+         torch.set_rng_state(ck["rng"])
+         if ck["cuda"] is not None and learner.cfg.device.startswith("cuda"):
+             torch.cuda.set_rng_state(ck["cuda"], learner.cfg.device)
+         if "python" in ck:
+             random.setstate(ck["python"])
+-            algo, keys, *rest = ck["numpy"]
+-            np.random.set_state((algo, keys.numpy().astype("uint32"), *rest))
++            np.random.set_state(numpy_state)
+     return ck["update"]
+ 
+ 
+diff --git a/flowrl/config.py b/flowrl/config.py
+index 04303c6..b567b35 100644
+--- a/flowrl/config.py
++++ b/flowrl/config.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ 
+ import math
+-from dataclasses import asdict, dataclass
++from dataclasses import dataclass
+ from pathlib import Path
+ 
+ 
+@@ -65,7 +65,7 @@ class Config:
+         return self.backend == "gym" and self.env_id.startswith("ALE/")
+ 
+     def validate(self, *, offline=False):
+-        for k, default in asdict(Config()).items():
++        for k, default in vars(Config()).items():
+             val = getattr(self, k)
+             if isinstance(default, float):
+                 if type(val) not in (float, int) or not math.isfinite(val):
+diff --git a/flowrl/models.py b/flowrl/models.py
+index 936983b..6829b4e 100644
+--- a/flowrl/models.py
++++ b/flowrl/models.py
+@@ -7,13 +7,56 @@ import torch
+ from torch import nn
+ from torch.distributions import Categorical
+ from tensordict.nn import TensorDictModule
++from torchrl.data import Binary, OneHot
+ from torchrl.modules import ProbabilisticActor, TanhNormal, ValueOperator
+ from torchrl.objectives import ClipPPOLoss
+ 
+ 
+ def encoder_input(image):
+     """Raw byte cameras need scaling. A float transform has already set the range."""
+-    return image.float() / 255.0 if image.dtype == torch.uint8 else image.float()
++    pixels = image.float()
++    return pixels.div_(255.0) if image.dtype == torch.uint8 else pixels
++
++
++def action_distribution(spec, device, *, dtype=None):
++    """Resolve the same action space for standalone and canvas policies."""
++    if spec.domain == "discrete":
++        n = getattr(spec.space, "n", None)
++        if isinstance(spec, (Binary, OneHot)) or len(spec.shape) > 1 or not isinstance(n, int) or n < 1:
++            raise ValueError("Only scalar Discrete actions are supported")
++        return n, Categorical, {}
++    if not 1 <= len(spec.shape) <= 2 or not all(spec.shape):
++        raise ValueError("Only 1D Box actions supported. Flatten via task wrapper.")
++    if not hasattr(spec, "low") or not hasattr(spec, "high"):
++        raise ValueError("Expected a bounded Box action space. Supply an action transform.")
++    n = spec.shape[-1]
++    lo, hi = (
++        v.reshape(-1, n).to(device=device, dtype=dtype) for v in (spec.low, spec.high)
++    )
++    if not (
++        torch.isfinite(lo) & torch.isfinite(hi) & (hi > lo)
++        & (lo == lo[0]) & (hi == hi[0])
++    ).all():
++        raise ValueError("Expected finite uniform per-env Box bounds. Supply an action transform.")
++    return n, TanhNormal, dict(low=lo[0], high=hi[0], event_dims=1)
++
++
++def normal_params(raw):
++    loc, scale = raw.chunk(2, -1)
++    return loc, nn.functional.softplus(scale) + 1e-4
++
++
++def make_actor(module, inputs, dist, kwargs, *extra_outputs):
++    keys = ["logits"] if dist is Categorical else ["loc", "scale"]
++    return ProbabilisticActor(
++        module=TensorDictModule(module, in_keys=inputs, out_keys=[*keys, *extra_outputs]),
++        in_keys=keys,
++        out_keys=["action"],
++        distribution_class=dist,
++        distribution_kwargs=kwargs,
++        return_log_prob=True,
++        log_prob_key="action_log_prob",
++    )
+ 
+ 
+ def mlp(inputs, hidden, outputs):
+@@ -181,8 +224,7 @@ class PolicyHead(nn.Module):
+         out = out.reshape(*x.shape[:-1], self.width)
+         if self.discrete:
+             return out, carry
+-        loc, raw = out.chunk(2, -1)
+-        return loc, nn.functional.softplus(raw) + 1e-4, carry
++        return (*normal_params(out), carry)
+ 
+ 
+ class CriticHead(nn.Module):
+@@ -218,37 +260,10 @@ class Learner:
+         prediction=None,
+     ):
+         self.cfg = cfg
+-        self.discrete = action_spec.domain == "discrete"
+-        if self.discrete:
+-            self.n = action_spec.space.n
+-            if len(action_spec.shape) > 1 or not isinstance(self.n, int):
+-                raise ValueError("Only scalar Discrete actions are supported")
+-            keys = ["logits"]
+-            dist = Categorical
+-            kwargs = {}
+-        else:
+-            self.n = action_spec.shape[-1]
+-            if len(action_spec.shape) > 2:
+-                raise ValueError(
+-                    "Only 1D Box actions supported. Flatten via task wrapper."
+-                )
+-            lo, hi = [
+-                v.reshape(-1, self.n).to(device=cfg.device, dtype=torch.float32)
+-                for v in (action_spec.low, action_spec.high)
+-            ]
+-            if not (
+-                torch.isfinite(lo).all()
+-                and torch.isfinite(hi).all()
+-                and (hi > lo).all()
+-                and (lo == lo[0]).all()
+-                and (hi == hi[0]).all()
+-            ):
+-                raise ValueError(
+-                    "Expected finite uniform per-env Box bounds. Supply an action transform."
+-                )
+-            keys = ["loc", "scale"]
+-            dist = TanhNormal
+-            kwargs = dict(low=lo[0], high=hi[0], event_dims=1)
++        self.n, dist, kwargs = action_distribution(
++            action_spec, cfg.device, dtype=torch.float32
++        )
++        self.discrete = dist is Categorical
+         self.head = PolicyHead(
+             cfg,
+             actor_dim,
+@@ -262,16 +277,8 @@ class Learner:
+         self.inputs = ["features", "memory", "is_init"] + (
+             ["pixels"] if channels else []
+         )
+-        self.actor = ProbabilisticActor(
+-            module=TensorDictModule(
+-                self.head, in_keys=self.inputs, out_keys=keys + ["memory_out"]
+-            ),
+-            in_keys=keys,
+-            out_keys=["action"],
+-            distribution_class=dist,
+-            distribution_kwargs=kwargs,
+-            return_log_prob=True,
+-            log_prob_key="action_log_prob",
++        self.actor = make_actor(
++            self.head, self.inputs, dist, kwargs, "memory_out"
+         ).to(cfg.device)
+         if cfg.shared_visual:
+             critic_dim = self.head.feature_dim
+@@ -535,7 +542,11 @@ class Learner:
+                 )
+             if not total.requires_grad or not torch.isfinite(total):
+                 raise FloatingPointError("Loss is not differentiable or is not finite")
+-            inspect = self.cfg.inspect_updates and epoch == self.cfg.epochs - 1
++            last = epoch == self.cfg.epochs - 1
++            if last and loss_fn is not None:
++                # The callback may return a view into a parameter mutated by Adam.
++                custom_value = custom.item()
++            inspect = self.cfg.inspect_updates and last
+             if inspect:
+                 groups, paths = self.inspect_paths(losses)
+                 before = {p: p.detach().clone() for p in self.params}
+@@ -587,5 +598,5 @@ class Learner:
+             if self.head.cell is not None:
+                 stats["sequence"] = self.sequence
+         if loss_fn is not None:
+-            stats["custom_loss"] = custom.detach().item()
++            stats["custom_loss"] = custom_value
+         return stats
+diff --git a/flowrl/rewards.py b/flowrl/rewards.py
+index 4cd24dd..259fe07 100644
+--- a/flowrl/rewards.py
++++ b/flowrl/rewards.py
+@@ -17,20 +17,20 @@ class WeightedReward:
+     formula: Callable | None = None
+ 
+     def __call__(self, ctx, *, terms=None):
+-        before, after = ctx["observation"], ctx["next_observation"]
++        after = ctx["next_observation"]
+         if not 0 <= self.index < after.size(-1):
+             raise ValueError(
+                 f"观测 index {self.index} 越界，可用 0..{after.size(-1) - 1}，请检查测量区域"
+             )
+         i = slice(self.index, self.index + 1)
+-        x, y = before[:, i], after[:, i]
+-        value = {
+-            "next": y,
+-            "delta": y - x,
+-            "abs_delta": (y - x).abs(),
+-            "square_error": (y - ctx["target"]).square(),
+-        }.get(self.operation)
+-        if value is None:
++        value = after[:, i]
++        if self.operation in ("delta", "abs_delta"):
++            value = value - ctx["observation"][:, i]
++            if self.operation == "abs_delta":
++                value = value.abs()
++        elif self.operation == "square_error":
++            value = (value - ctx["target"]).square()
++        elif self.operation != "next":
+             raise ValueError("请选择有效的奖励运算")
+         base = ctx["reward"]
+         parts = {
+@@ -55,11 +55,12 @@ class WeightedReward:
+                 raise ValueError(
+                     f"{name} 需要 {base.device} 上的有限浮点张量 {list(base.shape)}"
+                 )
+-            contribution = raw.float() * weight
++            raw = raw.float()
++            contribution = raw * weight
+             reward += contribution
+             if terms is not None:
+                 terms[name] = torch.cat(
+-                    (raw.float(), torch.full_like(base, weight), contribution), -1
++                    (raw, torch.full_like(base, weight), contribution), -1
+                 )
+         return reward
+ 
+diff --git a/flowrl/rollout.py b/flowrl/rollout.py
+index 6d46609..579fe8f 100644
+--- a/flowrl/rollout.py
++++ b/flowrl/rollout.py
+@@ -172,14 +172,12 @@ def read(td, key, cfg, image=False):
+             if val.shape[-1] not in (1, 3, 4):
+                 raise ValueError(f"{key}: missing channel dimension")
+             val = val.movedim(-1, -3)
+-        return val.reshape(cfg.num_envs, *val.shape[-3:]).to(cfg.device).clone()
++        return val.reshape(cfg.num_envs, *val.shape[-3:]).to(cfg.device, copy=True)
+     if val.ndim > td.ndim + 1:
+         raise ValueError(
+             f"{key}: expected vector, got {tuple(val.shape)}. Use image_key or define a transform."
+         )
+-    return (
+-        val.reshape(cfg.num_envs, -1).to(device=cfg.device, dtype=torch.float32).clone()
+-    )
++    return val.reshape(cfg.num_envs, -1).to(cfg.device, torch.float32, copy=True)
+ 
+ 
+ def scores(
+@@ -298,7 +296,7 @@ class Sampler:
+         self.memory = torch.zeros(
+             self.B, c.hidden if c.model == "gru" else 1, device=c.device
+         )
+-        self.goal = self.source.get(self.age.double()).float()
++        self.goal = self.source.get(self.elapsed).float()
+         self.goal_info = dict(
+             self.source.last if c.source == "csv" else self.source.info
+         )
+@@ -340,8 +338,9 @@ class Sampler:
+         canvas = hasattr(learner, "graph")
+         if canvas:
+             env_id = torch.arange(self.B, device=c.device).view(self.B, 1)
+-        if canvas and self.memory.shape[-1] != max(learner.graph.width, 1):
+-            self.memory = self.memory.new_zeros(self.B, max(learner.graph.width, 1))
++            width = max(learner.graph.width, 1)
++            if self.memory.shape[-1] != width:
++                self.memory = self.memory.new_zeros(self.B, width)
+         # ParallelEnv forwards *any* missing attribute to the children; even
+         # probing the optional window hooks can crash all Gym workers.
+         local = not isinstance(self.env, ParallelEnv)
+@@ -364,18 +363,16 @@ class Sampler:
+                     features=self.bind(self.obs, self.goal),
+                     memory=self.memory,
+                     is_init=self.age == 0,
+-                    critic_features=self.bind(self.critic, self.goal),
++                    critic_features=self.critic if canvas else self.bind(self.critic, self.goal),
+                     observation=self.obs,
+                     goal=self.goal,
+                     step_id=self.age,
+                     episode_id=self.episode,
++                    time_s=self.elapsed,
+                 ),
+                 batch_size=[self.B],
+                 device=c.device,
+             )
+-            td["time_s"] = (
+-                self.elapsed if self.realtime else self.age.double() * self.dt
+-            )
+             if c.source == "csv":
+                 td["reference_s"] = self.goal_info["sample_s"]
+                 td["past_end"] = self.goal_info["past_end"]
+@@ -398,7 +395,6 @@ class Sampler:
+                 ExplorationType.DETERMINISTIC if evaluation else ExplorationType.RANDOM
+             ):
+                 if canvas:
+-                    td["critic_features"] = self.critic
+                     td["boundary"] = torch.full_like(
+                         td["is_init"], logical_start and index == 0
+                     )
+@@ -425,7 +421,7 @@ class Sampler:
+             def flag(key):
+                 v = end.get(key, None)
+                 return (
+-                    v.reshape(self.B, 1).bool().clone()
++                    v.reshape(self.B, 1).to(torch.bool, copy=True)
+                     if v is not None
+                     else torch.zeros_like(self.age, dtype=torch.bool)
+                 )
+@@ -446,7 +442,7 @@ class Sampler:
+                 self.reward_fn is not None
+                 or (c.weight > 0 and c.reward_mode != "metric"),
+             )
+-            base = end["reward"].float().reshape(self.B, 1).clone()
++            base = end["reward"].reshape(self.B, 1).to(torch.float32, copy=True)
+             terms = {}
+             end_image = (
+                 read(end, c.image_key, c, True)
+@@ -477,17 +473,20 @@ class Sampler:
+             if not torch.isfinite(reward).all():
+                 raise FloatingPointError("Non-finite reward")
+             event = getattr(self.env, "last_transition", None) if local else None
++            age = self.age + 1
++            next_age = age.masked_fill(done, 0)
+             if self.realtime:
+                 dt = event["elapsed_s"]
+                 if not (0 < dt < float("inf") and 0 < self.dt < float("inf")):
+                     raise ValueError("实际控制时间和参考周期必须是有限正数（秒）")
+-                td["elapsed_ratio"] = torch.full_like(base, dt / self.dt)
++                ratio = dt / self.dt
++                td["elapsed_ratio"] = torch.full_like(base, ratio)
+                 end_time = self.elapsed + dt
+                 self.elapsed = end_time.masked_fill(done, 0)
+-                td["discount"] = torch.full_like(base, c.gamma ** (dt / self.dt))
+-                td["trace_lambda"] = torch.full_like(
+-                    base, c.gae_lambda ** (dt / self.dt)
+-                )
++                td["discount"] = torch.full_like(base, c.gamma**ratio)
++                td["trace_lambda"] = torch.full_like(base, c.gae_lambda**ratio)
++            else:
++                self.elapsed = next_age.double() * self.dt
+             if event:
+                 self.transitions.append(
+                     dict(
+@@ -508,10 +507,7 @@ class Sampler:
+                         time_s=td["time_s"].item(),
+                     )
+                 )
+-            next_age = (self.age + 1).masked_fill(done, 0)
+-            goal = self.source.get(
+-                self.elapsed if self.realtime else next_age.double() * self.dt
+-            ).float()
++            goal = self.source.get(self.elapsed).float()
+             if c.source == "csv":
+                 self.goal_info = dict(self.source.last)
+             elif c.source == "udp":
+@@ -519,33 +515,25 @@ class Sampler:
+             # A time-limit transition belongs to the previous episode. Its value cannot use a reset goal.
+             if c.source == "csv" and trunc.any():
+                 terminal_goal = self.source.get(
+-                    end_time if self.realtime else (self.age + 1).double() * self.dt
++                    end_time if self.realtime else age.double() * self.dt
+                 ).float()
+             else:
+                 terminal_goal = self.goal
+             bootstrap_goal = torch.where(done, terminal_goal, goal)
+-            boot_input = self.bind(next_critic.masked_fill(term, 0), bootstrap_goal)
+-            state = ()
+-            if c.shared_visual:
+-                # Bootstrap a time limit on the terminal frame and the live carry,
+-                # before the next episode gets its own zero memory.
+-                state = (td["memory_out"], torch.zeros_like(done), end_image)
++            critic = next_critic.masked_fill(term, 0)
++            # Timeouts bootstrap on the terminal frame with the pre-reset memory.
+             if canvas:
+-                # Timeouts bootstrap before the episode reset, using the live state.
+                 td["next_boundary"] = (
+                     ~done
+                     if logical_end and index + 1 == count
+                     else torch.zeros_like(done)
+                 )
+                 boot = learner.bootstrap(
+-                    td,
+-                    next_obs.masked_fill(term, 0),
+-                    next_critic.masked_fill(term, 0),
+-                    end_image,
+-                    bootstrap_goal,
+-                ).masked_fill(term, 0.0)
++                    td, next_obs.masked_fill(term, 0), critic, end_image, bootstrap_goal
++                )
+             else:
+-                boot = learner.value.module(boot_input, *state).masked_fill(term, 0.0)
++                state = (td["memory_out"], torch.zeros_like(done), end_image) if c.shared_visual else ()
++                boot = learner.value.module(self.bind(critic, bootstrap_goal), *state)
+             td["next"] = TensorDict(
+                 dict(
+                     observation=next_obs,
+@@ -553,7 +541,7 @@ class Sampler:
+                     done=done,
+                     truncated=trunc,
+                     reward=reward,
+-                    state_value=boot,
++                    state_value=boot.masked_fill(term, 0.0),
+                     goal=bootstrap_goal,
+                 ),
+                 [self.B],
+diff --git a/flowrl/runner.py b/flowrl/runner.py
+index 2b5a15b..cc8b4b6 100644
+--- a/flowrl/runner.py
++++ b/flowrl/runner.py
+@@ -22,6 +22,7 @@ import numpy as np
+ import torch
+ 
+ from .config import Config
++from .checkpoint import check_optimizer, check_torch_rng, compatible_weights, window_fields
+ from .hardware import check_device, cuda_image_precision, verify_placement
+ from .models import FeaturePrediction, Learner, encoder_input
+ from .rewards import breakdown
+@@ -111,13 +112,13 @@ def snapshot(path, learner, config, update, observation_id=None):
+ def restore(path, learner, cfg, train, observation_id=None):
+     # Restore parameters into modules built from code, never deserialize a model object.
+     ck = torch.load(Path(path).expanduser(), map_location="cpu", weights_only=True)
+-    if ck["format"] != 1:
++    if not isinstance(ck, dict) or ck.get("format") != 1:
+         raise ValueError("Unsupported FlowRL checkpoint format")
++    if type(ck.get("update")) is not int or ck["update"] < 0:
++        raise ValueError("checkpoint 更新版本无效")
+     if ck.get("observation_fn") != observation_id:
+         raise ValueError("checkpoint 的 observation_fn 不匹配，请还原观测预处理")
+     if cfg.backend == "window" and ck["config"]["backend"] == "window":
+-        from .checkpoint import window_fields
+-
+         saved = window_fields(ck["config"]["window"])
+         current = window_fields(cfg.window)
+         if saved["actions"] != current["actions"]:
+@@ -145,14 +146,15 @@ def restore(path, learner, cfg, train, observation_id=None):
+             )
+     if cfg.shared_visual != ck["config"].get("shared_visual", False):
+         raise ValueError("Checkpoint configuration mismatch at shared_visual")
+-    if (
+-        train
+-        and ck.get("optimizer_names", learner.optimizer_names())
+-        != learner.optimizer_names()
+-    ):
+-        raise ValueError(
+-            "优化器参数组与检查点不匹配，请还原冻结设置和模型或清空 checkpoint"
+-        )
++    if train:
++        if learner.optim is None:
++            raise ValueError("All parameters frozen")
++        if "optimizer_names" in ck and ck["optimizer_names"] != learner.optimizer_names():
++            raise ValueError(
++                "优化器参数组与检查点不匹配，请还原冻结设置和模型或清空 checkpoint"
++            )
++        check_optimizer("Adam", learner.optim, ck.get("optimizer"), override_lr=True)
++        check_torch_rng(ck.get("torch_rng"), ck.get("cuda_rng"), cfg.device)
+     legacy_kind = "scalar" if ck["config"].get("aux_weight") else "feature"
+     if learner.aux is not None and ck.get("aux_kind", legacy_kind) != (
+         "feature" if learner.prediction else "scalar"
+@@ -160,23 +162,14 @@ def restore(path, learner, cfg, train, observation_id=None):
+         raise ValueError("辅助预测任务与检查点不匹配")
+     groups = (("actor", learner.actor), ("critic", learner.value), ("aux", learner.aux))
+     for name, net in groups:
+-        if net is None:
+-            continue
+-        expected, saved = net.state_dict(), ck[name]
+-        if (
+-            saved is None
+-            or expected.keys() != saved.keys()
+-            or any(t.shape != saved[k].shape for k, t in expected.items())
+-        ):
++        if net is not None and not compatible_weights(name, net, ck.get(name)):
+             raise ValueError(
+-                f"Checkpoint mismatch at {name}，层或参数尺寸不兼容，请还原模型或清空 checkpoint"
++                f"Checkpoint mismatch at {name}，层、参数尺寸或类型不兼容，请还原模型或清空 checkpoint"
+             )
+     for name, net in groups:
+         if net is not None:
+             net.load_state_dict(ck[name])
+     if train:
+-        if learner.optim is None:
+-            raise ValueError("All parameters frozen")
+         learner.optim.load_state_dict(ck["optimizer"])
+         for group in learner.optim.param_groups:
+             group["lr"] = cfg.lr
+@@ -186,22 +179,30 @@ def restore(path, learner, cfg, train, observation_id=None):
+     return ck["update"]
+ 
+ 
++_SUMMARY_FIELDS = (
++    "env_reward", "valid_next", "return_so_far", "actual", "goal", "tracking",
++    ("next", "reward"), ("next", "done"), ("next", "truncated"), ("next", "terminated"),
++)
++
++
+ def summary(batch):
+     if "_flowrl_valid" in batch:
+-        batch = batch[batch["_flowrl_valid"]]
++        # Index only metric columns, never the image and recurrent state buffers.
++        batch = batch.select(*_SUMMARY_FIELDS)[batch["_flowrl_valid"].nonzero(as_tuple=True)]
+     done = batch["next", "done"]
+     valid = batch["valid_next"]
+     finished = batch["return_so_far"][done]
++    tracking = batch["tracking"][valid]
+     return dict(
+         frames=done.numel(),
+-        episodes=int(done.sum()),
++        episodes=finished.numel(),
+         mean_return=finished.mean().item() if finished.numel() else None,
+         env_reward=batch["env_reward"].mean().item(),
+         reward=batch["next", "reward"].mean().item(),
+         mae=(batch["actual"] - batch["goal"]).abs()[valid].mean().item()
+-        if valid.any()
++        if tracking.numel()
+         else None,
+-        tracking=batch["tracking"][valid].mean().item() if valid.any() else None,
++        tracking=tracking.mean().item() if tracking.numel() else None,
+         truncated=int(batch["next", "truncated"].sum()),
+         terminated=int(batch["next", "terminated"].sum()),
+     )
+@@ -258,46 +259,29 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
+                         batch[:1, :128].select(*keys).cpu().to_dict(),
+                         dest / "evaluation_batch.pt",
+                     )
+-            part = batch.select(
+-                "env_reward",
+-                "valid_next",
+-                "return_so_far",
+-                "actual",
+-                "goal",
+-                "tracking",
+-                ("next", "reward"),
+-                ("next", "done"),
+-                ("next", "truncated"),
+-                ("next", "terminated"),
+-            ).cpu()
++            part = batch.select(*_SUMMARY_FIELDS).cpu()
+             parts.append(part)
+             if log:
+                 actions = batch["action"][0].tolist()
+-                for i, action in enumerate(actions):
++                # Read each column once. Indexing a TensorDict per step builds
++                # thousands of short-lived views during long evaluations.
++                end = part["next"]
++                rows = zip(
++                    actions,
++                    part["env_reward"].flatten().tolist(),
++                    *(end[k].flatten().tolist() for k in ("reward", "terminated", "truncated", "done")),
++                    strict=True,
++                )
++                for i, (action, raw, reward, term, trunc, done) in enumerate(rows, offset):
+                     if policy.discrete:
+                         counts[action] += 1
+-                    score += part["env_reward"][0, i].item()
+-                    if (
+-                        cfg.eval_score_goal
+-                        and goal_step is None
+-                        and score >= cfg.eval_score_goal
+-                    ):
+-                        goal_step = offset + i + 1
+-                        goal_score = score
+-                    end = part["next"][0, i]
++                    score += raw
++                    if goal_step is None and 0 < cfg.eval_score_goal <= score:
++                        goal_step, goal_score = i + 1, score
+                     writer.writerow(
+-                        (
+-                            len(scores),
+-                            offset + i,
+-                            action,
+-                            part["env_reward"][0, i].item(),
+-                            score,
+-                            end["reward"].item(),
+-                            int(end["terminated"]),
+-                            int(end["truncated"]),
+-                        )
++                        (len(scores), i, action, raw, score, reward, int(term), int(trunc))
+                     )
+-                    if end["done"].item():
++                    if done:
+                         scores.append(score)
+                         score = 0.0
+                 stream.flush()
+@@ -310,10 +294,9 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
+     metrics = summary(torch.cat(parts, dim=1))
+     metrics["sample"] = sample
+     if log:
+-        partial = None if end["done"].item() else score
+         metrics.update(
+             best_score=max(scores, default=None),
+-            partial_score=partial,
++            partial_score=None if done else score,
+             mean_score=sum(scores) / len(scores) if scores else None,
+             action_counts=counts,
+             trace="evaluation.csv",
+@@ -343,6 +326,7 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
+ 
+ def preview(batch, i=0, b=0):
+     row = batch[b, i]
++    valid = row["valid_next"].item()
+ 
+     def show(t):
+         return (
+@@ -367,11 +351,11 @@ def preview(batch, i=0, b=0):
+         "value": row["state_value"].item(),
+         "log_prob": row["action_log_prob"].item(),
+         "next_observation": show(row["next", "observation"]),
+-        "actual": row["actual"].item() if row["valid_next"].item() else None,
++        "actual": row["actual"].item() if valid else None,
+         "env_reward": row["env_reward"].item(),
+         "reward": row["next", "reward"].item(),
+         "terms": breakdown(row["reward_terms"]) if "reward_terms" in row else {},
+-        "tracking": row["tracking"].item() if row["valid_next"].item() else None,
++        "tracking": row["tracking"].item() if valid else None,
+         "terminated": row["next", "terminated"].item(),
+         "truncated": row["next", "truncated"].item(),
+     }
+diff --git a/tests/check_execution.py b/tests/check_execution.py
+index f33081f..8d8dc2e 100644
+--- a/tests/check_execution.py
++++ b/tests/check_execution.py
+@@ -5,6 +5,7 @@ import os
+ import json
+ 
+ ROOT = Path(__file__).resolve().parents[1]
++ROUND2 = Path(os.environ.get("FLOWRL_ROUND2_EVIDENCE", ROOT / "evidence/round2"))
+ E = ROOT / "evidence/p0p4"
+ PROJECTS = ROOT / "examples/p0p4"
+ 
+@@ -184,7 +185,7 @@ def detailed(graph, actual):
+     counts = Counter()
+     required, outputs = Counter(), set()
+     virtual = Counter()
+-    loop_owner, inner_time = object(), object()
++    loop_owner, inner_axes = object(), object()
+     loop_calls = {}
+ 
+     def emit(phase, node, version, ports=None):
+@@ -286,14 +287,14 @@ def detailed(graph, actual):
+                 if key in outer:
+                     ports.append(port)
+         call = cache[node] = emit(phase, node, version, ports)
+-        if loop_owner in cache:
+-            loop_calls[phase, node, call] = cache[inner_time]
++        if inner_axes in cache:
++            loop_calls[phase, node, call] = cache[inner_axes]
+         if kind == "RLLoop":
+             for key in ("initial", "initial_memory", "context", "controls"):
+                 if key in incoming[node]:
+                     need(phase, node, key, version, call, cache)
+             for t in range(params[node].get("horizon", 3)):
+-                body = {loop_owner: node, inner_time: t}
++                body = {loop_owner: node, inner_axes: (t, 0)}
+                 for key in (
+                     "valid",
+                     "reset",
+@@ -331,9 +332,13 @@ def detailed(graph, actual):
+             )
+             if gates:
+                 assert kind != "RLDelay", "RLDelay.cell 只接受脚本"
+-                time = {"learn": train_steps, "check": steps}.get(phase, 1)
+-                for _ in range(time * params[node].get("layers", 1)):
+-                    inner = {}
++                times = {"learn": train_steps, "check": steps}.get(phase, 1)
++                layers = params[node].get("layers", 1)
++                for pos in range(times * layers):
++                    t, layer = divmod(pos, layers)
++                    if phase in ("collect", "bootstrap"):
++                        t = call - 1
++                    inner = {inner_axes: (t, layer)} if schema == 2 else {}
+                     for key in ("cell", "cell_c") if paired else ("cell",):
+                         if schema == 2:
+                             need(phase, node, key, version, call, inner)
+@@ -370,9 +375,11 @@ def detailed(graph, actual):
+             if t["node"] == sample and t["port"] == "action"
+             for s in t.get("samples", [])
+         }
+-        (selection,) = [
++        selections = [
+             t for t in actual["trace"] if t["node"] == root and t["port"] == "sample"
+         ]
++        assert len(selections) == 1, f"需要一条 RLReplay.sample 记录，实际 {len(selections)} 条"
++        selection = selections[0]
+         rows = selection.get("samples", [])
+         length = params[root].get("sequence", 1)
+         size = params[root]["size"]
+@@ -465,7 +472,7 @@ def detailed(graph, actual):
+             type(t["call"]) is int and type(t["version"]) is int and key not in seen
+         ), ("重复或无效输出", key)
+         if key[:3] in loop_calls:
+-            assert (t.get("time"), t.get("layer")) == (loop_calls[key[:3]], 0), (
++            assert (t.get("time"), t.get("layer")) == loop_calls[key[:3]], (
+                 "循环步或层号不符",
+                 key,
+             )
+@@ -524,9 +531,11 @@ def check_cell_instances():
+     """Resolve the exported GRU Cell and Gates interfaces independently of CodefyUI."""
+     from collections import Counter
+ 
+-    root = ROOT / "evidence/round2/modules/memory"
++    root = ROUND2 / "modules/memory"
+     doc = read(root / "R2_Cell.json")
+     actual = read(root / "R2_Cell/report.json")["canvas"]
++    if actual.get("trace_schema") == 2:
++        return detailed(doc, actual)
+     flat = _expand(doc)
+     nodes = {n["id"]: n for n in flat["nodes"] if n["type"].startswith("RL")}
+     expected = {}
+@@ -593,7 +602,7 @@ def check_cell_instances():
+ def round2():
+     from copy import deepcopy
+ 
+-    folder = ROOT / "evidence/round2/algorithms"
++    folder = ROUND2 / "algorithms"
+     out = {}
+     for name in ["P0", "P4_World", "P4_PPO", "P4_SAC"]:
+         graph = folder / "ui" / (name + ".json")
+diff --git a/tests/check_round2.py b/tests/check_round2.py
+index 422e53b..e7b12f6 100644
+--- a/tests/check_round2.py
++++ b/tests/check_round2.py
+@@ -12,8 +12,9 @@ import torch
+ import torch.nn.functional as F
+ 
+ import check_canvas as ref
++from check_execution import ROUND2
+ 
+-E = ref.E = ref.E.parent / "round2/algorithms"
++E = ref.E = ROUND2 / "algorithms"
+ OUTPUT = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", "runs/check-round2"))
+ R = ref.R = E / "runs"
+ load = ref.load
+diff --git a/tests/check_round2_modules.py b/tests/check_round2_modules.py
+index 54e7273..b212363 100644
+--- a/tests/check_round2_modules.py
++++ b/tests/check_round2_modules.py
+@@ -142,7 +142,9 @@ def check(root, origin, case):
+     assert report["status"] == "completed"
+     assert report["hardware"]["cudnn_conv_fp32"] == "ieee"
+     torch.backends.cudnn.conv.fp32_precision = "ieee"
+-    assert report["hardware"]["gradient_devices"] == ["cuda:0"]
++    canvas = report["canvas"]
++    compare_only = canvas.get("intent") == "compare"
++    assert report["hardware"]["gradient_devices"] == ([] if compare_only else ["cuda:0"])
+     graph = read(root / (origin + ".json"))
+     names = unpack(graph)
+ 
+@@ -174,7 +176,7 @@ def check(root, origin, case):
+         for field in ("memory", "memory_out"):
+             assert sorted(order) == list(range(data[field].shape[-1]))
+             data[field] = data[field][..., order]
+-    probe = load(folder, "grad-1*.pt")
++    probe = None if compare_only else load(folder, "grad-1*.pt")
+     if case == "SelectA":
+         rates = {"ModelA": 0.001}
+     elif case.endswith("-only"):
+@@ -194,9 +196,10 @@ def check(root, origin, case):
+         modules[name] = {}
+         for q, v in state.items():
+             uid = key + "." + q
+-            x = v.cuda().requires_grad_(name in rates)
+-            assert probe[uid]["selected"] == (name in rates)
+-            assert probe[uid]["frozen"] == (case == "Frozen" and name == "RLGRU")
++            x = v.cuda().requires_grad_(not compare_only and name in rates)
++            if probe is not None:
++                assert probe[uid]["selected"] == (name in rates)
++                assert probe[uid]["frozen"] == (case == "Frozen" and name == "RLGRU")
+             modules[name][q] = x
+             params[uid] = x
+     errors = {}
+@@ -323,11 +326,30 @@ def check(root, origin, case):
+         terms["out"] = local
+         total = total + 0.15 * local
+     eq("loss", total, step["loss"])
++    for port, number in step["terms"].items():
++        eq(port, terms[port.split(".")[-1]], number)
++    if compare_only:
++        # Current fixed-policy comparisons are forward-only. Recompute the
++        # intervention on the exact source batch and require zero writes.
++        assert changed or case in ("ARestored", "BRestored", "GoalRestored", "Original")
++        assert canvas["offline"] and canvas["version"] == canvas["environment_steps"] == 0
++        assert canvas["identity"] == read(root / origin / "report.json")["canvas"]["identity"]
++        assert step["order"] == ["forward"] and step["real_steps"] == 0
++        assert step["norm"] is step["clip"] is None and not step["paths"] and not step["delta"]
++        assert not report["checkpoint"] and not list(folder.glob("*.pt"))
++        gap = (logp - data["action_log_prob"]).expm1().abs().max().item()
++        eq("ratio_error", gap, step["ratio_error"])
++        # The original targets.csv is zero throughout this short batch.
++        assert gap > 1e-7 if changed and case != "GoalChanged" else gap < 1e-5
++        return dict(
++            peak=max(errors.values()), parameter_count=len(params), max_abs_and_flat_index=errors,
++            details=dict(intent="compare", loss=step["loss"], terms=step["terms"], real_steps=0),
++            change_from_baseline=dict(max_ratio_error=gap),
++        )
+     chosen = [(k, x) for k, x in params.items() if x.requires_grad]
+     selected = [x for _, x in chosen]
+-    for port, number in step["terms"].items():
++    for port in step["terms"]:
+         term = terms[port.split(".")[-1]]
+-        eq(port, term, number)
+         grads = (
+             torch.autograd.grad(term, selected, allow_unused=True, retain_graph=True)
+             if term.requires_grad
+@@ -479,7 +501,7 @@ def nested_instances(path):
+         d is not None and d < 1e-5 for row in changed.values() for d in row.values()
+     )
+     checks["R2_Rerouted"]["change_from_baseline"] = changed
+-    (path / "comparison.json").write_text(json.dumps(checks, indent=2))
++    return checks
+ 
+ 
+ def audit(path):
+@@ -524,7 +546,7 @@ def audit(path):
+     ).items():
+         for case in cases:
+             checks[case] = check(path, group, case)
+-            if case != group:
++            if case != group and "change_from_baseline" not in checks[case]:
+                 checks[case]["change_from_baseline"] = compare(path, group, case)
+             print(case, checks[case]["peak"], flush=True)
+     if "R2_Cell" in checks:
+@@ -534,8 +556,10 @@ def audit(path):
+             for row in checks["R2_Cell"]["expanded_vs_native"].values()
+             for d in row.values()
+         )
+-    (path / "comparison.json").write_text(json.dumps(checks, indent=2))
++    return checks
+ 
+ 
+ if __name__ == "__main__":
+-    audit(Path(sys.argv[1]))
++    source = Path(sys.argv[1])
++    output = Path(sys.argv[2]) if len(sys.argv) > 2 else source / "comparison.json"
++    output.write_text(json.dumps(audit(source), indent=2))
+diff --git a/tests/editor_release.json b/tests/editor_release.json
+index 5afd5ad..b89db32 100644
+--- a/tests/editor_release.json
++++ b/tests/editor_release.json
+@@ -1,8 +1,11 @@
+ {
+-  "bundle": "/assets/index-D0u4uKft.js",
++  "bundle": "/assets/index-7_iNsXdx.js",
+   "readonly_version": 0,
+   "loss": 1.7092375755310059,
++  "before_value_grad": 0.4836289584636688,
++  "cut_value_grad": null,
+   "mapped": 10,
++  "back_value_grad": 0.4836289584636688,
+   "restored_steps": 2,
+-  "dist_sha256": "4132c48c702923fed97a759d4280e4e60509376b7c09fb9494f800d1dcb10f65"
++  "dist_sha256": "7dfc46f0248c6745e942efe1e3fea9a94145cec0562a06620999384d6663f757"
+ }
+diff --git a/tests/gui_canvas.py b/tests/gui_canvas.py
+index f10bf5a..ab57b98 100644
+--- a/tests/gui_canvas.py
++++ b/tests/gui_canvas.py
+@@ -40,21 +40,20 @@ class Canvas(g.Studio):
+         # Place the new card on a clear part of the canvas before editing it.
+         area = self.page.locator(".react-flow").first.bounding_box()
+         nodes = self.page.locator(".react-flow__node")
+-        boxes = [item.bounding_box() for item in nodes.all()]
+-        before = set(nodes.evaluate_all("cards => cards.map(card => card.dataset.id)"))
++        boxes = nodes.evaluate_all(
++            "cards => Object.fromEntries(cards.map(c => [c.dataset.id, c.getBoundingClientRect().toJSON()]))"
++        )
++        # A crowded graph can leave gaps between the usual grid positions.
++        # Never drop another card at a fixed fallback behind a selected header.
+         x, y = next(
+-            (
+-                (x, y)
+-                for x in range(420, int(area["x"] + area["width"] - 240), 235)
+-                for y in range(160, int(area["height"] - 130), 178)
+-                if not any(
+-                    b
+-                    and b["x"] - 60 < x < b["x"] + b["width"] + 30
+-                    and b["y"] - 60 < y < b["y"] + b["height"] + 30
+-                    for b in boxes
+-                )
+-            ),
+-            (475, 235),
++            (x, y)
++            for dx, dy in ((235, 178), (58, 44))
++            for x in range(420, int(area["x"] + area["width"] - 180), dx)
++            for y in range(160, int(area["y"] + area["height"] - 145), dy)
++            if not any(
++                b["left"] - 60 < x < b["right"] + 30 and b["top"] - 60 < y < b["bottom"] + 30
++                for b in boxes.values()
++            )
+         )
+         self.drag(kind, x, y, kind)
+         self.pause(125)
+@@ -64,7 +63,7 @@ class Canvas(g.Studio):
+             # A second optimizer can still have the same default label as the
+             # first. Rename only the card just dropped by this mouse action.
+             candidates = nodes.filter(has=self.page.get_by_text(title, exact=True))
+-            new, = [n for n in candidates.all() if n.get_attribute("data-id") not in before]
++            new, = [n for n in candidates.all() if n.get_attribute("data-id") not in boxes]
+             new.click(button="right", position={"x": 12, "y": 6})
+             self.click("重新命名")
+             self.prompt(label)
+diff --git a/tests/gui_gradients.py b/tests/gui_gradients.py
+index c296b05..f5fbb24 100644
+--- a/tests/gui_gradients.py
++++ b/tests/gui_gradients.py
+@@ -38,6 +38,7 @@ def exercise(tab, url, out):
+     run = s.execute("train", "on", eval_steps=0)
+     original = report(run)["history"][0]["steps"]
+     assert len(original) == 2
++    assert (run / "initial.pt").is_file() and (run / "batch.pt").is_file()
+     s.arrange()
+     source = s.node("RLInput").get_attribute("data-id") + ".vector"
+     s.button("运行结果与梯度").click()
+@@ -90,9 +91,29 @@ def exercise(tab, url, out):
+             assert math.isclose(original[0]["loss"], step["loss"], abs_tol=1e-6)
+     s.set("FlowRLRun", forward_only=False)
+     stats = {"bundle": entry, "readonly_version": 0, "loss": original[0]["loss"]}
++    value = s.node("RLClip").get_attribute("data-id") + ".value"
++
++    def backward(label):
++        result = report(s.execute("train", label + "-grad", backward_only=True))
++        canvas = result["canvas"]
++        assert canvas["intent"] == "backward" and not result["checkpoint"]
++        assert canvas["version"] == canvas["environment_steps"] == 0
++        step = result["history"][0]["steps"][0]
++        assert step["order"] == ["zero_grad", "backward", "clip"]
++        assert not any(step["delta"].values())
++        assert math.isclose(step["loss"], stats["loss"], abs_tol=1e-6)
++        grad = step["paths"][value][ids[0]]
++        stats[label + "_value_grad"] = grad
++        if label == "cut":
++            assert grad is None
++        else:
++            assert grad > 0 and math.isclose(grad, original[0]["paths"][value][ids[0]], abs_tol=1e-6)
++
++    backward("before")
+ 
+     def probe(mode, label):
+-        result = report(s.execute(mode, label))
++        backward(label)
++        result = report(s.execute(mode, label, backward_only=False))
+         assert not result["canvas"]["environment_steps"]
+         steps = result["history"][0]["steps"]
+         rows = steps[0]["edge_gradients"]
+@@ -115,6 +136,18 @@ def exercise(tab, url, out):
+             assert any("--status-success" in x for x in wires)
+             stats["mapped"] = len(rows)
+             s.shot("gradient-map")
++            size = tab.viewport_size
++            tab.set_viewport_size({"width": 1366, "height": 768})
++            s.pause(450)
++            tab.locator('button[title="Fit View"]').click()
++            s.pause(500)
++            s.shot("gradient-fit-small")
++            box = legend.bounding_box()
++            for card in tab.locator(".react-flow__node").all():
++                rect = card.bounding_box()
++                if rect["x"] < box["x"] + box["width"] and rect["x"] + rect["width"] > box["x"]:
++                    assert rect["y"] >= box["y"] + box["height"], card.inner_text()
++            tab.set_viewport_size(size)
+             s.set("RLDetach", mode="scale", factor=1)
+             expect(legend).to_have_count(0)
+         else:
+@@ -130,6 +163,14 @@ def exercise(tab, url, out):
+             stats["restored_steps"] = len(steps)
+ 
+     perturb(s, probe, short=True)
++    restored = report(s.execute("preview", "online", fixed_batch=""))
++    assert not restored["canvas"]["offline"]
++    assert restored["hardware"]["device"] == report(run)["hardware"]["device"]
++    assert restored["physics"]["device"] == report(run)["physics"]["device"]
++    s.set("FlowRLRun", mode="train")
++    s.save()
++    s.export("P0-restored")
++    s.button("關閉「P0」").click()
+     (out / "result.json").write_text(json.dumps(stats, indent=2) + "\n")
+     print(stats)
+ 
+diff --git a/tests/gui_round2_modules.py b/tests/gui_round2_modules.py
+index 4d0f860..f25b5b1 100644
+--- a/tests/gui_round2_modules.py
++++ b/tests/gui_round2_modules.py
+@@ -168,7 +168,7 @@ def gates(s):
+     for port, label in [("ir", "GateChanged"), ("iz", "GateRestored")]:
+         predict(
+             s,
+-            f"{label} 仅改 UpdateIn.a 为 {port}。ir 应令模型更新门输入和梯度改变，iz 还原。",
++            f"{label} 仅改 UpdateIn.a 为 {port}。ir 只读对比应改变动作概率，iz 接回后应恢复基线梯度。",
+         )
+         gm.inspect_module(s, "GRU Cell")
+         gm.inspect_module(s, "GRU Gates")
+diff --git a/tests/test_core.py b/tests/test_core.py
+index 4de45e6..a2c5240 100644
+--- a/tests/test_core.py
++++ b/tests/test_core.py
+@@ -52,6 +52,22 @@ def test_reward_timing_and_constant():
+         assert torch.autograd.grad(x**2 + const, x)[0].item() == 4
+ 
+ 
++@pytest.mark.parametrize("op, expected", [
++    ("next", 2), ("delta", -3), ("abs_delta", 3), ("square_error", 4)
++])
++def test_weighted_feature_only_reads_the_selected_inputs(op, expected):
++    from flowrl.rewards import WeightedReward
++
++    ctx = dict(observation=torch.tensor([[5.]]), next_observation=torch.tensor([[2.]]),
++               reward=torch.ones(1, 1), terminated=torch.zeros(1, 1, dtype=torch.bool))
++    if op == "square_error":
++        ctx["target"] = torch.tensor([[4.]])
++    terms = {}
++    result = WeightedReward(operation=op, feature_weight=2)(ctx, terms=terms)
++    assert terms[f"{op}[0]"].tolist() == [[expected, 2, 2 * expected]]
++    assert result.item() == 1 + 2 * expected
++
++
+ def test_real_partial_reset_and_bootstrap(tmp_path):
+     file = tmp_path / "step.csv"
+     file.write_text("time_s,target\n0,0\n0.05,2\n0.10,4\n0.15,8\n")
+@@ -75,6 +91,10 @@ def test_real_partial_reset_and_bootstrap(tmp_path):
+             [True, False, False, False],
+         ]
+         assert batch["goal"].squeeze(-1).tolist() == [[0, 2, 0, 2], [0, 2, 4, 8]]
++        torch.testing.assert_close(batch["time_s"], batch["step_id"].double() * s.dt)
++        more = s.collect(m, 2)
++        torch.testing.assert_close(more["time_s"], more["step_id"].double() * s.dt)
++        assert more["step_id"][:, 0, 0].tolist() == [0, 4]
+         assert batch["next", "goal"][0, 1].item() == 4
+         assert batch["next", "truncated"][0, 1]
+         assert not batch["next", "terminated"].any()
+@@ -268,3 +288,28 @@ def test_checkpoint_cancellation_and_diagnostics(tmp_path):
+     assert run(new)["history"][0]["update"] == 2
+     with pytest.raises(ValueError, match="mismatch"):
+         run(replace(new, model="gru"), "eval")
++
++
++def test_classic_resume_checks_state_before_writes_and_allows_new_lr(tmp_path, monkeypatch):
++    cfg = Config(steps=8, updates=1, epochs=1, eval_steps=0, output=str(tmp_path))
++    source = run(cfg)["checkpoint"]
++    result = run(replace(cfg, checkpoint=source, lr=cfg.lr / 2))
++    current = torch.load(result["checkpoint"], weights_only=True)
++    assert current["optimizer"]["param_groups"][0]["lr"] == cfg.lr / 2
++
++    def no_load(*args):
++        pytest.fail("writing model before checkpoint validation")
++
++    monkeypatch.setattr(torch.nn.Module, "load_state_dict", no_load)
++    path = tmp_path / "incompatible.pt"
++    for field, reason in [("actor", "非有限"), ("optimizer", "顺序"), ("torch_rng", "RNG")]:
++        damaged = torch.load(source, weights_only=True)
++        if field == "actor":
++            next(iter(damaged[field].values())).fill_(float("nan"))
++        elif field == "optimizer":
++            damaged[field]["param_groups"][0]["params"].reverse()
++        else:
++            damaged[field] = torch.zeros(3, dtype=torch.uint8)
++        torch.save(damaged, path)
++        with pytest.raises(ValueError, match=reason):
++            run(replace(cfg, checkpoint=str(path)))
+diff --git a/tests/test_external.py b/tests/test_external.py
+index eb95d93..57ab69e 100644
+--- a/tests/test_external.py
++++ b/tests/test_external.py
+@@ -136,8 +136,10 @@ def test_encoder_input_matches_image_diagnostics():
+         torch.tensor([0.0, 0.5, 1.0]),
+     ):
+         x = image.reshape(1, 1, 1, 3)
++        before = x.clone()
+         y = encoder_input(x)
+         info = image_binding(x, "pixels", True)
++        assert torch.equal(x, before)
+         assert info["consumer"] == "actor+critic"
+         assert info["dtype"] == str(x.dtype)
+         assert info["encoder_dtype"] == str(y.dtype) == "torch.float32"
+diff --git a/tests/test_ppo_padding.py b/tests/test_ppo_padding.py
+index c276bd2..c3f5e95 100644
+--- a/tests/test_ppo_padding.py
++++ b/tests/test_ppo_padding.py
+@@ -14,6 +14,24 @@ from test_canvas import simple
+ from test_round2_modules import policy
+ 
+ 
++def test_masked_summary_counts_only_valid_steps_and_keeps_camera_inputs():
++    from flowrl.runner import summary
++
++    x = torch.tensor([[[1.], [2.]], [[3.], [float("nan")]]])
++    done = torch.tensor([[[False], [True]], [[True], [True]]])
++    pixels = torch.zeros(2, 2, 4, 84, 84, dtype=torch.uint8)
++    td = TensorDict(dict(
++        _flowrl_valid=torch.tensor([[True, True], [True, False]]),
++        env_reward=x, return_so_far=x, valid_next=~done, actual=x, tracking=x, goal=x + 2, pixels=pixels,
++        next=dict(reward=-x, done=done, terminated=done, truncated=torch.zeros_like(done), pixels=pixels),
++    ), [2, 2])
++    assert summary(td) == dict(
++        frames=3, episodes=2, mean_return=2.5, env_reward=2., reward=-2.,
++        mae=2., tracking=1., truncated=0, terminated=2,
++    )
++    assert td["pixels"] is pixels and td["next", "pixels"] is pixels
++
++
+ @pytest.mark.parametrize("kind", ["RLGRU", "RLLSTM", "continuous"])
+ def test_padded_fixed_batch_ignores_poison(tmp_path, kind):
+     continuous = kind == "continuous"
+@@ -129,8 +147,9 @@ def test_reject_non_prefix_ambiguous_masks_and_custom_functions():
+         prepare_padding(td, graph)
+ 
+ 
+-def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
++def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path, monkeypatch):
+     from dataclasses import replace
++    from flowrl import checkpoint
+ 
+     cfg = Config(
+         env_id="CartPole-v1",
+@@ -150,6 +169,12 @@ def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
+     short = run(replace(cfg, steps=3), graph=Graph(g.root, g.end, str(path)))
+     td["valid"] = (torch.arange(6) < 3).expand(2, -1)
+     torch.save(dict(saved, data=td.to_dict()), path)
++    # The loader has already cleaned every field, including any camera streams.
++    def clean_once(data, *args):
++        assert "_flowrl_valid" not in data
++        return prepare_padding(data, *args)
++
++    monkeypatch.setattr(checkpoint, "prepare_padding", clean_once)
+     padded = run(cfg, graph=Graph(g.root, g.end, str(path)))
+     assert padded["history"][0]["loss"] == pytest.approx(
+         short["history"][0]["loss"], abs=1e-6
+@@ -158,3 +183,7 @@ def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
+     torch.testing.assert_close(
+         states[0]["modules"], states[1]["modules"], atol=1e-6, rtol=1e-6
+     )
++    td["_flowrl_valid"] = td["valid"]
++    torch.save(dict(saved, data=td.to_dict()), path)
++    with pytest.raises(ValueError, match="内部字段"):
++        run(cfg, graph=Graph(g.root, g.end, str(path)))
+diff --git a/tests/test_replay_sequences.py b/tests/test_replay_sequences.py
+index bedaf1e..5bee314 100644
+--- a/tests/test_replay_sequences.py
++++ b/tests/test_replay_sequences.py
+@@ -95,6 +95,30 @@ def test_wrap_restore_and_replay_addresses(tmp_path):
+             learner.load_replay(state, into=learner._new_replay())
+ 
+ 
++def test_replay_restore_before_parameter_write(tmp_path, monkeypatch):
++    with session(tmp_path, recurrent(capacity=6)) as (sim, learner):
++        learner.update(sim.collect(learner, 4), 1)
++        path = tmp_path / "resume.pt"
++        learner.save(path, 1)
++        assert learner.restore(path, True) == 1
++        before = learner.replay_state()
++        monkeypatch.setattr(torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore"))
++        for damage in ("mask_dtype", "cursor", "missing_mask"):
++            doc = torch.load(path, weights_only=True)
++            ring = doc["replay"]
++            if damage == "missing_mask":
++                del ring["slots"]["replay_end"]
++            elif damage == "mask_dtype":
++                ring["slots"]["replay_end"] = ring["slots"]["replay_end"].float()
++            else:
++                ring["writer"]["_cursor"] = 1.5
++            bad = tmp_path / f"{damage}.pt"
++            torch.save(doc, bad)
++            with pytest.raises(ValueError, match="序列边界|写指针"):
++                learner.restore(bad, True)
++            torch.testing.assert_close(before, learner.replay_state())
++
++
+ def test_replay_breaks_and_short_episodes(tmp_path):
+     graph = recurrent()
+     with session(tmp_path, graph) as (sim, learner):
+diff --git a/tests/test_round2.py b/tests/test_round2.py
+index a013ac3..ed59006 100644
+--- a/tests/test_round2.py
++++ b/tests/test_round2.py
+@@ -194,6 +194,62 @@ def test_transfer_and_semantics(tmp_path, monkeypatch):
+             run(replace(cfg, checkpoint=str(new)), graph=g)
+ 
+ 
++@pytest.mark.parametrize(
++    "damage, reason",
++    [
++        ("empty_semantics", "语义"),
++        ("fractional_update", "版本"),
++        ("weight_nan", "非有限"),
++        ("orphan_moment", "优化器"),
++        ("moment_inf", "非有限"),
++        ("missing_moment", "优化器"),
++        ("scalar_moment", "优化器"),
++        ("wrong_dtype", "优化器"),
++        ("negative_variance", "优化器"),
++        ("fractional_step", "优化器"),
++        ("missing_state", "优化器"),
++        ("capturable", "capturable"),
++    ],
++)
++def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
++    cfg = config(tmp_path)
++    graph, *_ = simple()
++    saved = run(cfg, graph=graph)["checkpoint"]
++    ck = torch.load(saved, weights_only=True)
++    opt = ck["optim"]["opt"]
++    if damage == "empty_semantics":
++        ck["semantics"] = {}
++    elif damage == "fractional_update":
++        ck["update"] = 1.5
++    elif damage == "weight_nan":
++        next(iter(ck["modules"]["shared"].values())).fill_(float("nan"))
++    elif damage == "orphan_moment":
++        opt["state"][9999] = opt["state"].pop(0)
++    elif damage == "moment_inf":
++        opt["state"][0]["exp_avg"].fill_(float("inf"))
++    elif damage == "missing_moment":
++        del opt["state"][0]["exp_avg"]
++    elif damage == "scalar_moment":
++        opt["state"][0]["exp_avg"] = torch.tensor(0.0)
++    elif damage == "wrong_dtype":
++        opt["state"][0]["exp_avg"] = opt["state"][0]["exp_avg"].double()
++    elif damage == "negative_variance":
++        opt["state"][0]["exp_avg_sq"].fill_(-1.0)
++    elif damage == "fractional_step":
++        opt["state"][0]["step"].fill_(0.5)
++    elif damage == "missing_state":
++        del opt["state"]
++    else:
++        opt["param_groups"][0]["capturable"] = True
++    path = tmp_path / "bad.pt"
++    torch.save(ck, path)
++    monkeypatch.setattr(
++        torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
++    )
++    with pytest.raises(ValueError, match=reason):
++        run(replace(cfg, checkpoint=str(path)), graph=graph)
++
++
+ def test_fixed_reward_recomputed(tmp_path):
+     from flowrl.rewards import WeightedReward
+ 
+diff --git a/tests/test_trace_contract.py b/tests/test_trace_contract.py
+index 51bb74d..49a436f 100644
+--- a/tests/test_trace_contract.py
++++ b/tests/test_trace_contract.py
+@@ -11,6 +11,34 @@ from flowrl import Config, run
+ from flowrl.canvas import CanvasLearner, Graph, Ref
+ 
+ 
++def test_masked_trace_preserves_sample_coordinates_and_port_values():
++    from collections import Counter
++    from types import SimpleNamespace
++    import torch
++    from tensordict import TensorDict
++
++    graph = SimpleNamespace(inspect=True, audit="full", limit=1, replay=True)
++    learner = SimpleNamespace(calls=Counter(), graph=graph, version=0, invocation=1, trace=[], seen=set())
++    x = torch.tensor([[1., float("nan")], [2., 3.]])
++    td = TensorDict(
++        {"_flowrl_valid": x.isfinite(), "env_id": torch.tensor([[8,8],[9,9]]),
++         "replay_index": torch.tensor([[4,5],[6,7]]), "step_id": torch.tensor([[2,3],[4,5]])},
++        [2,2],
++    )
++    inputs = op("RLInput", "inputs")
++    CanvasLearner.record(learner, inputs, {"vector": x, "critic": -x}, "learn", td)
++    for row, sign in zip(learner.trace, (1, -1), strict=True):
++        assert row["valid_steps"] == 3 and row["step_id"] == [2,4,5]
++        assert [s["values"] for s in row["samples"]] == [[sign], [2*sign], [3*sign]]
++        assert [(s["sample_index"], s["time"], s["env"], s["replay_index"]) for s in row["samples"]] == [
++            (0,0,8,4), (1,0,9,6), (1,1,9,7)
++        ]
++    for invalid in (float("inf"), float("-inf"), float("nan")):
++        x[0, 0] = invalid
++        with pytest.raises(FloatingPointError, match="inputs.vector"):
++            CanvasLearner.record(learner, inputs, {"vector": x}, "learn", td)
++
++
+ def exported(graph):
+     """Minimal shape of an editor export for these programmatically wired tests."""
+     nodes, edges = [], []
+@@ -111,6 +139,10 @@ def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
+         if t["phase"] == "learn" and (t["op"] == "RLReplay" or t["port"] == "vector")
+     ]
+     assert len(rows) == 2 and rows[0]["samples"] == rows[1]["samples"]
++    for count in (0, 2):
++        trace = [t for t in actual["trace"] if t is not rows[0]] + [rows[0]] * count
++        with pytest.raises(AssertionError, match="RLReplay.sample"):
++            detailed(exported(graph), dict(actual, trace=trace))
+     corrupt = deepcopy(actual)
+     next(t for t in corrupt["trace"] if t["op"] == "RLReplay")["samples"][0]["env"] = 99
+     with pytest.raises(AssertionError):
+@@ -136,6 +168,20 @@ def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
+     assert before["size"] == after["size"] and before["writer"] == after["writer"]
+     torch.testing.assert_close(before["slots"], after["slots"])
+ 
++    # A single indexed write must not hit a slot twice on GPU.
++    graph.replay.params["capacity"] = 3
++    ring = learner._new_replay()
++    extend = ring.extend
++
++    def store(rows):
++        assert len(rows) <= 3
++        return extend(rows)
++
++    monkeypatch.setattr(ring, "extend", store)
++    learner._sample_replay(ring, data)
++    assert ring[:3]["step_id"].flatten().tolist() == [0, 1, 1]
++    assert ring.writer.state_dict()["_cursor"] == 2
++
+ 
+ @pytest.mark.parametrize("size", [0, 3, 7, 8])
+ def test_detailed_reconstructs_minibatched_policy_checks(tmp_path, size):
+diff --git a/tests/test_trace_memory.py b/tests/test_trace_memory.py
+index e6dc6db..642422e 100644
+--- a/tests/test_trace_memory.py
++++ b/tests/test_trace_memory.py
+@@ -38,7 +38,9 @@ def nested_fields(doc):
+ @pytest.mark.parametrize("kind", ["RLDelay", "RLLSTM", "RLGRU"])
+ def test_recurrent_port_coverage(tmp_path, kind):
+     base, trunk, *_ = simple()
+-    base.sample.params.update(steps=3, updates=1)
++    # More than 16 gate calls, still below the global 2048-port trace budget for LSTM.
++    steps = 9
++    base.sample.params.update(steps=steps, updates=1)
+     p = dict(initial=0.0, hidden=4, bptt=2, sequence=0)
+     inputs = {"x": trunk.inputs["x"]}
+     if kind == "RLLSTM":
+@@ -63,9 +65,10 @@ def test_recurrent_port_coverage(tmp_path, kind):
+     if kind != "RLDelay":
+         nested_fields(doc)
+     cfg = Config(
+-        env_id="CartPole-v1", steps=3, updates=1, output=str(tmp_path), eval_steps=0
++        env_id="CartPole-v1", steps=steps, updates=1, output=str(tmp_path), eval_steps=0
+     )
+     result = run(cfg, graph=g)["canvas"]
++    assert result["dropped"] == 0
+     assert detailed(doc, result)["reads"] == len(result["reads"])
+     missing = deepcopy(result)
+     missing["trace"].remove(next(t for t in missing["trace"] if t["port"] == "h_out"))
+@@ -76,7 +79,15 @@ def test_recurrent_port_coverage(tmp_path, kind):
+         reads = [
+             r for r in result["reads"] if r["input"] == key and r["phase"] == "learn"
+         ]
+-        assert [r["source_call"] for r in reads] == list(range(1, 7))
++        assert [r["source_call"] for r in reads] == list(range(1, 2 * steps + 1))
++        for phase in ("collect", "bootstrap"):
++            axes = {(r["time"], r["layer"]) for r in result["trace"]
++                    if r["node"] == "gate/f" and r["phase"] == phase}
++            assert axes == {(t, layer) for t in range(steps) for layer in (0, 1)}
++        swapped = deepcopy(result)
++        next(t for t in swapped["trace"] if t["node"] == "gate/f")["layer"] ^= 1
++        with pytest.raises(AssertionError, match="循环步或层号"):
++            detailed(doc, swapped)
+         assert all(r["call"] == 1 for r in reads)
+         missing = deepcopy(result)
+         missing["reads"].remove(reads[-1])
+diff --git a/tests/test_training_contract.py b/tests/test_training_contract.py
+index ce4113d..d265cbf 100644
+--- a/tests/test_training_contract.py
++++ b/tests/test_training_contract.py
+@@ -22,6 +22,93 @@ def config(tmp_path, **kwargs):
+     )
+ 
+ 
++def test_both_policies_reject_unsupported_actions_before_build(tmp_path):
++    from types import SimpleNamespace
++    from torchrl.data import Binary, Bounded, MultiCategorical, OneHot, Unbounded
++    from flowrl.canvas import CanvasLearner
++    from flowrl.models import Learner
++
++    cfg = config(tmp_path)
++    for spec, reason in (
++        (MultiCategorical([2, 3]), "Discrete"),
++        (OneHot(3), "Discrete"),
++        (Binary(2), "Discrete"),
++        (Unbounded((1,)), "Box"),
++        (Bounded(-1, 1, ()), "Box"),
++        (Bounded(-1, 1, (2, 3, 4)), "Box"),
++        (Bounded(torch.tensor([[-1.0], [-2.0]]), torch.ones(2, 1)), "Box"),
++    ):
++        with pytest.raises(ValueError, match=reason):
++            Learner(cfg, 4, 4, spec)
++        sim = SimpleNamespace(env=SimpleNamespace(action_spec=spec), actor_dim=4)
++        with pytest.raises(ValueError, match=reason):
++            CanvasLearner(simple()[0], cfg, sim, tmp_path)
++
++
++def test_parameter_alias_respects_shared_network_freeze(tmp_path):
++    g, shared, *_ = simple()
++    net = nn.Linear(16, 2)
++    owner = op("RLNetwork", "owner", network=net)
++    alias = op("RLNetwork", "alias", network=net)
++    g.sample.inputs["actor"] = op(
++        "RLCall", "call", x=shared["out"], model=owner["model"]
++    )["out"]
++    g.end.node.inputs["parameters"] = alias["model"]
++    result = run(config(tmp_path), graph=Graph(g.root, g.end))
++    delta = result["history"][0]["steps"][0]["delta"]
++    assert delta["owner"] > 0 and "alias" not in delta
++    for setting, message in (("freeze", "冻结"), ("train_on_update", "train_on_update")):
++        alias.params[setting] = True
++        with pytest.raises(ValueError, match=message):
++            run(config(tmp_path), graph=Graph(g.root, g.end))
++        alias.params[setting] = False
++
++
++def test_custom_call_cannot_mutate_siblings_and_restores_eval_on_error():
++    from types import SimpleNamespace
++
++    net = nn.Sequential(nn.ReLU(inplace=True), nn.Linear(4, 1)).eval()
++    source = op("RLInput", "source")
++    owner = op("RLNetwork", "owner", network=net)
++    owner.params["train_on_update"] = True
++    call = op("RLCall", "call", x=source["vector"], model=owner["model"])
++    graph = SimpleNamespace(online=set(), forward=False, backward=False)
++    learner = SimpleNamespace(graph=graph, model=lambda *_: net, widths={}, record=lambda *_: None)
++    x = -torch.ones(2, 3, 4)
++    frame = Frame(learner, TensorDict({}, [2, 3]), "learn")
++    frame.cache[source] = {"vector": x}
++    assert frame.compute(call)["out"].shape == (2, 3, 1)
++    assert (x == -1).all() and not net.training
++    frame.cache[source]["vector"] = x[..., :2]
++    with pytest.raises(ValueError, match="owner"):
++        frame.compute(call)
++    assert not net.training
++
++
++def test_loss_view_reports_the_value_used_by_backward(tmp_path):
++    # A user-defined scalar objective may expose a view of a trainable coefficient.
++    scalars = {}
++
++    class Coefficient(nn.Linear):
++        def forward(self, x):
++            scalars["cost"] = self.bias.view(())
++            return super().forward(x)
++
++    g, shared, *_ = simple()
++    net = Coefficient(16, 1)
++    nn.init.ones_(net.bias)
++    coefficient = op("RLNetwork", "coefficient", network=net)
++    call = op("RLCall", "call", x=shared["out"], model=coefficient["model"])
++    loss = op("RLFunction", "scalar", a=call["out"], fn=lambda _: scalars["cost"])
++    g.end.node.inputs.update(loss=loss["out"], parameters=coefficient["model"])
++    result = run(config(tmp_path), graph=Graph(g.root, g.end))
++    step = result["history"][0]["steps"][0]
++    assert step["delta"]["coefficient"] > 0
++    assert step["loss"] == 1.0 and list(step["terms"].values()) == [1.0]
++    update = next(t for t in result["canvas"]["trace"] if t["phase"] == "update")
++    assert update["mean"] == 1.0 and update["grad"]
++
++
+ def test_ppo_training_distribution_is_not_a_second_policy(tmp_path):
+     g, shared, *_ = simple()
+     actor = op(
+@@ -80,6 +167,23 @@ def test_batch_stats_critic_uses_only_current_time(tmp_path):
+     assert row["steps"][0]["ratio_error"] == pytest.approx(row["ratio_error"], abs=1e-6)
+ 
+ 
++def test_callback_loss_reports_the_last_value_before_adam_updates_its_view(tmp_path):
++    seen = []
++
++    def callback(context):
++        loss = next(context["actor"].parameters()).flatten()[0]
++        seen.append(loss.item())
++        return loss
++
++    result = run(config(tmp_path, epochs=2), loss_fn=callback)
++    assert len(seen) == 2 and seen[0] != seen[1]
++    row = result["history"][0]
++    assert row["custom_loss"] == seen[-1]
++    assert row["loss"] == pytest.approx(
++        sum(value for key, value in row.items() if key.startswith("loss_")) + seen[-1], abs=1e-6
++    )
++
++
+ def test_nested_terms_are_subtotals_not_more_losses(tmp_path):
+     g, *_, inner = simple()
+     outer = op("RLSum", "outer", a=inner["out"])
+@@ -105,12 +209,29 @@ def test_gradient_directions_share_the_same_parameter_axes():
+             "opposite": {net.weight: -a},
+             "other": {net.bias: torch.ones(1)},
+             "zero": {net.weight: torch.zeros_like(a)},
++            "nonfinite": {net.weight: torch.full_like(a, float("inf"))},
+         },
+     )
+     assert len(result) == 3
+     assert {r["cosine"] for r in result} == {-1.0, 0.0}
+ 
+ 
++@pytest.mark.parametrize("device", ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"])
++def test_gradient_conflicts_match_double_precision_with_strides_and_missing_bias(device):
++    from flowrl.canvas import gradient_conflicts
++
++    net = nn.Linear(33, 21, device=device)
++    x = torch.arange(33 * 21, device=device).float().view(33, 21).t()
++    y = x.cos() + x / 1000
++    b = torch.arange(21, device=device).float()
++    terms = {"x": {net.weight: x}, "y": {net.weight: y, net.bias: b}}
++    report, = gradient_conflicts({"layer": net}, terms)
++    left = torch.cat([x.flatten(), torch.zeros_like(b)]).double()
++    right = torch.cat([y.flatten(), b]).double()
++    cosine = torch.nn.functional.cosine_similarity(left, right, dim=0)
++    assert report["cosine"] == pytest.approx(cosine.item(), abs=1e-6)
++
++
+ def test_td_and_gae_use_same_elapsed_time():
+     from types import SimpleNamespace
+ 
+diff --git a/vendor/CodefyUI/frontend/src/App.module.css b/vendor/CodefyUI/frontend/src/App.module.css
+index ba4819e..008f7b4 100644
+--- a/vendor/CodefyUI/frontend/src/App.module.css
++++ b/vendor/CodefyUI/frontend/src/App.module.css
+@@ -54,14 +54,16 @@
+ /* ----- Canvas host (fills remaining horizontal space) ----- */
+ .canvasHost {
+   flex: 1;
++  display: flex;
++  flex-direction: column;
+   position: relative;
+   min-width: 0;
+ }
+ 
+ /* ----- Canvas fill ----- */
+ .canvasFill {
+-  width: 100%;
+-  height: 100%;
++  flex: 1;
++  min-height: 0;
+ }
+ 
+ /* ----- Right column: config panel (+ optional Inspector side by side) ----- */
+diff --git a/vendor/CodefyUI/frontend/src/App.tsx b/vendor/CodefyUI/frontend/src/App.tsx
+index 4c96143..cbaaa34 100644
+--- a/vendor/CodefyUI/frontend/src/App.tsx
++++ b/vendor/CodefyUI/frontend/src/App.tsx
+@@ -6,6 +6,7 @@ import { TabBar } from './components/TabBar/TabBar';
+ import { WelcomeScreen } from './components/Welcome/WelcomeScreen';
+ import { NodePalette } from './components/Sidebar/NodePalette';
+ import { FlowCanvas } from './components/Canvas/FlowCanvas';
++import { GradientLegend } from './components/FlowRL/GradientMap';
+ import { NodeConfigPanel } from './components/ConfigPanel/NodeConfigPanel';
+ import { InspectorPanel } from './components/InspectorPanel/InspectorPanel';
+ import { ResultsPanel } from './components/ResultsPanel/ResultsPanel';
+@@ -294,6 +295,7 @@ function TabContent({ tabId }: { tabId: string }) {
+         <ReactFlowProvider>
+           <NodePalette />
+           <div className={styles.canvasHost} data-tour="canvas">
++            <GradientLegend />
+             <div className={styles.canvasFill}>
+               <FlowCanvas tabId={tabId} />
+             </div>
+diff --git a/vendor/CodefyUI/frontend/src/components/Canvas/FlowCanvas.tsx b/vendor/CodefyUI/frontend/src/components/Canvas/FlowCanvas.tsx
+index 7580706..87476a9 100644
+--- a/vendor/CodefyUI/frontend/src/components/Canvas/FlowCanvas.tsx
++++ b/vendor/CodefyUI/frontend/src/components/Canvas/FlowCanvas.tsx
+@@ -1,5 +1,4 @@
+ import { ProbeDialog } from '../FlowRL/RunResults';
+-import { GradientLegend } from '../FlowRL/GradientMap';
+ import {
+   useCallback,
+   useEffect,
+@@ -1283,7 +1282,6 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
+         </ReactFlow>
+       </EdgeLaneProvider>
+ 
+-      <GradientLegend />
+       <SubgraphBreadcrumb />
+       <ModsNotLoadedBanner />
+ 
+diff --git a/vendor/CodefyUI/frontend/src/components/FlowRL/GradientMap.tsx b/vendor/CodefyUI/frontend/src/components/FlowRL/GradientMap.tsx
+index 354ce1a..73b83df 100644
+--- a/vendor/CodefyUI/frontend/src/components/FlowRL/GradientMap.tsx
++++ b/vendor/CodefyUI/frontend/src/components/FlowRL/GradientMap.tsx
+@@ -1,5 +1,5 @@
+ import { create } from 'zustand';
+-import { useEffect, useRef, type CSSProperties } from 'react';
++import { useEffect, type CSSProperties } from 'react';
+ import { useReactFlow } from '@xyflow/react';
+ import { useTabStore } from '../../store/tabStore';
+ import { runNodePrefix } from '../../utils/subgraph';
+@@ -92,21 +92,16 @@ export function paintGradients(rows: Row[], name: string, prefix='') {
+ 
+ export function GradientLegend() {
+   const view = useGradientMap();
+-  const legend = useRef<HTMLDivElement>(null);
+   const { fitView } = useReactFlow();
+   useEffect(() => {
+     if (!view.lines.size) return;
+     const id = requestAnimationFrame(() => {
+-      const height = legend.current?.offsetHeight ?? 50;
+-      void fitView({
+-        padding: { top: `${height + 24}px`, bottom: 0.08, left: 0.08, right: 0.08 },
+-        duration: 150,
+-      });
++      void fitView({ padding: 0.08, duration: 150 });
+     });
+     return () => cancelAnimationFrame(id);
+   }, [view.lines, fitView]);
+   if (!view.lines.size) return null;
+-  return <div ref={legend} className={ui.legend} role="region" aria-label="画布梯度图例">
++  return <div className={ui.legend} role="region" aria-label="画布梯度图例">
+     <b>{view.name} · {view.lines.size}/{view.total} 条</b>
+     <span>实线越粗，梯度越大</span><span>虚线 无路径</span><span>点线 零梯度</span>
+     <span>灰线 无需梯度</span>
+diff --git a/vendor/CodefyUI/frontend/src/components/FlowRL/RunResults.module.css b/vendor/CodefyUI/frontend/src/components/FlowRL/RunResults.module.css
+index 04bc6f6..69653bb 100644
+--- a/vendor/CodefyUI/frontend/src/components/FlowRL/RunResults.module.css
++++ b/vendor/CodefyUI/frontend/src/components/FlowRL/RunResults.module.css
+@@ -288,11 +288,11 @@
+   }
+ }
+ .legend {
+-  position: absolute;
+-  z-index: 6;
+-  inset: 9px auto auto 50%;
+-  transform: translateX(-50%);
++  flex: none;
++  margin: 9px auto;
+   max-width: 93%;
++  max-height: 40%;
++  overflow: auto;
+   width: max-content;
+   display: flex;
+   flex-wrap: wrap;
+@@ -304,13 +304,11 @@
+   background: var(--surface-panel);
+   color: var(--text-primary);
+   font-size: 12px;
+-  pointer-events: none;
+ }
+ .legend span:first-of-type { color: var(--status-success); }
+ .legend span:nth-of-type(2), .legend span:nth-of-type(3) { color: var(--status-warning); }
+ .legend button {
+   cursor: pointer;
+-  pointer-events: auto;
+   padding: 4px 8px;
+   background: var(--accent-wash);
+   color: var(--text-primary);
+diff --git a/verify.sh b/verify.sh
+index 124d8e4..36f91ed 100755
+--- a/verify.sh
++++ b/verify.sh
+@@ -17,8 +17,19 @@ case "${1:-}" in
+     exit 0 ;;
+   --round2)
+     export FLOWRL_CHECK_OUTPUT="$sandbox"
++    export FLOWRL_ROUND2_EVIDENCE="${2-evidence/round2}"
++    if [[ $# -gt 2 || ! -d "$FLOWRL_ROUND2_EVIDENCE/algorithms" ]]; then
++      echo "请指定包含 algorithms 和 modules 的验收目录" >&2; exit 2
++    fi
+     "$FLOWRL_PYTHON" tests/check_execution.py --round2
+     "$FLOWRL_PYTHON" tests/check_round2.py
++    if [[ $# -eq 2 ]]; then
++      for part in memory nested maps; do
++        "$FLOWRL_PYTHON" tests/check_round2_modules.py "$2/modules/$part" "$sandbox/$part.json"
++      done
++      echo "通过指定目录的执行记录、梯度和参数复算 $2"
++      exit 0
++    fi
+     "$FLOWRL_PYTHON" tests/check_release.py
+     echo '四张算法图、发布复查、独立 SAC、参数和配对开局检查完成。'
+     exit 0 ;;
+@@ -57,7 +68,7 @@ case "${1:-}" in
+     "$FLOWRL_PYTHON" -m examples.behavior_clone
+     echo '基本验证完成。Isaac Lab 和相机可选验证见 README.md。'
+     exit 0 ;;
+-  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2]' >&2; exit 2 ;;
++  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2 [验收目录]]' >&2; exit 2 ;;
+ esac
+ "$FLOWRL_PYTHON" - "$graph" "$sandbox" <<'PY'
+ import json,sys

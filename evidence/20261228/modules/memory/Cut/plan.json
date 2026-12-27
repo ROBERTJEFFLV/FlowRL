@@ -1,0 +1,122 @@
+[
+  {
+    "id": "a86740de-d605-452e-a384-9bd823c2d1fa",
+    "op": "RLInput",
+    "params": {},
+    "inputs": {}
+  },
+  {
+    "id": "a9a3d131-496b-49fc-b292-9fe2dccb2a2f",
+    "op": "RLLayer",
+    "params": {
+      "kind": "cnn",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "a86740de-d605-452e-a384-9bd823c2d1fa.pixels"
+    }
+  },
+  {
+    "id": "62375be9-63d0-4cdf-9b6d-03d93e57de5b",
+    "op": "RLDetach",
+    "params": {
+      "mode": "detach",
+      "factor": 0.5
+    },
+    "inputs": {
+      "x": "a9a3d131-496b-49fc-b292-9fe2dccb2a2f.out"
+    }
+  },
+  {
+    "id": "5412411a-c7c8-4c1b-99f1-de7d9d50cac7",
+    "op": "RLGRU",
+    "params": {
+      "hidden": 8,
+      "layers": 2,
+      "initial": 0,
+      "bptt": 2,
+      "sequence": 4,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "62375be9-63d0-4cdf-9b6d-03d93e57de5b.out"
+    }
+  },
+  {
+    "id": "eee2581c-7d1e-4b0d-a61b-6a501d0be91d",
+    "op": "RLLayer",
+    "params": {
+      "kind": "actor",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "5412411a-c7c8-4c1b-99f1-de7d9d50cac7.y"
+    }
+  },
+  {
+    "id": "e73c9da7-b0f3-4185-9fc2-85212244dba2",
+    "op": "RLLayer",
+    "params": {
+      "kind": "critic",
+      "width": 16,
+      "freeze": false
+    },
+    "inputs": {
+      "x": "5412411a-c7c8-4c1b-99f1-de7d9d50cac7.y"
+    }
+  },
+  {
+    "id": "dcf05fc2-5a8d-4782-8b0f-cc62a2e92910",
+    "op": "RLSample",
+    "params": {
+      "steps": 10,
+      "updates": 1
+    },
+    "inputs": {
+      "actor": "eee2581c-7d1e-4b0d-a61b-6a501d0be91d.out",
+      "critic": "e73c9da7-b0f3-4185-9fc2-85212244dba2.out"
+    }
+  },
+  {
+    "id": "2b70a47f-c147-4b41-ad98-87e4a61a2c2a",
+    "op": "RLClip",
+    "params": {
+      "clip": 0.2,
+      "gamma": 0.99,
+      "lam": 0.95
+    },
+    "inputs": {
+      "batch": "dcf05fc2-5a8d-4782-8b0f-cc62a2e92910.batch"
+    }
+  },
+  {
+    "id": "4fddcccc-7534-4b4e-8ddb-30d33134ddf2",
+    "op": "RLSum",
+    "params": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.01,
+      "d": 1
+    },
+    "inputs": {
+      "a": "2b70a47f-c147-4b41-ad98-87e4a61a2c2a.policy",
+      "b": "2b70a47f-c147-4b41-ad98-87e4a61a2c2a.value",
+      "c": "2b70a47f-c147-4b41-ad98-87e4a61a2c2a.entropy"
+    }
+  },
+  {
+    "id": "05401e6f-4a0b-464c-b6b7-77b3a360a371",
+    "op": "RLOptimize",
+    "params": {
+      "repeats": 1,
+      "lr": 0.001,
+      "clip": 0.25,
+      "optimizer": "Adam"
+    },
+    "inputs": {
+      "loss": "4fddcccc-7534-4b4e-8ddb-30d33134ddf2.out"
+    }
+  }
+]

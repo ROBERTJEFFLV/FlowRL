@@ -1,0 +1,383 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+___ test_corrupt_resume_rejected_before_writes[empty_semantics-\u8bed\u4e49] ___
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7105816589b0>
+damage = 'empty_semantics', reason = '语义'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+            ck["modules"]["shared"]["weight"].fill_(float("nan"))
+        elif damage == "orphan_moment":
+            opt["state"][9999] = opt["state"].pop(0)
+        elif damage == "moment_inf":
+            opt["state"][0]["exp_avg"].fill_(float("inf"))
+        else:
+            opt["param_groups"][0]["capturable"] = True
+        path = tmp_path / "bad.pt"
+        torch.save(ck, path)
+        monkeypatch.setattr(
+            torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+        )
+        with pytest.raises(ValueError, match=reason):
+>           run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+tests/test_round2.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:505: in run
+    return _run(
+flowrl/runner.py:638: in _run
+    policy.restore(cfg.checkpoint, mode == "train")
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:389: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=16, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor... 0.1669,  0.2888,  0.0080, -0.1955,
+         0.2748, -0.2751, -0.1164,  0.4707,  0.0911,  0.0342,  0.1696, -0.1209])}))
+
+>       torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   Failed: partial restore
+
+tests/test_round2.py:229: Failed
+__ test_corrupt_resume_rejected_before_writes[fractional_update-\u7248\u672c] __
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x710581658380>
+damage = 'fractional_update', reason = '版本'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+            ck["modules"]["shared"]["weight"].fill_(float("nan"))
+        elif damage == "orphan_moment":
+            opt["state"][9999] = opt["state"].pop(0)
+        elif damage == "moment_inf":
+            opt["state"][0]["exp_avg"].fill_(float("inf"))
+        else:
+            opt["param_groups"][0]["capturable"] = True
+        path = tmp_path / "bad.pt"
+        torch.save(ck, path)
+        monkeypatch.setattr(
+            torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+        )
+        with pytest.raises(ValueError, match=reason):
+>           run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+tests/test_round2.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:505: in run
+    return _run(
+flowrl/runner.py:638: in _run
+    policy.restore(cfg.checkpoint, mode == "train")
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:389: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=16, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor... 0.1669,  0.2888,  0.0080, -0.1955,
+         0.2748, -0.2751, -0.1164,  0.4707,  0.0911,  0.0342,  0.1696, -0.1209])}))
+
+>       torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   Failed: partial restore
+
+tests/test_round2.py:229: Failed
+__ test_corrupt_resume_rejected_before_writes[weight_nan-\u975e\u6709\u9650] ___
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x710562df0950>
+damage = 'weight_nan', reason = '非有限'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+>           ck["modules"]["shared"]["weight"].fill_(float("nan"))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'weight'
+
+tests/test_round2.py:219: KeyError
+_ test_corrupt_resume_rejected_before_writes[orphan_moment-\u4f18\u5316\u5668] _
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x710562df2120>
+damage = 'orphan_moment', reason = '优化器'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+            ck["modules"]["shared"]["weight"].fill_(float("nan"))
+        elif damage == "orphan_moment":
+            opt["state"][9999] = opt["state"].pop(0)
+        elif damage == "moment_inf":
+            opt["state"][0]["exp_avg"].fill_(float("inf"))
+        else:
+            opt["param_groups"][0]["capturable"] = True
+        path = tmp_path / "bad.pt"
+        torch.save(ck, path)
+        monkeypatch.setattr(
+            torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+        )
+        with pytest.raises(ValueError, match=reason):
+>           run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+tests/test_round2.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:505: in run
+    return _run(
+flowrl/runner.py:638: in _run
+    policy.restore(cfg.checkpoint, mode == "train")
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:389: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=16, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor... 0.1669,  0.2888,  0.0080, -0.1955,
+         0.2748, -0.2751, -0.1164,  0.4707,  0.0911,  0.0342,  0.1696, -0.1209])}))
+
+>       torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   Failed: partial restore
+
+tests/test_round2.py:229: Failed
+__ test_corrupt_resume_rejected_before_writes[moment_inf-\u975e\u6709\u9650] ___
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b4')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x710562d77fe0>
+damage = 'moment_inf', reason = '非有限'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+            ck["modules"]["shared"]["weight"].fill_(float("nan"))
+        elif damage == "orphan_moment":
+            opt["state"][9999] = opt["state"].pop(0)
+        elif damage == "moment_inf":
+            opt["state"][0]["exp_avg"].fill_(float("inf"))
+        else:
+            opt["param_groups"][0]["capturable"] = True
+        path = tmp_path / "bad.pt"
+        torch.save(ck, path)
+        monkeypatch.setattr(
+            torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+        )
+        with pytest.raises(ValueError, match=reason):
+>           run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+tests/test_round2.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:505: in run
+    return _run(
+flowrl/runner.py:638: in _run
+    policy.restore(cfg.checkpoint, mode == "train")
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:389: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=16, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor... 0.1669,  0.2888,  0.0080, -0.1955,
+         0.2748, -0.2751, -0.1164,  0.4707,  0.0911,  0.0342,  0.1696, -0.1209])}))
+
+>       torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   Failed: partial restore
+
+tests/test_round2.py:229: Failed
+______ test_corrupt_resume_rejected_before_writes[capturable-capturable] _______
+
+tmp_path = PosixPath('/tmp/pytest-of-rob/pytest-131/test_corrupt_resume_rejected_b5')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x710562d388f0>
+damage = 'capturable', reason = 'capturable'
+
+    @pytest.mark.parametrize(
+        "damage, reason",
+        [
+            ("empty_semantics", "语义"),
+            ("fractional_update", "版本"),
+            ("weight_nan", "非有限"),
+            ("orphan_moment", "优化器"),
+            ("moment_inf", "非有限"),
+            ("capturable", "capturable"),
+        ],
+    )
+    def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+        cfg = config(tmp_path)
+        graph, *_ = simple()
+        saved = run(cfg, graph=graph)["checkpoint"]
+        ck = torch.load(saved, weights_only=True)
+        opt = ck["optim"]["opt"]
+        if damage == "empty_semantics":
+            ck["semantics"] = {}
+        elif damage == "fractional_update":
+            ck["update"] = 1.5
+        elif damage == "weight_nan":
+            ck["modules"]["shared"]["weight"].fill_(float("nan"))
+        elif damage == "orphan_moment":
+            opt["state"][9999] = opt["state"].pop(0)
+        elif damage == "moment_inf":
+            opt["state"][0]["exp_avg"].fill_(float("inf"))
+        else:
+            opt["param_groups"][0]["capturable"] = True
+        path = tmp_path / "bad.pt"
+        torch.save(ck, path)
+        monkeypatch.setattr(
+            torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+        )
+        with pytest.raises(ValueError, match=reason):
+>           run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+tests/test_round2.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+flowrl/runner.py:505: in run
+    return _run(
+flowrl/runner.py:638: in _run
+    policy.restore(cfg.checkpoint, mode == "train")
+flowrl/canvas.py:1659: in restore
+    self.batch_index = checkpoint.restore(self, path, train, comparison)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flowrl/checkpoint.py:389: in restore
+    learner.nets[k].load_state_dict(ck["modules"][k])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = (Sequential(
+  (0): Linear(in_features=4, out_features=16, bias=True)
+  (1): Tanh()
+), OrderedDict({'0.weight': tensor... 0.1669,  0.2888,  0.0080, -0.1955,
+         0.2748, -0.2751, -0.1164,  0.4707,  0.0911,  0.0342,  0.1696, -0.1209])}))
+
+>       torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   Failed: partial restore
+
+tests/test_round2.py:229: Failed
+=========================== short test summary info ============================
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[empty_semantics-\u8bed\u4e49]
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[fractional_update-\u7248\u672c]
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[weight_nan-\u975e\u6709\u9650]
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[orphan_moment-\u4f18\u5316\u5668]
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[moment_inf-\u975e\u6709\u9650]
+FAILED tests/test_round2.py::test_corrupt_resume_rejected_before_writes[capturable-capturable]
+6 failed, 16 deselected in 2.21s

@@ -1,0 +1,246 @@
+运行结果与梯度
+train · explicit · TanhNormal · cuda:0 · 15 个可训练参数 · 20261227T201648Z-aab76c7c
+关闭结果
+固定批试验 · 更新实验副本
+诊断 full
+参数版本 2
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+0.442229
+重放概率比最大误差
+1.19209e-7
+优化步数
+2
+更新吞吐量（帧/秒）
+150.283
+显存峰值（MiB）
+181.603
+裁剪前梯度
+0.60979
+采样毫秒
+16.8188
+更新毫秒
+106.466
+回合结束
+2
+时间截断
+0
+zero_grad → backward → clip → step · Update · 8ec6db
+参数版本
+1
+总目标
+0.444108
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+1.19209e-7
+动作梯度
+未采集
+总反传裁剪前
+0.613128
+裁剪后
+0.613128
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+Objective · e4be05.out	Loss · d88f38.a	2.98023e-8	-1	-2.98023e-8
+ValueLoss · 775e4a.out	Loss · d88f38.b	0.87174	0.5	0.43587
+Entropy · 11da3e.out	Loss · d88f38.c	1.67961	-0.01	-0.0167961
+Aux · 5cc006.out	Loss · d88f38.d	0.834464	0.03	0.0250339
+连线梯度 · 已记录 26 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 26
+无需梯度 8
+已求导 18
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 0e9463.vector → Actor · 447c19.x	无需梯度	—
+Actor · 447c19.out → RLSample · 6e9232.actor	已求导	
+0.436616
+
+RLInput · 0e9463.vector → Critic · c5d7ca.x	无需梯度	—
+Critic · c5d7ca.out → RLSample · 6e9232.critic	已求导	
+0.177008
+
+RLProbability · 6e1eed.logp → LogRatio · e959c2.a	已求导	
+0.353553
+
+RLProbability · 6e1eed.old → LogRatio · e959c2.b	无需梯度	—
+LogRatio · e959c2.out → Ratio · be3fb6.a	已求导	
+0.353553
+
+Ratio · be3fb6.out → Plain · 9b8193.a	已求导	
+0.176777
+
+RLGAE · da0620.advantage → Advantage · c1ee82.a	无需梯度	—
+Advantage · c1ee82.out → Plain · 9b8193.b	无需梯度	—
+Plain · 9b8193.out → Surrogate · b8440c.a	已求导	
+0.176777
+
+Ratio · be3fb6.out → Clip · 5047e7.a	已求导	
+0.176777
+
+Clip · 5047e7.out → Clipped · bcaa9d.a	已求导	
+0.176777
+
+Advantage · c1ee82.out → Clipped · bcaa9d.b	无需梯度	—
+Clipped · bcaa9d.out → Surrogate · b8440c.b	已求导	
+0.176777
+
+Surrogate · b8440c.out → Objective · e4be05.a	已求导	
+0.353553
+
+Objective · e4be05.out → Loss · d88f38.a	已求导	
+1
+
+RLProbability · 6e1eed.value → ValueLoss · 775e4a.a	已求导	
+0.157844
+
+RLGAE · da0620.target → ValueLoss · 775e4a.b	无需梯度	—
+ValueLoss · 775e4a.out → Loss · d88f38.b	已求导	
+0.5
+
+RLProbability · 6e1eed.entropy → Entropy · 11da3e.a	已求导	
+0.00353553
+
+Entropy · 11da3e.out → Loss · d88f38.c	已求导	
+0.01
+
+RLProbability · 6e1eed.value → Aux · 5cc006.a	已求导	
+0.019378
+
+RLInput · 0e9463.reward → Aux · 5cc006.b	无需梯度	—
+Aux · 5cc006.out → Loss · d88f38.d	已求导	
+0.03
+
+Loss · d88f38.out → Update · 8ec6db.loss	已求导	
+1
+损失梯度方向 · 0 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+Objective · e4be05.out
+ValueLoss · 775e4a.out
+Entropy · 11da3e.out
+Aux · 5cc006.out
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · 447c19	已求导	0.00316226	Objective · e4be05.out → 0.427639 · ValueLoss · 775e4a.out → 无路径 · Entropy · 11da3e.out → 0.757199 · Aux · 5cc006.out → 无路径
+Critic · c5d7ca	已求导	0.00223606	Objective · e4be05.out → 无路径 · ValueLoss · 775e4a.out → 0.774932 · Entropy · 11da3e.out → 无路径 · Aux · 5cc006.out → 1.62587
+zero_grad → backward → clip → step · Update · 8ec6db
+参数版本
+2
+总目标
+0.442229
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+0.00422667
+动作梯度
+未采集
+总反传裁剪前
+0.60979
+裁剪后
+0.60979
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+Objective · e4be05.out	Loss · d88f38.a	0.00103807	-1	-0.00103807
+ValueLoss · 775e4a.out	Loss · d88f38.b	0.870758	0.5	0.435379
+Entropy · 11da3e.out	Loss · d88f38.c	1.70779	-0.01	-0.0170779
+Aux · 5cc006.out	Loss · d88f38.d	0.83219	0.03	0.0249657
+连线梯度 · 已记录 26 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 26
+无需梯度 8
+已求导 18
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 0e9463.vector → Actor · 447c19.x	无需梯度	—
+Actor · 447c19.out → RLSample · 6e9232.actor	已求导	
+0.435858
+
+RLInput · 0e9463.vector → Critic · c5d7ca.x	无需梯度	—
+Critic · c5d7ca.out → RLSample · 6e9232.critic	已求导	
+0.176882
+
+RLProbability · 6e1eed.logp → LogRatio · e959c2.a	已求导	
+0.353246
+
+RLProbability · 6e1eed.old → LogRatio · e959c2.b	无需梯度	—
+LogRatio · e959c2.out → Ratio · be3fb6.a	已求导	
+0.353246
+
+Ratio · be3fb6.out → Plain · 9b8193.a	已求导	
+0.176777
+
+RLGAE · da0620.advantage → Advantage · c1ee82.a	无需梯度	—
+Advantage · c1ee82.out → Plain · 9b8193.b	无需梯度	—
+Plain · 9b8193.out → Surrogate · b8440c.a	已求导	
+0.176777
+
+Ratio · be3fb6.out → Clip · 5047e7.a	已求导	
+0.176777
+
+Clip · 5047e7.out → Clipped · bcaa9d.a	已求导	
+0.176777
+
+Advantage · c1ee82.out → Clipped · bcaa9d.b	无需梯度	—
+Clipped · bcaa9d.out → Surrogate · b8440c.b	已求导	
+0.176777
+
+Surrogate · b8440c.out → Objective · e4be05.a	已求导	
+0.353553
+
+Objective · e4be05.out → Loss · d88f38.a	已求导	
+1
+
+RLProbability · 6e1eed.value → ValueLoss · 775e4a.a	已求导	
+0.157742
+
+RLGAE · da0620.target → ValueLoss · 775e4a.b	无需梯度	—
+ValueLoss · 775e4a.out → Loss · d88f38.b	已求导	
+0.5
+
+RLProbability · 6e1eed.entropy → Entropy · 11da3e.a	已求导	
+0.00353553
+
+Entropy · 11da3e.out → Loss · d88f38.c	已求导	
+0.01
+
+RLProbability · 6e1eed.value → Aux · 5cc006.a	已求导	
+0.0193516
+
+RLInput · 0e9463.reward → Aux · 5cc006.b	无需梯度	—
+Aux · 5cc006.out → Loss · d88f38.d	已求导	
+0.03
+
+Loss · d88f38.out → Update · 8ec6db.loss	已求导	
+1
+损失梯度方向 · 0 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+Objective · e4be05.out
+ValueLoss · 775e4a.out
+Entropy · 11da3e.out
+Aux · 5cc006.out
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Actor · 447c19	已求导	0.0031616	Objective · e4be05.out → 0.426853 · ValueLoss · 775e4a.out → 无路径 · Entropy · 11da3e.out → 1.10123 · Aux · 5cc006.out → 无路径
+Critic · c5d7ca	已求导	0.002235	Objective · e4be05.out → 无路径 · ValueLoss · 775e4a.out → 0.774041 · Entropy · 11da3e.out → 无路径 · Aux · 5cc006.out → 1.622
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201648Z-aab76c7c
+用此检查点评估 8 步
+从此检查点继续训练
+在线 · gym · InvertedPendulum-v5 · /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201648Z-aab76c7c/latest.pt
+将清空固定批并切换到严格恢复。Ctrl+Z 可撤销，确认后再执行。

@@ -1,0 +1,170 @@
+运行结果与梯度
+train · explicit · Categorical · cuda:0 · 131 个可训练参数 · 20261227T201115Z-8524a171
+关闭结果
+仅反向检查 · 不更新参数
+诊断 full
+参数版本 0
+摘要有省略，请在追踪页载入完整报告
+训练与梯度
+执行图
+数据示波器
+追踪与对比
+运行配置
+样本与奖励
+设备与输入
+默认显示末批。可在追踪与对比页载入本次 report.json 查看已有的逐批记录。
+更新
+1
+总损失
+1.70924
+重放概率比最大误差
+5.96046e-8
+优化步数
+0
+显存峰值（MiB）
+181.673
+裁剪前梯度
+0.707291
+采样毫秒
+14.0517
+更新毫秒
+74.7151
+回合结束
+0
+时间截断
+0
+zero_grad → backward → clip · RLOptimize · 7ed3bd
+参数版本
+0
+总目标
+1.70924
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+5.96046e-8
+动作梯度
+未采集
+总反传裁剪前
+0.707291
+裁剪后
+0.707291
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · a08c71.policy	RLSum · 37d576.a	-4.47035e-8	1	-4.47035e-8
+RLClip · a08c71.value	RLSum · 37d576.b	3.43232	0.5	1.71616
+RLClip · a08c71.entropy	RLSum · 37d576.c	-0.692134	0.01	-0.00692134
+
+本次仅检查反向传播。参数未更新。
+
+连线梯度 · 已记录 9 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 9
+无需梯度 1
+已求导 8
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 778438.vector → Shared · a0b68c.x	无需梯度	—
+Shared · a0b68c.out → Actor · 43b4c7.x	已求导	
+0.18368
+
+Actor · 43b4c7.out → RLSample · 032f94.actor	已求导	
+0.255718
+
+Shared · a0b68c.out → Critic · f46920.x	已求导	
+0.0887936
+
+Critic · f46920.out → RLSample · 032f94.critic	已求导	
+0.176777
+
+RLClip · a08c71.policy → RLSum · 37d576.a	已求导	
+1
+
+RLClip · a08c71.value → RLSum · 37d576.b	已求导	
+0.5
+
+RLClip · a08c71.entropy → RLSum · 37d576.c	已求导	
+0.01
+
+RLSum · 37d576.out → RLOptimize · 7ed3bd.loss	已求导	
+1
+损失梯度方向 · 3 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+RLClip · a08c71.policy
+RLClip · a08c71.value
+RLClip · a08c71.entropy
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Shared · a0b68c	已求导	0	RLClip · a08c71.policy → 0.0589889 · RLClip · a08c71.value → 0.483629 · RLClip · a08c71.entropy → 0.0195642
+Actor · 43b4c7	已求导	0	RLClip · a08c71.policy → 0.110659 · RLClip · a08c71.value → 无路径 · RLClip · a08c71.entropy → 0.0367547
+Critic · f46920	已求导	0	RLClip · a08c71.policy → 无路径 · RLClip · a08c71.value → 1.30446 · RLClip · a08c71.entropy → 无路径
+zero_grad → backward → clip · RLOptimize · 7ed3bd
+参数版本
+0
+总目标
+1.70924
+累积真实步数
+0
+本次损失使用的概率比最大偏差
+5.96046e-8
+动作梯度
+未采集
+总反传裁剪前
+0.707291
+裁剪后
+0.707291
+学习率
+0.001
+实际来源	目标端口	原始值	权重	带符号贡献
+RLClip · a08c71.policy	RLSum · 37d576.a	-4.47035e-8	1	-4.47035e-8
+RLClip · a08c71.value	RLSum · 37d576.b	3.43232	0.5	1.71616
+RLClip · a08c71.entropy	RLSum · 37d576.c	-0.692134	0.01	-0.00692134
+
+本次仅检查反向传播。参数未更新。
+
+连线梯度 · 已记录 9 条
+箭头表示前向连线。条长按同一次总反传、裁剪前的最大 L₂ 归一化。无路径表示反传未到达，零梯度表示已经测得 0。
+在画布显示梯度
+全部 9
+无需梯度 1
+已求导 8
+来源 → 目标	反向状态	梯度 L₂
+RLInput · 778438.vector → Shared · a0b68c.x	无需梯度	—
+Shared · a0b68c.out → Actor · 43b4c7.x	已求导	
+0.18368
+
+Actor · 43b4c7.out → RLSample · 032f94.actor	已求导	
+0.255718
+
+Shared · a0b68c.out → Critic · f46920.x	已求导	
+0.0887936
+
+Critic · f46920.out → RLSample · 032f94.critic	已求导	
+0.176777
+
+RLClip · a08c71.policy → RLSum · 37d576.a	已求导	
+1
+
+RLClip · a08c71.value → RLSum · 37d576.b	已求导	
+0.5
+
+RLClip · a08c71.entropy → RLSum · 37d576.c	已求导	
+0.01
+
+RLSum · 37d576.out → RLOptimize · 7ed3bd.loss	已求导	
+1
+损失梯度方向 · 3 对夹角大于 90°
+参数模块
+梯度分项 
+全部损失
+RLClip · a08c71.policy
+RLClip · a08c71.value
+RLClip · a08c71.entropy
+ 分项梯度按每项原始损失计算，未乘权重。参数变化还受优化器状态影响。
+参数模块	总反传状态	变化 L₂	分项 → 模块参数的原始梯度 L₂
+Shared · a0b68c	已求导	0	RLClip · a08c71.policy → 0.0589889 · RLClip · a08c71.value → 0.483629 · RLClip · a08c71.entropy → 0.0195642
+Actor · 43b4c7	已求导	0	RLClip · a08c71.policy → 0.110659 · RLClip · a08c71.value → 无路径 · RLClip · a08c71.entropy → 0.0367547
+Critic · f46920	已求导	0	RLClip · a08c71.policy → 无路径 · RLClip · a08c71.value → 1.30446 · RLClip · a08c71.entropy → 无路径
+结果目录 /home/rob/RL_platform/FlowRL-cu128/runs/20261227T201115Z-8524a171
