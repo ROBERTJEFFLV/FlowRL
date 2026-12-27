@@ -644,10 +644,11 @@ def _run(
             if graph.restore_mode == "transfer_preview":
                 report.update(
                     status="completed",
-                    sample=policy.restoration,
-                    canvas=policy.evidence(),
+                    sample={},
+                    canvas=policy.evidence(graph.restore_mode),
                     restored_update=0,
                 )
+                write(dest / "execution.json", report["canvas"])
                 write(dest / "report.json", report)
                 return report
         report["restored_update"] = offset
@@ -914,7 +915,7 @@ def _run(
                 torch.cuda.max_memory_allocated(cfg.device) / 2**20
             )
         if graph:
-            report["canvas"] = policy.evidence()
+            report["canvas"] = policy.evidence(mode)
             write(dest / "execution.json", report["canvas"])
         report["status"] = "completed"
         write(dest / "report.json", report)

@@ -4,6 +4,17 @@ import gymnasium as gym
 import numpy as np
 
 
+def renderer_info(viewer):
+    """Read the current camera's GL strings without switching or opening a context."""
+    from OpenGL import GL
+
+    info = {"backend": viewer.backend}
+    for key in ("vendor", "renderer", "version"):
+        value = GL.glGetString(getattr(GL, "GL_" + key.upper()))
+        info[key] = value.decode(errors="replace") if value else None
+    return info
+
+
 class FrameFeatures(gym.Wrapper):
     """Observe a Gym camera through a user-editable, stateless two-frame transform."""
 

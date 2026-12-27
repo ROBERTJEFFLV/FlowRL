@@ -413,18 +413,24 @@ def detailed(graph, actual):
                     "抽样顺序",
                     t["port"],
                 )
-    if any(types[node] in ("RLClip", "RLGAE", "RLProbability") for node in params):
-        keys = ["actor"]
-        if any(types[node] in ("RLGRU", "RLLSTM", "RLDelay") for node in params):
-            keys.append("critic")
-        sample_inputs("check", 0, {}, keys)
-
     ops = []
     step = incoming[run]["optimize"][0]
     while step:
         assert step not in ops
         ops.append(step)
         step = incoming[step].get("previous", (None,))[0]
+    size = (params[root]["size"] if types[root] == "RLReplay"
+            else actual["environment_steps"] // steps)
+    if any(types[node] in ("RLClip", "RLGAE", "RLProbability") for node in params):
+        keys = ["actor"]
+        if any(types[node] in ("RLGRU", "RLLSTM", "RLDelay") for node in params):
+            keys.append("critic")
+        # Before any writes, the old policy is checked once per contiguous
+        # chunk using the smallest optimizer budget, even for a short tail.
+        width = min(params[op].get("minibatch_envs") or size
+                    for op in ops if types[op] == "RLOptimize")
+        for _ in range(0, size, width):
+            sample_inputs("check", 0, {}, keys)
     v = 0
     for op in reversed(ops):
         if params[op].get("start_at", 1) > 1:
@@ -435,11 +441,6 @@ def detailed(graph, actual):
                     emit("soft", op, v, (key,))
             continue
         mini = params[op].get("minibatch_envs", 0)
-        size = (
-            params[root]["size"]
-            if types[root] == "RLReplay"
-            else actual["environment_steps"] // steps
-        )
         chunks = (size + mini - 1) // mini if mini else 1
         for _ in range(params[op].get("repeats", 1) * chunks):
             call = emit("update", op, v + 1)

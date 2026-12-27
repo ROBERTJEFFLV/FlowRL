@@ -55,3 +55,18 @@ it('splits episodes, repeated replay windows, layers and optimizer versions inst
   row.samples!.forEach((s,j)=>Object.assign(s,{sample_index:j,env:0,replay_index:12}));
   expect(channels({...data,trace:[row]},'enc.out','collect')).toHaveLength(2);
 });
+
+it('distinguishes a batch prefix from a complete channel and respects padding',()=>{
+  const data=trace();
+  const row=data.trace[0];
+  row.shape=[8,8,2];
+  row.batch_axes=['environment','time'];
+  row.samples=Array.from({length:16},(_,j)=>({env:Math.floor(j/8),time:j%8,values:[j]}));
+  data.trace=[row];
+  const {unmount}=render(<SignalScope {...props} data={data}/>);
+  expect(screen.getByText(/本次调用仅记录 16 \/ 64 个样本/)).toBeInTheDocument();
+  unmount();
+  row.valid_steps=16;
+  render(<SignalScope {...props} data={data}/>);
+  expect(screen.queryByText(/本次调用仅记录/)).toBeNull();
+});

@@ -61,6 +61,12 @@ export function SignalScope({data, stale, display, close, openTrace, initial, in
   const i = Math.min(cursor, points.length-1);
   const focus = points[i];
   const row = focus?.row;
+  // A complete trace can still contain only a prefix of a batched call.
+  // The cursor counts a single channel; the sample count spans all lanes.
+  const recorded = row?.samples?.length ?? 0;
+  const total = typeof row?.valid_steps === 'number' ? row.valid_steps
+    : row?.batch_axes?.length && Array.isArray(row.shape)
+      ? row.shape.slice(0,row.batch_axes.length).reduce((n,d)=>n*d,1) : 0;
   const width = points.reduce((n,p) => Math.max(n,p.values.length), 0);
   const dim = Math.min(feature,Math.max(width-1,0));
   const targets = row && [...new Set(data.reads?.filter(r => r.source===row.node && r.port===row.port
@@ -105,6 +111,8 @@ export function SignalScope({data, stale, display, close, openTrace, initial, in
         <small> 如报告仍缺失，请开启 full 诊断后重新采集。</small>
       </div> : null}
     {focus && <div className={styles.instrument}>
+      {recorded>0 && recorded<total &&
+        <p role="note" className={ui.note}>本次调用仅记录 {recorded} / {total} 个样本。未记录的环境或时间步不会出现在选项中。请缩小批次或减少步数后重采。</p>}
       <div className={styles.strip}>
         <button type="button" disabled={stale} title={source}
           onClick={()=>revealPort(row.node,row.port,close,active+' · '+current.axis+' '+focus.x+' · 分量 '+dim+' 取值 '+format(focus.values[dim]))}>定位来源</button>

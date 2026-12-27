@@ -9,6 +9,7 @@ import torch
 from flowrl import Config, run
 from flowrl.canvas import Graph
 from flowrl.pendulum import Dynamics
+from flowrl.rollout import check_next
 from test_canvas import op, simple
 from test_round2_modules import policy
 
@@ -28,6 +29,55 @@ def settings(tmp_path, **overrides):
             | overrides
         )
     )
+
+
+def test_continuous_collector_reuses_bounds_and_refreshes_parameters(tmp_path, monkeypatch):
+    from flowrl.canvas import Frame
+
+    policy = Frame.policy
+    draws = []
+
+    def observe(frame):
+        dist = policy(frame)
+        if frame.phase == "collect":
+            draws.append((dist, dist.loc.clone(), dist.scale.clone()))
+        return dist
+
+    monkeypatch.setattr(Frame, "policy", observe)
+    result = run(settings(tmp_path), graph=simple()[0])
+    assert len(draws) == 6
+    assert len({id(dist) for dist, _, _ in draws}) == 1
+    assert not torch.equal(draws[0][1], draws[-1][1])
+    assert not torch.equal(draws[0][2], draws[-1][2])
+    assert result["history"][0]["ratio_error"] <= 2e-3
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_next_observation_uses_one_host_check_and_preserves_terminal_rules(shared):
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class ScalarReads(TorchDispatchMode):
+        count = 0
+
+        def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+            if func == torch.ops.aten._local_scalar_dense.default:
+                self.count += 1
+            return func(*args, **(kwargs or {}))
+
+    obs = torch.tensor([[1., 2.], [float("nan"), 4.]])
+    critic = obs if shared else torch.ones(2, 3)
+    terminal = torch.tensor([[False], [True]])
+    with ScalarReads() as reads:
+        valid = check_next(obs, critic, terminal, False)
+    assert reads.count == 1
+    assert valid.tolist() == [[True], [False]]
+    with pytest.raises(ValueError, match="Nonfinite"):
+        check_next(obs, critic, terminal, True)
+    with pytest.raises(ValueError, match="Nonfinite"):
+        check_next(obs, critic, torch.zeros_like(terminal), False)
+    critic[0, 0] = float("inf")
+    with pytest.raises(ValueError, match="Nonfinite"):
+        check_next(obs, critic, terminal, False)
 
 
 def test_same_torchrl_dynamics_and_gradient(tmp_path):
@@ -233,3 +283,20 @@ def test_partition_does_not_advance_sampler_rng_in_preflight(tmp_path):
         )
     for key in ("observation", "action", "action_log_prob"):
         torch.testing.assert_close(batches[0][key], batches[1][key], rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("audit", ["summary", "full", "off"])
+def test_minibatch_provenance_survives_truncated_trace(tmp_path, audit):
+    # 3 x 6 exceeds the 16-sample scope preview. Time crosses two resets.
+    g, *_ = simple()
+    g.end.node.params.update(repeats=2, minibatch_envs=3)
+    result = run(settings(tmp_path, num_envs=7), graph=Graph(g.root, g.end, audit=audit))
+    steps = result["history"][0]["steps"]
+    if audit == "off":
+        assert not any("env_ids" in step for step in steps)
+        return
+    for epoch in (1, 2):
+        rows = [step for step in steps if step["epoch"] == epoch]
+        assert [len(row["env_ids"]) for row in rows] == [3, 3, 1]
+        assert sorted(i for row in rows for i in row["env_ids"]) == list(range(7))
+        assert all(row["time_steps"] == 6 and row["ordered"] for row in rows)

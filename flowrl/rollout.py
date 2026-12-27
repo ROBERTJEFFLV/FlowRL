@@ -76,6 +76,22 @@ def make_env(cfg, observation_fn=None):
             single = GymEnv(cfg.env_id, **settings, **options)
         if cfg.arcade and not actions:
             actions.extend(single.unwrapped.get_action_meanings())
+        model = getattr(single.unwrapped, "model", None)
+        if model is not None and "mujoco" not in physics:
+            import mujoco
+
+            if isinstance(model, mujoco.MjModel):
+                physics["mujoco"] = dict(
+                    version=mujoco.__version__,
+                    nq=model.nq,
+                    nv=model.nv,
+                    nu=model.nu,
+                    timestep=model.opt.timestep,
+                    frame_skip=getattr(single.unwrapped, "frame_skip", None),
+                    ctrlrange=model.actuator_ctrlrange.tolist(),
+                    ctrllimited=model.actuator_ctrllimited.tolist(),
+                    source="local_spec" if processes else "environment",
+                )
         if processes and not cfg.dt and not cfg.arcade:
             # TorchRL also builds a local spec instance. Read the period here
             # instead of asking the worker to serialize the Gym/MuJoCo object.
@@ -209,12 +225,10 @@ def scores(
 
 def check_next(obs, critic, terminated, need_actual):
     valid = torch.isfinite(obs).all(-1, True)
-    critic_valid = torch.isfinite(critic).all(-1, True)
-    if (
-        not (valid | terminated).all()
-        or not (critic_valid | terminated).all()
-        or (need_actual and not valid.all())
-    ):
+    usable = valid if need_actual else valid | terminated
+    if critic is not obs:
+        usable = usable & (torch.isfinite(critic).all(-1, True) | terminated)
+    if not usable.all():
         raise ValueError(
             "Nonfinite next/terminal observation. For auto-reset tasks enable final_obs before using tracking or time-limit bootstrapping."
         )
@@ -262,6 +276,19 @@ class Sampler:
             else:
                 seeds, pids = [seed], []
             meta.update(worker_pids=pids, seeds=seeds)
+            if c.env_id == "FlowRL-CameraPendulum-v0" and "render" not in meta:
+                if isinstance(self.env, ParallelEnv):
+                    # Rendering belongs to the worker, not this process.
+                    meta["render"] = None
+                else:
+                    from .vision import renderer_info
+
+                    last = (
+                        self.env._envs[-1]
+                        if isinstance(self.env, SerialEnv)
+                        else self.env
+                    )
+                    meta["render"] = renderer_info(last.unwrapped.mujoco_renderer.viewer)
         self.obs, self.critic = self.fields(self.td)
         self.image = read(self.td, c.image_key, c, True) if c.image_key else None
         self.age = torch.zeros(self.B, 1, dtype=torch.long, device=c.device)
@@ -324,11 +351,11 @@ class Sampler:
                 raise InterruptedError("Run cancelled")
             if before_decision:
                 before_decision()
-            if (
-                not torch.isfinite(self.obs).all()
-                or not torch.isfinite(self.critic).all()
-                or not torch.isfinite(self.goal).all()
-            ):
+            # Combine device predicates before the one host-side decision.
+            finite = torch.isfinite(self.obs).all() & torch.isfinite(self.goal).all()
+            if self.critic is not self.obs:
+                finite = finite & torch.isfinite(self.critic).all()
+            if not finite:
                 raise ValueError(
                     "Invalid input before policy step. Check external target, reset and observation fields."
                 )

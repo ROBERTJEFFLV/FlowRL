@@ -302,6 +302,16 @@ def elapsed_discount(td, gamma):
     return gamma**ratio
 
 
+def rsample_and_log_prob(dist):
+    # TanhNormal must score the pre-tanh draw. Inverting a rounded, saturated
+    # action changes both the entropy and its gradient. Plain torch distributions
+    # may only expose the separate methods.
+    if hasattr(dist, "rsample_and_log_prob"):
+        return dist.rsample_and_log_prob()
+    action = dist.rsample()
+    return action, dist.log_prob(action)
+
+
 def gae(td, p):
     gamma = elapsed_discount(td, p.get("gamma", 0.99))
     lam = elapsed_discount(td, p.get("lam", 0.95))
@@ -475,7 +485,9 @@ class Frame:
                 self.learner.graph.sample,
                 "actor",
             )
-            self.dist_cache = self.learner.distribution(raw)
+            self.dist_cache = self.learner.distribution(
+                raw, sampling=self.phase in ("collect", "evaluate")
+            )
         return self.dist_cache
 
     def value(self):
@@ -800,7 +812,7 @@ class Frame:
             self.measure_ratio(dist)
             logp = dist.log_prob(td["action"])
             with self.probe_rng():
-                ent = dist.entropy() if learner.discrete else -dist.log_prob(dist.rsample())
+                ent = dist.entropy() if learner.discrete else -rsample_and_log_prob(dist)[1]
             return dict(
                 logp=logp.unsqueeze(-1),
                 old=td["action_log_prob"].unsqueeze(-1),
@@ -866,11 +878,15 @@ class Frame:
             if learner.discrete:
                 raise ValueError("重参数化需要连续动作空间")
             with self.probe_rng():
-                a = dist.deterministic_sample if p["deterministic"] else dist.rsample()
+                if p["deterministic"]:
+                    a = dist.deterministic_sample
+                    logp = dist.log_prob(a)
+                else:
+                    a, logp = rsample_and_log_prob(dist)
             if self.phase == "learn" and a.requires_grad:
                 a.retain_grad()
                 self.actions.append(a)
-            return dict(action=a, logp=dist.log_prob(a).unsqueeze(-1))
+            return dict(action=a, logp=logp.unsqueeze(-1))
         if k == "RLReturn":
             r, terminal, value = get("reward"), get("terminated"), get("next")
             if terminal.dtype != torch.bool or not (
@@ -985,6 +1001,7 @@ class CanvasLearner:
         self.loss_device = None
         spec = sim.action_spec if graph.fixed else sim.env.action_spec
         self.discrete = spec.domain == "discrete"
+        self._sampling_dist = None
         self.n = spec.space.n if self.discrete else spec.shape[-1]
         self.head = SimpleNamespace(
             width=self.n if self.discrete else 2 * self.n, feature_dim=sim.actor_dim
@@ -1406,14 +1423,24 @@ class CanvasLearner:
             self.nets[n.id] = net.to(self.cfg.device).eval()
         return self.nets[n.id]
 
-    def distribution(self, raw):
+    def distribution(self, raw, *, sampling=False):
         if raw.size(-1) != self.head.width:
             raise ValueError(
                 f"RLSample.actor 需要 {self.head.width} 列，实测 {raw.shape}"
             )
         if self.discrete:
             return Categorical(logits=raw)
-        return TanhNormal(*Split()(raw), **self.kwargs)
+        params = Split()(raw)
+        # The collector has fixed bounds. TorchRL can refresh loc and scale
+        # without reading those CUDA bounds back to the host on every step.
+        # Never mutate a distribution held by a differentiable loss frame.
+        if sampling and not torch.is_grad_enabled():
+            if self._sampling_dist is None:
+                self._sampling_dist = TanhNormal(*params, **self.kwargs)
+            else:
+                self._sampling_dist.update(*params)
+            return self._sampling_dist
+        return TanhNormal(*params, **self.kwargs)
 
     def clip(self, n):
         if n.id not in self.clips:
@@ -1721,6 +1748,7 @@ class CanvasLearner:
         self.rollout_version = self.version
         ratio, sequence_check = self._check_rollout(data)
         rows = []
+        origins = []
         trained_frames = 0
         self.batch_index += 1
         for op in self.graph.steps:
@@ -1777,7 +1805,29 @@ class CanvasLearner:
                     mini = data[indices]
                     row = self.optimize(op, mini)
                     row.update(epoch=epoch, minibatch=j, environments=len(indices))
+                    # Port previews only cover 16 points. Keep the real lane order
+                    # for audited, unpadded rollouts, including the short tail.
+                    if (self.graph.audit != "off" and self.invocation <= self.graph.limit
+                            and self.buffer is None and valid is None
+                            and all(k in mini for k in ("env_id", "episode_id", "step_id"))):
+                        ids, episodes, steps = mini["env_id"], mini["episode_id"], mini["step_id"]
+                        done = mini["next", "done"][:, :-1]
+                        ordered = (
+                            (ids == ids[:, :1]).all()
+                            & (episodes[:, 1:] == episodes[:, :-1] + done).all()
+                            & (steps[:, 1:] == (steps[:, :-1] + 1).masked_fill(done, 0)).all()
+                        )
+                        row["time_steps"] = mini.shape[1]
+                        origins.append((row, ids[:, 0].reshape(-1), ordered))
                     rows.append(row)
+        if origins:
+            # Transfer metadata once per update, never once per environment.
+            lanes = torch.cat([ids for _, ids, _ in origins]).tolist()
+            checks = torch.stack([ok for _, _, ok in origins]).tolist()
+            offset = 0
+            for (row, ids, _), ok in zip(origins, checks):
+                row.update(env_ids=lanes[offset : offset + len(ids)], ordered=ok)
+                offset += len(ids)
         result = next((row for row in reversed(rows) if "loss" in row), {})
         return dict(
             loss=result.get("loss"),
@@ -1985,7 +2035,7 @@ class CanvasLearner:
             for p, flag in flags.items():
                 p.requires_grad_(flag)
 
-    def evidence(self):
+    def evidence(self, mode="train"):
         return dict(
             plan=self.graph.plan,
             trace_schema=2,
@@ -1994,7 +2044,7 @@ class CanvasLearner:
             identity=self.identity,
             audit=self.graph.audit,
             offline=bool(self.graph.fixed),
-            intent=self.graph.intent,
+            intent=self.graph.intent if mode == "train" else mode,
             actor_goal=self.graph.actor_goal,
             critic_goal=self.graph.critic_goal,
             limit=self.graph.limit,

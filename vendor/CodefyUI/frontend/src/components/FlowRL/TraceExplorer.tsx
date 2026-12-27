@@ -20,7 +20,7 @@ type Read = {
   target_phase?:string; source_call?:number|null;
 };
 export type CanvasTrace = {
-  intent?:'compare'|'forward'|'backward'|'sandbox'|'train'; actor_goal?:boolean; critic_goal?:boolean;
+  intent?:'compare'|'forward'|'backward'|'sandbox'|'train'|'preview'|'eval'|'transfer_preview'; actor_goal?:boolean; critic_goal?:boolean;
   graph_id?:string; partial?:boolean; plan:Item[]; counts:Item[]; trace:Row[]; reads?:Read[];
   environment_steps:number; version:number; audit?:string; identity?:Record<string,string>;
   dropped?:number; bytes?:number; limit?:number; offline?:boolean; trace_schema?:number;

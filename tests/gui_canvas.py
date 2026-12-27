@@ -39,9 +39,9 @@ class Canvas(g.Studio):
         self.tab("節點")
         # Place the new card on a clear part of the canvas before editing it.
         area = self.page.locator(".react-flow").first.bounding_box()
-        boxes = [
-            item.bounding_box() for item in self.page.locator(".react-flow__node").all()
-        ]
+        nodes = self.page.locator(".react-flow__node")
+        boxes = [item.bounding_box() for item in nodes.all()]
+        before = set(nodes.evaluate_all("cards => cards.map(card => card.dataset.id)"))
         x, y = next(
             (
                 (x, y)
@@ -61,7 +61,11 @@ class Canvas(g.Studio):
         title = "開始" if kind == "Start" else kind
         expect(self.node(title)).to_be_visible()
         if label and label != title:
-            self.node(title).click(button="right", position={"x": 12, "y": 6})
+            # A second optimizer can still have the same default label as the
+            # first. Rename only the card just dropped by this mouse action.
+            candidates = nodes.filter(has=self.page.get_by_text(title, exact=True))
+            new, = [n for n in candidates.all() if n.get_attribute("data-id") not in before]
+            new.click(button="right", position={"x": 12, "y": 6})
             self.click("重新命名")
             self.prompt(label)
             title = label

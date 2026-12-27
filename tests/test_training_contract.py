@@ -175,3 +175,43 @@ def test_target_sync_covers_buffers_and_readonly(tmp_path):
         compare["canvas"]["version"] == 0
         and compare["history"][0]["steps"][-1]["delta"] == 0
     )
+
+
+@pytest.mark.parametrize("offset", [-12.0, 0.0, 12.0])
+@pytest.mark.parametrize("node_type", ["RLProbability", "RLAction"])
+def test_entropy_uses_the_sampled_normal_before_tanh(tmp_path, node_type, offset):
+    # Tanh rounds to the same bounded FP32 action for many distinct draws.
+    # A score reconstructed from that action is not the sampled score.
+    def shift(x):
+        return .01 * x + x.new_tensor([offset, 0.])
+
+    g, *_, total = simple()
+    sample, update = g.sample, g.end.node
+    raw = op("RLFunction", "shift", fn=shift, a=sample.inputs["actor"])
+    sample.inputs["actor"] = raw["out"]
+    total.inputs["c"] = total.inputs["a"].node["entropy"]
+    total.params.update(a=0., b=0., c=1.)
+    sample.params.update(steps=8, updates=1)
+    cfg = config(tmp_path, env_id="TorchRL-Pendulum-v0", num_envs=3)
+    original = run(cfg, graph=Graph(g.root, g.end))
+    run_dir = Path(original["run_dir"])
+    if node_type == "RLProbability":
+        p = op(node_type, "entropy", batch=sample["batch"])
+        score = op("RLMath", "negative", a=p["entropy"])
+        score.params["op"] = "negative"
+        value = score["out"]
+    else:
+        p = op(node_type, "draw", x=raw["out"])
+        p.params["deterministic"] = False
+        value = p["logp"]
+    mean = op("RLMath", "mean", a=value)
+    mean.params["op"] = "mean"
+    update.inputs["loss"] = mean["out"]
+    compared = run(cfg, graph=Graph(g.root, g.end, str(run_dir / "batch.pt")))
+    torch.testing.assert_close(compared["history"][0]["loss"],
+                               original["history"][0]["loss"], atol=1e-6, rtol=1e-5)
+    grad = [torch.load(next(Path(r["run_dir"]).glob("grad-*.pt")), weights_only=True)
+            for r in (original, compared)]
+    for param in ("actor.weight", "actor.bias", "shared.0.weight", "shared.0.bias"):
+        torch.testing.assert_close(grad[0][param]["raw"], grad[1][param]["raw"],
+                                   atol=1e-6, rtol=1e-5)

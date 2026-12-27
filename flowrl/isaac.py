@@ -147,6 +147,7 @@ def _physics_devices(sim, wrapper, device):
     backend = getattr(manager, "backend", None)
     physics = sim.cfg.sim.physics
     solver = getattr(physics, "solver_cfg", None)
+    native = getattr(backend, "solver", None)
     warp_dev = getattr(backend, "device", None)
     force_cpu = getattr(solver, "use_mujoco_cpu", None)
     requested = torch.device(device)
@@ -155,19 +156,38 @@ def _physics_devices(sim, wrapper, device):
     info = {"simulation_device": str(sim.device), "wrapper_device": str(wrapper.device),
             "newton_device": str(warp_dev) if warp_dev is not None else None,
             "use_mujoco_cpu": force_cpu, "physics": type(physics).__name__,
-            "solver": type(solver).__name__}
+            "solver": type(solver).__name__, "backend_class": type(backend).__name__,
+            "solver_class": type(native).__name__}
     for field in ("simulation_device", "wrapper_device"):
         observed = torch.device(info[field])
         if observed.type == "cuda" and observed.index is None:
             observed = torch.device(f"cuda:{torch.cuda.current_device()}")
         if observed != requested:
             raise RuntimeError(f"Isaac {field} mismatch: expected {requested}, observed {observed}")
+    preset = os.environ.get("FLOWRL_ISAAC_PHYSICS", "")
+    mjwarp = info["solver"] == "MJWarpSolverCfg"
+    if preset.startswith("newton") and not any(c.__name__ == "NewtonBackend" for c in type(backend).__mro__):
+        raise RuntimeError(f"Requested {preset}, expected Newton backend, observed {info['backend_class']}")
+    if preset == "newton_mjwarp" and not mjwarp:
+        raise RuntimeError(f"Requested MJWarp, observed {info['solver']}")
     if requested.type == "cuda":
-        if force_cpu:
-            raise RuntimeError("Requested CUDA physics, but use_mujoco_cpu=True")
-        if "newton" in type(physics).__name__.lower() or "newton" in type(manager).__name__.lower():
+        if force_cpu or (mjwarp and force_cpu is not False):
+            raise RuntimeError(f"Requested CUDA physics, expected use_mujoco_cpu=False, observed {force_cpu!r}")
+        if mjwarp or preset.startswith("newton") or "Newton" in info["physics"] or "Newton" in type(manager).__name__:
             if not getattr(warp_dev, "is_cuda", False) or warp_dev.ordinal != requested.index:
                 raise RuntimeError(f"Newton device mismatch: expected {requested}, observed {warp_dev}")
+        if mjwarp:
+            # Config and wrapper device do not prove where the solver stores state.
+            info["solver_use_mujoco_cpu"] = getattr(native, "use_mujoco_cpu", None)
+            if info["solver_use_mujoco_cpu"] is not False:
+                raise RuntimeError("MJWarp requires native solver.use_mujoco_cpu=False")
+            data = getattr(native, "mjw_data", None)
+            for key, owner, name in (("state_0", getattr(backend, "state_0", None), "joint_q"),
+                                     ("mjw_data", data, "qpos")):
+                actual = getattr(getattr(owner, name, None), "device", None)
+                if actual != warp_dev:
+                    raise RuntimeError(f"Newton {key}.{name} device mismatch: expected {warp_dev}, observed {actual}")
+                info[key + "_device"] = str(actual)
     return info
 
 

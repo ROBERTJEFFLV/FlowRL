@@ -135,3 +135,20 @@ def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
     after = learner.replay_state()
     assert before["size"] == after["size"] and before["writer"] == after["writer"]
     torch.testing.assert_close(before["slots"], after["slots"])
+
+
+@pytest.mark.parametrize("size", [0, 3, 7, 8])
+def test_detailed_reconstructs_minibatched_policy_checks(tmp_path, size):
+    cfg = Config(env_id="TorchRL-Pendulum-v0", num_envs=7, steps=6, updates=1,
+                 eval_steps=0, output=str(tmp_path))
+    graph, *_ = simple()
+    graph.sample.params.update(steps=cfg.steps, updates=1)
+    graph.end.node.params.update(minibatch_envs=size, repeats=2)
+    graph = Graph(graph.root, graph.end)
+    doc = exported(graph)
+    actual = run(cfg, graph=graph)["canvas"]
+    assert detailed(doc, actual)["reads"] == len(actual["reads"])
+    corrupt = deepcopy(actual)
+    next(c for c in corrupt["counts"] if c["phase"] == "check")["calls"] += 1
+    with pytest.raises(AssertionError, match="调用数"):
+        detailed(doc, corrupt)

@@ -1,6 +1,8 @@
 """Real CPU training and fixed-batch probes of user-visible execution contracts."""
 
 from copy import deepcopy
+from dataclasses import replace
+import json
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,21 @@ def setting(tmp_path):
     return Config(
         env_id="CartPole-v1", steps=8, updates=1, eval_steps=0, output=str(tmp_path)
     )
+
+
+@pytest.mark.parametrize("mode", ["preview", "eval"])
+def test_execution_artifact_identifies_read_only_run(tmp_path, mode):
+    cfg = setting(tmp_path)
+    graph, *_ = simple()
+    if mode == "eval":
+        trained = run(cfg, graph=graph)
+        cfg = replace(cfg, checkpoint=trained["checkpoint"], eval_steps=4)
+    report = run(cfg, mode=mode, graph=graph)
+    dest = Path(report["run_dir"])
+    trace = json.loads((dest / "execution.json").read_text())
+    assert trace["intent"] == report["canvas"]["intent"] == report["mode"] == mode
+    assert not report["history"]
+    assert not list(dest.glob("*.pt"))
 
 
 @pytest.mark.parametrize("mode", ["compare", "forward"])

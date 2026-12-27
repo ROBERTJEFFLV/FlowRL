@@ -1,5 +1,6 @@
 """Round 2 counterexamples. Direct formulas never consume the recorded trace."""
 
+import json
 from pathlib import Path
 from dataclasses import replace
 import torch
@@ -167,6 +168,12 @@ def test_transfer_and_semantics(tmp_path, monkeypatch):
         graph=Graph(g.root, g.end, restore_mode="transfer_preview"),
     )
     assert preview["restore"]["differences"]
+    dest = Path(preview["run_dir"])
+    assert preview["canvas"]["intent"] == "transfer_preview"
+    assert json.loads((dest / "execution.json").read_text()) == preview["canvas"]
+    assert preview["canvas"]["environment_steps"] == 0
+    assert not preview["sample"]
+    assert not preview["history"] and not list(dest.glob("*.pt"))
     transferred = run(
         replace(cfg, checkpoint=str(new)),
         graph=Graph(g.root, g.end, restore_mode="transfer"),

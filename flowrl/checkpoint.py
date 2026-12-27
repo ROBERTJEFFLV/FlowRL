@@ -221,7 +221,19 @@ def semantics(learner, reward):
 def differences(old, new, path=""):
     if isinstance(old, dict) and isinstance(new, dict):
         for k in sorted(old.keys() | new.keys()):
-            yield from differences(old.get(k), new.get(k), f"{path}.{k}" if path else k)
+            a, b = old.get(k), new.get(k)
+            if (
+                k == "params"
+                and path.startswith("training.")
+                and old.get("op") == new.get("op") == "RLSample"
+                and isinstance(a, dict)
+                and isinstance(b, dict)
+            ):
+                # Only the number of *additional* batches is a per-run budget.
+                # Keep the original plans intact, including old checkpoints.
+                a = {key: v for key, v in a.items() if key != "updates"}
+                b = {key: v for key, v in b.items() if key != "updates"}
+            yield from differences(a, b, f"{path}.{k}" if path else k)
     elif old != new:
         yield f"{path} 记录 {str(old)[:140]}，当前 {str(new)[:140]}"
 

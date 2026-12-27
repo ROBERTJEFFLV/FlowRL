@@ -19,6 +19,7 @@ type EdgeGradient={source:string; target:string; layer?:number; time?:number; ca
 interface UpdateStep extends RecordValue {
   edge_gradients?:EdgeGradient[];
   epoch?:number; minibatch?:number; ratio_error?:number; skipped?:boolean;
+  env_ids?:number[]; time_steps?:number; ordered?:boolean;
   conflicts?:{left:string;right:string;module:string;cosine:number}[];
   edge_gradients_partial?:boolean;
   id:string;
@@ -234,6 +235,9 @@ function StepDetails({step,display,stale,close}:{step:UpdateStep}&LocationProps)
     <Grid entries={{参数版本:step.version, 总目标:step.loss, 累积真实步数:step.real_steps,
       ...(step.epoch!=null?{训练轮次:step.epoch}:{}),
       ...(step.minibatch!=null?{小批次:step.minibatch}:{}),
+      ...(Array.isArray(step.env_ids)?{'环境编号（学习顺序）':step.env_ids.join(', ')}:{}),
+      ...(typeof step.ordered==='boolean'&&typeof step.time_steps==='number'
+        ?{时间顺序:(step.ordered?'连续':'不连续')+' · 每个环境 '+step.time_steps+' 步'}:{}),
       ...(step.ratio_error!=null?{本次损失使用的概率比最大偏差:step.ratio_error}:{}),
       ...(backward?{动作梯度:step.action_grad??'未采集',总反传裁剪前:step.norm, 裁剪后:step.clipped, 学习率:step.learning_rates}:{})}} />
     {step.components?.length ?
@@ -398,6 +402,9 @@ function skippedBatch(update:Update) {
 }
 
 const intents={
+  transfer_preview:'迁移预览 · 仅比较参数，未载入权重、采样或更新',
+  preview:'单步预览 · 不更新参数',
+  eval:'独立评估 · 不更新参数',
   compare:'只读对比 · 不反传、不更新参数',
   forward:'仅前向 · 不反传、不更新参数',
   backward:'仅反向检查 · 不更新参数',
@@ -468,7 +475,8 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
       .then(([report, sample]) => {
         if (!stop) {
           set({ report, sample });
-          select(probe && report.canvas ? '数据示波器' : report.last_update ? '训练与梯度' : '样本与奖励');
+          select(report.restore?.mode==='transfer_preview' ? '运行配置' :
+            probe && report.canvas ? '数据示波器' : report.last_update ? '训练与梯度' : '样本与奖励');
         }
       })
       .catch((e) => {
@@ -481,7 +489,10 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
   const report = data?.report,
     last = history[batch]??report?.last_update,
     seq = report?.last_update?.sequence;
-  const intent=report?.mode==='train' ? report?.canvas?.intent : undefined;
+  // Older execution traces inherited the graph's training intent even in read-only runs.
+  const transferPreview=report?.restore?.mode==='transfer_preview';
+  const intent=transferPreview ? 'transfer_preview' :
+    report?.canvas && (report.mode==='preview'||report.mode==='eval' ? report.mode : report.canvas.intent);
   const noBackward=intent==='compare'||intent==='forward';
   const terms = data?.sample.terms as Record<string, Stats> | undefined;
   const scores = report?.evaluation;
@@ -513,13 +524,13 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
           <small>
             {report
               ? [
-                  report.mode,
+                  transferPreview ? intent : report.mode,
                   report.engine || (report.canvas ? 'explicit' : 'legacy'),
                   report.distribution,
                   report.hardware.device,
-                  report.trainable + ' 个可训练参数',
+                  typeof report.trainable==='number' && report.trainable + ' 个可训练参数',
                   report.run_dir.split('/').pop(),
-                ].join(' · ')
+                ].filter(Boolean).join(' · ')
               : failure ? '节点执行失败' : '读取最近一次运行'}
           </small>
         </div>
@@ -531,7 +542,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
       {stale && <p className={ui.note} role="note">画布版本与运行快照不同或无法核实。仅显示历史记录，已禁用定位和奖励应用。请撤销改动或重新执行。</p>}
       {report && data && (
         <>
-          {intent&&report.mode==='train'&&<div className={ui.overview}>
+          {intent&&<div className={ui.overview}>
             <strong>{intents[intent]}</strong>
             <span>诊断 {report.canvas?.audit??'未知'}</span>
             <span>参数版本 {report.canvas?.version}</span>
@@ -540,10 +551,10 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
           <nav className={ui.tabs} aria-label="结果视图">
             {[
               ...(last ? ['训练与梯度'] : []),
-              ...(report.canvas ? ['执行图','数据示波器','追踪与对比'] : []),
+              ...(report.canvas && !transferPreview ? ['执行图','数据示波器','追踪与对比'] : []),
               '运行配置',
               ...(seq ? ['GRU 序列'] : []),
-              '样本与奖励',
+              ...(!transferPreview ? ['样本与奖励'] : []),
               ...(report.transitions?.length ? ['动作与时序'] : []),
               '设备与输入',
             ].map((n) => (
@@ -553,9 +564,9 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
             ))}
           </nav>
           {page === '运行配置' && <>
+            {report.restore && <><h3>本次恢复范围</h3><Grid entries={report.restore} /></>}
             <h3>画布当前配置 · 下次执行生效</h3>
             <RunSetup scene={scene} id={id} />
-            {report.restore && <><h3>本次恢复范围</h3><Grid entries={report.restore} /></>}
           </>}
           {visitedTrace && report.canvas && <div hidden={page!=='追踪与对比'}>
             {!!history.length&&<button type="button" onClick={()=>select('训练与梯度')}>查看已载入的 {history.length} 批训练记录</button>}

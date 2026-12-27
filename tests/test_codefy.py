@@ -96,6 +96,34 @@ class CodefyIntegration(unittest.TestCase):
                 self.assertEqual(edge["sourceHandle"], bad)
             train.assert_not_called()
 
+    def test_agent_checks_cycles_in_run_dependencies_only(self):
+        from codefy.editor_api import agent_check_graph
+        from codefy.runner import check
+
+        doc = json.loads((ROOT / "examples/round2/P0.json").read_text())
+        edges = doc["edges"]
+        vector = next(e for e in edges if e["sourceHandle"] == "vector")
+        actor = next(e for e in edges if e["targetHandle"] == "actor")
+        vector.update(source=actor["source"], sourceHandle="out")
+        review = agent_check_graph(doc)
+        self.assertFalse(review["ok"])
+        issue = next(item for item in review["issues"] if item["code"] == "cycle")
+        self.assertIn(issue["node"], (actor["source"], vector["target"]))
+        self.assertNotIn("repair", issue)
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            check(doc)
+
+        # Keep a detached cyclic draft alongside the restored, executable graph.
+        doc = json.loads((ROOT / "examples/round2/P0.json").read_text())
+        layer = next(n for n in doc["nodes"] if n["type"] == "RLLayer")
+        doc["nodes"].extend([dict(layer, id=key) for key in ("a", "b")])
+        doc["edges"].extend(
+            dict(vector, id="draft-" + src, source=src, target=dst)
+            for src, dst in (("a", "b"), ("b", "a"))
+        )
+        self.assertTrue(agent_check_graph(doc)["ok"])
+        check(doc)
+
     def test_graphs_and_skill(self):
         from app.core.skills.registry import active_skills
         from codefy.runner import check

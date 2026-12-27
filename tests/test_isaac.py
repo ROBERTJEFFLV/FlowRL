@@ -44,6 +44,55 @@ class IsaacGuards(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "use_mujoco_cpu"):
             isaac._physics_devices(sim, wrapper, "cuda:0")
 
+    def test_mjwarp_requires_explicit_gpu_solver_and_live_arrays(self):
+        device = SimpleNamespace(is_cuda=True, ordinal=0)
+        array = SimpleNamespace(device=device)
+        solver = type("MJWarpSolverCfg", (), {})()
+        physics = type("NewtonCfg", (), {})()
+        physics.solver_cfg = solver
+        backend = type("NewtonBackend", (), {})()
+        backend.device = device
+        backend.state_0 = SimpleNamespace(joint_q=array)
+        backend.solver = SimpleNamespace(mjw_data=SimpleNamespace(qpos=array), use_mujoco_cpu=False)
+        manager = SimpleNamespace(backend=backend)
+        sim = SimpleNamespace(device="cuda:0", sim=SimpleNamespace(backend_manager=manager),
+                              cfg=SimpleNamespace(sim=SimpleNamespace(physics=physics)))
+
+        def check():
+            return isaac._physics_devices(sim, SimpleNamespace(device="cuda:0"), "cuda:0")
+
+        with patch.dict(os.environ, FLOWRL_ISAAC_PHYSICS="newton_mjwarp"):
+            with self.assertRaisesRegex(RuntimeError, "use_mujoco_cpu"):
+                check()
+            for flag in (None, True, 0):
+                solver.use_mujoco_cpu = flag
+                with self.subTest(flag=flag), self.assertRaisesRegex(RuntimeError, "use_mujoco_cpu"):
+                    check()
+            solver.use_mujoco_cpu = False
+            self.assertIs(check()["use_mujoco_cpu"], False)
+            for flag in (True, None):
+                backend.solver.use_mujoco_cpu = flag
+                with self.subTest(native=flag), self.assertRaisesRegex(RuntimeError, "use_mujoco_cpu"):
+                    check()
+            backend.solver.use_mujoco_cpu = False
+            backend.device = SimpleNamespace(is_cuda=True, ordinal=1)
+            with self.assertRaisesRegex(RuntimeError, "Newton device"):
+                check()
+            backend.device = device
+            backend.solver.mjw_data.qpos = SimpleNamespace(device=SimpleNamespace(is_cuda=True, ordinal=1))
+            with self.assertRaisesRegex(RuntimeError, "mjw_data"):
+                check()
+            backend.solver.mjw_data.qpos = array
+            manager.backend = SimpleNamespace(device=device)
+            with self.assertRaisesRegex(RuntimeError, "Newton backend"):
+                check()
+            manager.backend = backend
+            physics.solver_cfg = SimpleNamespace()
+            with self.assertRaisesRegex(RuntimeError, "MJWarp"):
+                check()
+        # A different, unrequested Newton solver has no use_mujoco_cpu field.
+        self.assertIsNone(check()["use_mujoco_cpu"])
+
     def test_action_contract(self):
         unbounded = gym.spaces.Box(-float("inf"), float("inf"), shape=(1,))
         bounded = gym.spaces.Box(-1., 2., shape=(1,))
@@ -117,7 +166,9 @@ class IsaacIntegration(unittest.TestCase):
         self.assertEqual(result["simulation_device"], result["wrapper_device"])
         if device.startswith("cuda"):
             self.assertTrue(result["newton_device"].startswith("cuda"))
-            self.assertFalse(result["use_mujoco_cpu"])
+            if result["solver"] == "MJWarpSolverCfg":
+                self.assertIs(result["use_mujoco_cpu"], False)
+                self.assertIs(result["solver_use_mujoco_cpu"], False)
         self.assertEqual(result["batch"], [2])
         self.assertEqual(result["partial_and_full_reset"], "passed")
         self.assertGreater(result["dt"], 0)

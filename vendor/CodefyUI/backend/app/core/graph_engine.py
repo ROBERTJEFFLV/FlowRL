@@ -2009,6 +2009,11 @@ def validate_graph(
         executable_node_ids = {n["id"] for n in nodes}
     else:
         executable_node_ids = reachable_from_entry_points(entry_ids, edges)
+        # The scheduler also retains untriggered producers of reachable nodes.
+        # A cycle in those inputs is executable even without its own Start.
+        executable_node_ids = reachable_from_entry_points(
+            list(executable_node_ids), edges, upstream=True
+        )
 
     # MODIFIED: Run cycle detection on the EXECUTABLE subgraph only.
     # Drafts (nodes outside executable_node_ids) are skipped.
@@ -2149,8 +2154,10 @@ def find_entry_points(
 def reachable_from_entry_points(
     entry_ids: list[str],
     edges: list[dict],
+    *,
+    upstream: bool = False,
 ) -> set[str]:
-    """BFS forward from entry_ids through DATA edges only.
+    """Walk DATA edges from entry_ids, following inputs when upstream is set.
 
     Trigger edges are markers, not data dependencies, and are not
     traversed. The seed entry_ids themselves are always included in the
@@ -2162,7 +2169,10 @@ def reachable_from_entry_points(
     adj: dict[str, list[str]] = {}
     for e in edges:
         if e.get("type", "data") == "data":
-            adj.setdefault(e["source"], []).append(e["target"])
+            src, dst = e["source"], e["target"]
+            if upstream:
+                src, dst = dst, src
+            adj.setdefault(src, []).append(dst)
     while frontier:
         node = frontier.pop()
         for next_node in adj.get(node, []):
@@ -2718,12 +2728,9 @@ def prepare_executable_graph(
         # rescued preset sibling already does today (topological
         # scheduling only orders by DATA edges; trigger edges are markers,
         # not a precondition to run -- see topological_sort/_levels).
-        for edge in expanded_edges:
-            if (
-                edge.get("type", "data") == "data"
-                and edge["target"] in executable_ids
-            ):
-                executable_ids.add(edge["source"])
+        executable_ids = reachable_from_entry_points(
+            list(executable_ids), expanded_edges, upstream=True
+        )
 
         if len(executable_ids) == before:
             break

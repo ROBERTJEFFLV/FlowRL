@@ -141,6 +141,18 @@ it('shows a reachable upstream error without fetching a missing result or citing
   expect(fetchOutput).not.toHaveBeenCalled();
 });
 
+it.each([['preview','单步预览'],['eval','独立评估']])('uses the actual %s mode for older train-labelled traces', async (mode, title) => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockResolvedValueOnce({type:'string',value:JSON.stringify({
+    mode,hardware:{device:'cpu'},run_dir:'local',
+    canvas:{intent:'train',version:3,audit:'full',trace:[],plan:[],counts:[]},
+  })} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+  expect(await screen.findByText(title,{exact:false})).toBeInTheDocument();
+  expect(screen.queryByText('在线训练')).not.toBeInTheDocument();
+});
+
 function runStep(intent:string,step:Record<string,unknown>) {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   vi.mocked(fetchOutput).mockResolvedValueOnce({ type:'string', value:JSON.stringify({
@@ -270,4 +282,24 @@ it('opens the exact traced port and phase even when the default differs',async()
   expect(screen.getByRole('combobox',{name:'输出端口'})).toHaveValue('enc.out');
   expect(screen.getByRole('combobox',{name:'阶段'})).toHaveValue('learn');
   expect(screen.getByText(/调用号 1 · \[0\] 8/)).toBeInTheDocument();
+});
+
+it('shows the measured minibatch order, including a short last batch',async()=>{
+  runStep('train',{order:['forward'],epoch:1,minibatch:3,env_ids:[5],time_steps:6,ordered:true});
+  expect(await screen.findByText('环境编号（学习顺序）')).toBeInTheDocument();
+  expect(screen.getByText('连续 · 每个环境 6 步')).toBeInTheDocument();
+});
+
+it('shows transfer preview differences instead of training or a sample in older reports',async()=>{
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const summary={mode:'train',hardware:{device:'cpu'},run_dir:'demo',trainable:null,
+    restore:{mode:'transfer_preview',differences:['Shared 16 → 32']},
+    canvas:{intent:'train',version:0,environment_steps:0,plan:[],trace:[],counts:[]}};
+  vi.mocked(fetchOutput).mockResolvedValueOnce({type:'string',value:JSON.stringify(summary)} as Awaited<ReturnType<typeof fetchOutput>>);
+  render(<RunResults id="a" />);
+  fireEvent.click(screen.getByRole('button',{name:'运行结果与梯度'}));
+  expect(await screen.findByText(/迁移预览/)).toBeInTheDocument();
+  expect(screen.getByText('Shared 16 → 32')).toBeInTheDocument();
+  expect(screen.queryByText(/在线训练|首个实际样本|null 个可训练参数/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'样本与奖励'})).not.toBeInTheDocument();
 });
