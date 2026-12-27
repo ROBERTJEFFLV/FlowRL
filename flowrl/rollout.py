@@ -172,14 +172,12 @@ def read(td, key, cfg, image=False):
             if val.shape[-1] not in (1, 3, 4):
                 raise ValueError(f"{key}: missing channel dimension")
             val = val.movedim(-1, -3)
-        return val.reshape(cfg.num_envs, *val.shape[-3:]).to(cfg.device).clone()
+        return val.reshape(cfg.num_envs, *val.shape[-3:]).to(cfg.device, copy=True)
     if val.ndim > td.ndim + 1:
         raise ValueError(
             f"{key}: expected vector, got {tuple(val.shape)}. Use image_key or define a transform."
         )
-    return (
-        val.reshape(cfg.num_envs, -1).to(device=cfg.device, dtype=torch.float32).clone()
-    )
+    return val.reshape(cfg.num_envs, -1).to(cfg.device, torch.float32, copy=True)
 
 
 def scores(
@@ -298,7 +296,7 @@ class Sampler:
         self.memory = torch.zeros(
             self.B, c.hidden if c.model == "gru" else 1, device=c.device
         )
-        self.goal = self.source.get(self.age.double()).float()
+        self.goal = self.source.get(self.elapsed).float()
         self.goal_info = dict(
             self.source.last if c.source == "csv" else self.source.info
         )
@@ -340,8 +338,9 @@ class Sampler:
         canvas = hasattr(learner, "graph")
         if canvas:
             env_id = torch.arange(self.B, device=c.device).view(self.B, 1)
-        if canvas and self.memory.shape[-1] != max(learner.graph.width, 1):
-            self.memory = self.memory.new_zeros(self.B, max(learner.graph.width, 1))
+            width = max(learner.graph.width, 1)
+            if self.memory.shape[-1] != width:
+                self.memory = self.memory.new_zeros(self.B, width)
         # ParallelEnv forwards *any* missing attribute to the children; even
         # probing the optional window hooks can crash all Gym workers.
         local = not isinstance(self.env, ParallelEnv)
@@ -364,17 +363,15 @@ class Sampler:
                     features=self.bind(self.obs, self.goal),
                     memory=self.memory,
                     is_init=self.age == 0,
-                    critic_features=self.bind(self.critic, self.goal),
+                    critic_features=self.critic if canvas else self.bind(self.critic, self.goal),
                     observation=self.obs,
                     goal=self.goal,
                     step_id=self.age,
                     episode_id=self.episode,
+                    time_s=self.elapsed,
                 ),
                 batch_size=[self.B],
                 device=c.device,
-            )
-            td["time_s"] = (
-                self.elapsed if self.realtime else self.age.double() * self.dt
             )
             if c.source == "csv":
                 td["reference_s"] = self.goal_info["sample_s"]
@@ -398,7 +395,6 @@ class Sampler:
                 ExplorationType.DETERMINISTIC if evaluation else ExplorationType.RANDOM
             ):
                 if canvas:
-                    td["critic_features"] = self.critic
                     td["boundary"] = torch.full_like(
                         td["is_init"], logical_start and index == 0
                     )
@@ -425,7 +421,7 @@ class Sampler:
             def flag(key):
                 v = end.get(key, None)
                 return (
-                    v.reshape(self.B, 1).bool().clone()
+                    v.reshape(self.B, 1).to(torch.bool, copy=True)
                     if v is not None
                     else torch.zeros_like(self.age, dtype=torch.bool)
                 )
@@ -446,7 +442,7 @@ class Sampler:
                 self.reward_fn is not None
                 or (c.weight > 0 and c.reward_mode != "metric"),
             )
-            base = end["reward"].float().reshape(self.B, 1).clone()
+            base = end["reward"].reshape(self.B, 1).to(torch.float32, copy=True)
             terms = {}
             end_image = (
                 read(end, c.image_key, c, True)
@@ -477,17 +473,20 @@ class Sampler:
             if not torch.isfinite(reward).all():
                 raise FloatingPointError("Non-finite reward")
             event = getattr(self.env, "last_transition", None) if local else None
+            age = self.age + 1
+            next_age = age.masked_fill(done, 0)
             if self.realtime:
                 dt = event["elapsed_s"]
                 if not (0 < dt < float("inf") and 0 < self.dt < float("inf")):
                     raise ValueError("实际控制时间和参考周期必须是有限正数（秒）")
-                td["elapsed_ratio"] = torch.full_like(base, dt / self.dt)
+                ratio = dt / self.dt
+                td["elapsed_ratio"] = torch.full_like(base, ratio)
                 end_time = self.elapsed + dt
                 self.elapsed = end_time.masked_fill(done, 0)
-                td["discount"] = torch.full_like(base, c.gamma ** (dt / self.dt))
-                td["trace_lambda"] = torch.full_like(
-                    base, c.gae_lambda ** (dt / self.dt)
-                )
+                td["discount"] = torch.full_like(base, c.gamma**ratio)
+                td["trace_lambda"] = torch.full_like(base, c.gae_lambda**ratio)
+            else:
+                self.elapsed = next_age.double() * self.dt
             if event:
                 self.transitions.append(
                     dict(
@@ -508,10 +507,7 @@ class Sampler:
                         time_s=td["time_s"].item(),
                     )
                 )
-            next_age = (self.age + 1).masked_fill(done, 0)
-            goal = self.source.get(
-                self.elapsed if self.realtime else next_age.double() * self.dt
-            ).float()
+            goal = self.source.get(self.elapsed).float()
             if c.source == "csv":
                 self.goal_info = dict(self.source.last)
             elif c.source == "udp":
@@ -519,33 +515,25 @@ class Sampler:
             # A time-limit transition belongs to the previous episode. Its value cannot use a reset goal.
             if c.source == "csv" and trunc.any():
                 terminal_goal = self.source.get(
-                    end_time if self.realtime else (self.age + 1).double() * self.dt
+                    end_time if self.realtime else age.double() * self.dt
                 ).float()
             else:
                 terminal_goal = self.goal
             bootstrap_goal = torch.where(done, terminal_goal, goal)
-            boot_input = self.bind(next_critic.masked_fill(term, 0), bootstrap_goal)
-            state = ()
-            if c.shared_visual:
-                # Bootstrap a time limit on the terminal frame and the live carry,
-                # before the next episode gets its own zero memory.
-                state = (td["memory_out"], torch.zeros_like(done), end_image)
+            critic = next_critic.masked_fill(term, 0)
+            # Timeouts bootstrap on the terminal frame with the pre-reset memory.
             if canvas:
-                # Timeouts bootstrap before the episode reset, using the live state.
                 td["next_boundary"] = (
                     ~done
                     if logical_end and index + 1 == count
                     else torch.zeros_like(done)
                 )
                 boot = learner.bootstrap(
-                    td,
-                    next_obs.masked_fill(term, 0),
-                    next_critic.masked_fill(term, 0),
-                    end_image,
-                    bootstrap_goal,
-                ).masked_fill(term, 0.0)
+                    td, next_obs.masked_fill(term, 0), critic, end_image, bootstrap_goal
+                )
             else:
-                boot = learner.value.module(boot_input, *state).masked_fill(term, 0.0)
+                state = (td["memory_out"], torch.zeros_like(done), end_image) if c.shared_visual else ()
+                boot = learner.value.module(self.bind(critic, bootstrap_goal), *state)
             td["next"] = TensorDict(
                 dict(
                     observation=next_obs,
@@ -553,7 +541,7 @@ class Sampler:
                     done=done,
                     truncated=trunc,
                     reward=reward,
-                    state_value=boot,
+                    state_value=boot.masked_fill(term, 0.0),
                     goal=bootstrap_goal,
                 ),
                 [self.B],

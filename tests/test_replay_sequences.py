@@ -95,6 +95,30 @@ def test_wrap_restore_and_replay_addresses(tmp_path):
             learner.load_replay(state, into=learner._new_replay())
 
 
+def test_replay_restore_before_parameter_write(tmp_path, monkeypatch):
+    with session(tmp_path, recurrent(capacity=6)) as (sim, learner):
+        learner.update(sim.collect(learner, 4), 1)
+        path = tmp_path / "resume.pt"
+        learner.save(path, 1)
+        assert learner.restore(path, True) == 1
+        before = learner.replay_state()
+        monkeypatch.setattr(torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore"))
+        for damage in ("mask_dtype", "cursor", "missing_mask"):
+            doc = torch.load(path, weights_only=True)
+            ring = doc["replay"]
+            if damage == "missing_mask":
+                del ring["slots"]["replay_end"]
+            elif damage == "mask_dtype":
+                ring["slots"]["replay_end"] = ring["slots"]["replay_end"].float()
+            else:
+                ring["writer"]["_cursor"] = 1.5
+            bad = tmp_path / f"{damage}.pt"
+            torch.save(doc, bad)
+            with pytest.raises(ValueError, match="序列边界|写指针"):
+                learner.restore(bad, True)
+            torch.testing.assert_close(before, learner.replay_state())
+
+
 def test_replay_breaks_and_short_episodes(tmp_path):
     graph = recurrent()
     with session(tmp_path, graph) as (sim, learner):

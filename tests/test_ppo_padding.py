@@ -14,6 +14,24 @@ from test_canvas import simple
 from test_round2_modules import policy
 
 
+def test_masked_summary_counts_only_valid_steps_and_keeps_camera_inputs():
+    from flowrl.runner import summary
+
+    x = torch.tensor([[[1.], [2.]], [[3.], [float("nan")]]])
+    done = torch.tensor([[[False], [True]], [[True], [True]]])
+    pixels = torch.zeros(2, 2, 4, 84, 84, dtype=torch.uint8)
+    td = TensorDict(dict(
+        _flowrl_valid=torch.tensor([[True, True], [True, False]]),
+        env_reward=x, return_so_far=x, valid_next=~done, actual=x, tracking=x, goal=x + 2, pixels=pixels,
+        next=dict(reward=-x, done=done, terminated=done, truncated=torch.zeros_like(done), pixels=pixels),
+    ), [2, 2])
+    assert summary(td) == dict(
+        frames=3, episodes=2, mean_return=2.5, env_reward=2., reward=-2.,
+        mae=2., tracking=1., truncated=0, terminated=2,
+    )
+    assert td["pixels"] is pixels and td["next", "pixels"] is pixels
+
+
 @pytest.mark.parametrize("kind", ["RLGRU", "RLLSTM", "continuous"])
 def test_padded_fixed_batch_ignores_poison(tmp_path, kind):
     continuous = kind == "continuous"
@@ -129,8 +147,9 @@ def test_reject_non_prefix_ambiguous_masks_and_custom_functions():
         prepare_padding(td, graph)
 
 
-def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
+def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path, monkeypatch):
     from dataclasses import replace
+    from flowrl import checkpoint
 
     cfg = Config(
         env_id="CartPole-v1",
@@ -150,6 +169,12 @@ def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
     short = run(replace(cfg, steps=3), graph=Graph(g.root, g.end, str(path)))
     td["valid"] = (torch.arange(6) < 3).expand(2, -1)
     torch.save(dict(saved, data=td.to_dict()), path)
+    # The loader has already cleaned every field, including any camera streams.
+    def clean_once(data, *args):
+        assert "_flowrl_valid" not in data
+        return prepare_padding(data, *args)
+
+    monkeypatch.setattr(checkpoint, "prepare_padding", clean_once)
     padded = run(cfg, graph=Graph(g.root, g.end, str(path)))
     assert padded["history"][0]["loss"] == pytest.approx(
         short["history"][0]["loss"], abs=1e-6
@@ -158,3 +183,7 @@ def test_rectangular_prefix_matches_physically_cropped_batch(tmp_path):
     torch.testing.assert_close(
         states[0]["modules"], states[1]["modules"], atol=1e-6, rtol=1e-6
     )
+    td["_flowrl_valid"] = td["valid"]
+    torch.save(dict(saved, data=td.to_dict()), path)
+    with pytest.raises(ValueError, match="内部字段"):
+        run(cfg, graph=Graph(g.root, g.end, str(path)))

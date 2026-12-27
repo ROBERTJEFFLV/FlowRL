@@ -136,8 +136,10 @@ def test_encoder_input_matches_image_diagnostics():
         torch.tensor([0.0, 0.5, 1.0]),
     ):
         x = image.reshape(1, 1, 1, 3)
+        before = x.clone()
         y = encoder_input(x)
         info = image_binding(x, "pixels", True)
+        assert torch.equal(x, before)
         assert info["consumer"] == "actor+critic"
         assert info["dtype"] == str(x.dtype)
         assert info["encoder_dtype"] == str(y.dtype) == "torch.float32"

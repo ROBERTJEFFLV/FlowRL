@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -65,7 +65,7 @@ class Config:
         return self.backend == "gym" and self.env_id.startswith("ALE/")
 
     def validate(self, *, offline=False):
-        for k, default in asdict(Config()).items():
+        for k, default in vars(Config()).items():
             val = getattr(self, k)
             if isinstance(default, float):
                 if type(val) not in (float, int) or not math.isfinite(val):

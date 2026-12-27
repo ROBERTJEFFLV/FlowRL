@@ -17,20 +17,20 @@ class WeightedReward:
     formula: Callable | None = None
 
     def __call__(self, ctx, *, terms=None):
-        before, after = ctx["observation"], ctx["next_observation"]
+        after = ctx["next_observation"]
         if not 0 <= self.index < after.size(-1):
             raise ValueError(
                 f"观测 index {self.index} 越界，可用 0..{after.size(-1) - 1}，请检查测量区域"
             )
         i = slice(self.index, self.index + 1)
-        x, y = before[:, i], after[:, i]
-        value = {
-            "next": y,
-            "delta": y - x,
-            "abs_delta": (y - x).abs(),
-            "square_error": (y - ctx["target"]).square(),
-        }.get(self.operation)
-        if value is None:
+        value = after[:, i]
+        if self.operation in ("delta", "abs_delta"):
+            value = value - ctx["observation"][:, i]
+            if self.operation == "abs_delta":
+                value = value.abs()
+        elif self.operation == "square_error":
+            value = (value - ctx["target"]).square()
+        elif self.operation != "next":
             raise ValueError("请选择有效的奖励运算")
         base = ctx["reward"]
         parts = {
@@ -55,11 +55,12 @@ class WeightedReward:
                 raise ValueError(
                     f"{name} 需要 {base.device} 上的有限浮点张量 {list(base.shape)}"
                 )
-            contribution = raw.float() * weight
+            raw = raw.float()
+            contribution = raw * weight
             reward += contribution
             if terms is not None:
                 terms[name] = torch.cat(
-                    (raw.float(), torch.full_like(base, weight), contribution), -1
+                    (raw, torch.full_like(base, weight), contribution), -1
                 )
         return reward
 

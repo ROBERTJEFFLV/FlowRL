@@ -52,6 +52,22 @@ def test_reward_timing_and_constant():
         assert torch.autograd.grad(x**2 + const, x)[0].item() == 4
 
 
+@pytest.mark.parametrize("op, expected", [
+    ("next", 2), ("delta", -3), ("abs_delta", 3), ("square_error", 4)
+])
+def test_weighted_feature_only_reads_the_selected_inputs(op, expected):
+    from flowrl.rewards import WeightedReward
+
+    ctx = dict(observation=torch.tensor([[5.]]), next_observation=torch.tensor([[2.]]),
+               reward=torch.ones(1, 1), terminated=torch.zeros(1, 1, dtype=torch.bool))
+    if op == "square_error":
+        ctx["target"] = torch.tensor([[4.]])
+    terms = {}
+    result = WeightedReward(operation=op, feature_weight=2)(ctx, terms=terms)
+    assert terms[f"{op}[0]"].tolist() == [[expected, 2, 2 * expected]]
+    assert result.item() == 1 + 2 * expected
+
+
 def test_real_partial_reset_and_bootstrap(tmp_path):
     file = tmp_path / "step.csv"
     file.write_text("time_s,target\n0,0\n0.05,2\n0.10,4\n0.15,8\n")
@@ -75,6 +91,10 @@ def test_real_partial_reset_and_bootstrap(tmp_path):
             [True, False, False, False],
         ]
         assert batch["goal"].squeeze(-1).tolist() == [[0, 2, 0, 2], [0, 2, 4, 8]]
+        torch.testing.assert_close(batch["time_s"], batch["step_id"].double() * s.dt)
+        more = s.collect(m, 2)
+        torch.testing.assert_close(more["time_s"], more["step_id"].double() * s.dt)
+        assert more["step_id"][:, 0, 0].tolist() == [0, 4]
         assert batch["next", "goal"][0, 1].item() == 4
         assert batch["next", "truncated"][0, 1]
         assert not batch["next", "terminated"].any()
@@ -268,3 +288,28 @@ def test_checkpoint_cancellation_and_diagnostics(tmp_path):
     assert run(new)["history"][0]["update"] == 2
     with pytest.raises(ValueError, match="mismatch"):
         run(replace(new, model="gru"), "eval")
+
+
+def test_classic_resume_checks_state_before_writes_and_allows_new_lr(tmp_path, monkeypatch):
+    cfg = Config(steps=8, updates=1, epochs=1, eval_steps=0, output=str(tmp_path))
+    source = run(cfg)["checkpoint"]
+    result = run(replace(cfg, checkpoint=source, lr=cfg.lr / 2))
+    current = torch.load(result["checkpoint"], weights_only=True)
+    assert current["optimizer"]["param_groups"][0]["lr"] == cfg.lr / 2
+
+    def no_load(*args):
+        pytest.fail("writing model before checkpoint validation")
+
+    monkeypatch.setattr(torch.nn.Module, "load_state_dict", no_load)
+    path = tmp_path / "incompatible.pt"
+    for field, reason in [("actor", "非有限"), ("optimizer", "顺序"), ("torch_rng", "RNG")]:
+        damaged = torch.load(source, weights_only=True)
+        if field == "actor":
+            next(iter(damaged[field].values())).fill_(float("nan"))
+        elif field == "optimizer":
+            damaged[field]["param_groups"][0]["params"].reverse()
+        else:
+            damaged[field] = torch.zeros(3, dtype=torch.uint8)
+        torch.save(damaged, path)
+        with pytest.raises(ValueError, match=reason):
+            run(replace(cfg, checkpoint=str(path)))

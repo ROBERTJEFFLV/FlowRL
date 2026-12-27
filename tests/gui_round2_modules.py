@@ -168,7 +168,7 @@ def gates(s):
     for port, label in [("ir", "GateChanged"), ("iz", "GateRestored")]:
         predict(
             s,
-            f"{label} 仅改 UpdateIn.a 为 {port}。ir 应令模型更新门输入和梯度改变，iz 还原。",
+            f"{label} 仅改 UpdateIn.a 为 {port}。ir 只读对比应改变动作概率，iz 接回后应恢复基线梯度。",
         )
         gm.inspect_module(s, "GRU Cell")
         gm.inspect_module(s, "GRU Gates")

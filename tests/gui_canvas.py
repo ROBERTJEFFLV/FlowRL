@@ -40,21 +40,20 @@ class Canvas(g.Studio):
         # Place the new card on a clear part of the canvas before editing it.
         area = self.page.locator(".react-flow").first.bounding_box()
         nodes = self.page.locator(".react-flow__node")
-        boxes = [item.bounding_box() for item in nodes.all()]
-        before = set(nodes.evaluate_all("cards => cards.map(card => card.dataset.id)"))
+        boxes = nodes.evaluate_all(
+            "cards => Object.fromEntries(cards.map(c => [c.dataset.id, c.getBoundingClientRect().toJSON()]))"
+        )
+        # A crowded graph can leave gaps between the usual grid positions.
+        # Never drop another card at a fixed fallback behind a selected header.
         x, y = next(
-            (
-                (x, y)
-                for x in range(420, int(area["x"] + area["width"] - 240), 235)
-                for y in range(160, int(area["height"] - 130), 178)
-                if not any(
-                    b
-                    and b["x"] - 60 < x < b["x"] + b["width"] + 30
-                    and b["y"] - 60 < y < b["y"] + b["height"] + 30
-                    for b in boxes
-                )
-            ),
-            (475, 235),
+            (x, y)
+            for dx, dy in ((235, 178), (58, 44))
+            for x in range(420, int(area["x"] + area["width"] - 180), dx)
+            for y in range(160, int(area["y"] + area["height"] - 145), dy)
+            if not any(
+                b["left"] - 60 < x < b["right"] + 30 and b["top"] - 60 < y < b["bottom"] + 30
+                for b in boxes.values()
+            )
         )
         self.drag(kind, x, y, kind)
         self.pause(125)
@@ -64,7 +63,7 @@ class Canvas(g.Studio):
             # A second optimizer can still have the same default label as the
             # first. Rename only the card just dropped by this mouse action.
             candidates = nodes.filter(has=self.page.get_by_text(title, exact=True))
-            new, = [n for n in candidates.all() if n.get_attribute("data-id") not in before]
+            new, = [n for n in candidates.all() if n.get_attribute("data-id") not in boxes]
             new.click(button="right", position={"x": 12, "y": 6})
             self.click("重新命名")
             self.prompt(label)

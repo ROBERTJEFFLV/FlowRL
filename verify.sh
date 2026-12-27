@@ -17,8 +17,19 @@ case "${1:-}" in
     exit 0 ;;
   --round2)
     export FLOWRL_CHECK_OUTPUT="$sandbox"
+    export FLOWRL_ROUND2_EVIDENCE="${2-evidence/round2}"
+    if [[ $# -gt 2 || ! -d "$FLOWRL_ROUND2_EVIDENCE/algorithms" ]]; then
+      echo "请指定包含 algorithms 和 modules 的验收目录" >&2; exit 2
+    fi
     "$FLOWRL_PYTHON" tests/check_execution.py --round2
     "$FLOWRL_PYTHON" tests/check_round2.py
+    if [[ $# -eq 2 ]]; then
+      for part in memory nested maps; do
+        "$FLOWRL_PYTHON" tests/check_round2_modules.py "$2/modules/$part" "$sandbox/$part.json"
+      done
+      echo "通过指定目录的执行记录、梯度和参数复算 $2"
+      exit 0
+    fi
     "$FLOWRL_PYTHON" tests/check_release.py
     echo '四张算法图、发布复查、独立 SAC、参数和配对开局检查完成。'
     exit 0 ;;
@@ -57,7 +68,7 @@ case "${1:-}" in
     "$FLOWRL_PYTHON" -m examples.behavior_clone
     echo '基本验证完成。Isaac Lab 和相机可选验证见 README.md。'
     exit 0 ;;
-  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2]' >&2; exit 2 ;;
+  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2 [验收目录]]' >&2; exit 2 ;;
 esac
 "$FLOWRL_PYTHON" - "$graph" "$sandbox" <<'PY'
 import json,sys

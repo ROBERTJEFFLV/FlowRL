@@ -22,6 +22,7 @@ import numpy as np
 import torch
 
 from .config import Config
+from .checkpoint import check_optimizer, check_torch_rng, compatible_weights, window_fields
 from .hardware import check_device, cuda_image_precision, verify_placement
 from .models import FeaturePrediction, Learner, encoder_input
 from .rewards import breakdown
@@ -111,13 +112,13 @@ def snapshot(path, learner, config, update, observation_id=None):
 def restore(path, learner, cfg, train, observation_id=None):
     # Restore parameters into modules built from code, never deserialize a model object.
     ck = torch.load(Path(path).expanduser(), map_location="cpu", weights_only=True)
-    if ck["format"] != 1:
+    if not isinstance(ck, dict) or ck.get("format") != 1:
         raise ValueError("Unsupported FlowRL checkpoint format")
+    if type(ck.get("update")) is not int or ck["update"] < 0:
+        raise ValueError("checkpoint 更新版本无效")
     if ck.get("observation_fn") != observation_id:
         raise ValueError("checkpoint 的 observation_fn 不匹配，请还原观测预处理")
     if cfg.backend == "window" and ck["config"]["backend"] == "window":
-        from .checkpoint import window_fields
-
         saved = window_fields(ck["config"]["window"])
         current = window_fields(cfg.window)
         if saved["actions"] != current["actions"]:
@@ -145,14 +146,15 @@ def restore(path, learner, cfg, train, observation_id=None):
             )
     if cfg.shared_visual != ck["config"].get("shared_visual", False):
         raise ValueError("Checkpoint configuration mismatch at shared_visual")
-    if (
-        train
-        and ck.get("optimizer_names", learner.optimizer_names())
-        != learner.optimizer_names()
-    ):
-        raise ValueError(
-            "优化器参数组与检查点不匹配，请还原冻结设置和模型或清空 checkpoint"
-        )
+    if train:
+        if learner.optim is None:
+            raise ValueError("All parameters frozen")
+        if "optimizer_names" in ck and ck["optimizer_names"] != learner.optimizer_names():
+            raise ValueError(
+                "优化器参数组与检查点不匹配，请还原冻结设置和模型或清空 checkpoint"
+            )
+        check_optimizer("Adam", learner.optim, ck.get("optimizer"), override_lr=True)
+        check_torch_rng(ck.get("torch_rng"), ck.get("cuda_rng"), cfg.device)
     legacy_kind = "scalar" if ck["config"].get("aux_weight") else "feature"
     if learner.aux is not None and ck.get("aux_kind", legacy_kind) != (
         "feature" if learner.prediction else "scalar"
@@ -160,23 +162,14 @@ def restore(path, learner, cfg, train, observation_id=None):
         raise ValueError("辅助预测任务与检查点不匹配")
     groups = (("actor", learner.actor), ("critic", learner.value), ("aux", learner.aux))
     for name, net in groups:
-        if net is None:
-            continue
-        expected, saved = net.state_dict(), ck[name]
-        if (
-            saved is None
-            or expected.keys() != saved.keys()
-            or any(t.shape != saved[k].shape for k, t in expected.items())
-        ):
+        if net is not None and not compatible_weights(name, net, ck.get(name)):
             raise ValueError(
-                f"Checkpoint mismatch at {name}，层或参数尺寸不兼容，请还原模型或清空 checkpoint"
+                f"Checkpoint mismatch at {name}，层、参数尺寸或类型不兼容，请还原模型或清空 checkpoint"
             )
     for name, net in groups:
         if net is not None:
             net.load_state_dict(ck[name])
     if train:
-        if learner.optim is None:
-            raise ValueError("All parameters frozen")
         learner.optim.load_state_dict(ck["optimizer"])
         for group in learner.optim.param_groups:
             group["lr"] = cfg.lr
@@ -186,22 +179,30 @@ def restore(path, learner, cfg, train, observation_id=None):
     return ck["update"]
 
 
+_SUMMARY_FIELDS = (
+    "env_reward", "valid_next", "return_so_far", "actual", "goal", "tracking",
+    ("next", "reward"), ("next", "done"), ("next", "truncated"), ("next", "terminated"),
+)
+
+
 def summary(batch):
     if "_flowrl_valid" in batch:
-        batch = batch[batch["_flowrl_valid"]]
+        # Index only metric columns, never the image and recurrent state buffers.
+        batch = batch.select(*_SUMMARY_FIELDS)[batch["_flowrl_valid"].nonzero(as_tuple=True)]
     done = batch["next", "done"]
     valid = batch["valid_next"]
     finished = batch["return_so_far"][done]
+    tracking = batch["tracking"][valid]
     return dict(
         frames=done.numel(),
-        episodes=int(done.sum()),
+        episodes=finished.numel(),
         mean_return=finished.mean().item() if finished.numel() else None,
         env_reward=batch["env_reward"].mean().item(),
         reward=batch["next", "reward"].mean().item(),
         mae=(batch["actual"] - batch["goal"]).abs()[valid].mean().item()
-        if valid.any()
+        if tracking.numel()
         else None,
-        tracking=batch["tracking"][valid].mean().item() if valid.any() else None,
+        tracking=tracking.mean().item() if tracking.numel() else None,
         truncated=int(batch["next", "truncated"].sum()),
         terminated=int(batch["next", "terminated"].sum()),
     )
@@ -258,46 +259,29 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
                         batch[:1, :128].select(*keys).cpu().to_dict(),
                         dest / "evaluation_batch.pt",
                     )
-            part = batch.select(
-                "env_reward",
-                "valid_next",
-                "return_so_far",
-                "actual",
-                "goal",
-                "tracking",
-                ("next", "reward"),
-                ("next", "done"),
-                ("next", "truncated"),
-                ("next", "terminated"),
-            ).cpu()
+            part = batch.select(*_SUMMARY_FIELDS).cpu()
             parts.append(part)
             if log:
                 actions = batch["action"][0].tolist()
-                for i, action in enumerate(actions):
+                # Read each column once. Indexing a TensorDict per step builds
+                # thousands of short-lived views during long evaluations.
+                end = part["next"]
+                rows = zip(
+                    actions,
+                    part["env_reward"].flatten().tolist(),
+                    *(end[k].flatten().tolist() for k in ("reward", "terminated", "truncated", "done")),
+                    strict=True,
+                )
+                for i, (action, raw, reward, term, trunc, done) in enumerate(rows, offset):
                     if policy.discrete:
                         counts[action] += 1
-                    score += part["env_reward"][0, i].item()
-                    if (
-                        cfg.eval_score_goal
-                        and goal_step is None
-                        and score >= cfg.eval_score_goal
-                    ):
-                        goal_step = offset + i + 1
-                        goal_score = score
-                    end = part["next"][0, i]
+                    score += raw
+                    if goal_step is None and 0 < cfg.eval_score_goal <= score:
+                        goal_step, goal_score = i + 1, score
                     writer.writerow(
-                        (
-                            len(scores),
-                            offset + i,
-                            action,
-                            part["env_reward"][0, i].item(),
-                            score,
-                            end["reward"].item(),
-                            int(end["terminated"]),
-                            int(end["truncated"]),
-                        )
+                        (len(scores), i, action, raw, score, reward, int(term), int(trunc))
                     )
-                    if end["done"].item():
+                    if done:
                         scores.append(score)
                         score = 0.0
                 stream.flush()
@@ -310,10 +294,9 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
     metrics = summary(torch.cat(parts, dim=1))
     metrics["sample"] = sample
     if log:
-        partial = None if end["done"].item() else score
         metrics.update(
             best_score=max(scores, default=None),
-            partial_score=partial,
+            partial_score=None if done else score,
             mean_score=sum(scores) / len(scores) if scores else None,
             action_counts=counts,
             trace="evaluation.csv",
@@ -343,6 +326,7 @@ def evaluate(sim, policy, cfg, dest, cancelled, camera, progress):
 
 def preview(batch, i=0, b=0):
     row = batch[b, i]
+    valid = row["valid_next"].item()
 
     def show(t):
         return (
@@ -367,11 +351,11 @@ def preview(batch, i=0, b=0):
         "value": row["state_value"].item(),
         "log_prob": row["action_log_prob"].item(),
         "next_observation": show(row["next", "observation"]),
-        "actual": row["actual"].item() if row["valid_next"].item() else None,
+        "actual": row["actual"].item() if valid else None,
         "env_reward": row["env_reward"].item(),
         "reward": row["next", "reward"].item(),
         "terms": breakdown(row["reward_terms"]) if "reward_terms" in row else {},
-        "tracking": row["tracking"].item() if row["valid_next"].item() else None,
+        "tracking": row["tracking"].item() if valid else None,
         "terminated": row["next", "terminated"].item(),
         "truncated": row["next", "truncated"].item(),
     }

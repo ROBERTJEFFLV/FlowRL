@@ -38,7 +38,9 @@ def nested_fields(doc):
 @pytest.mark.parametrize("kind", ["RLDelay", "RLLSTM", "RLGRU"])
 def test_recurrent_port_coverage(tmp_path, kind):
     base, trunk, *_ = simple()
-    base.sample.params.update(steps=3, updates=1)
+    # More than 16 gate calls, still below the global 2048-port trace budget for LSTM.
+    steps = 9
+    base.sample.params.update(steps=steps, updates=1)
     p = dict(initial=0.0, hidden=4, bptt=2, sequence=0)
     inputs = {"x": trunk.inputs["x"]}
     if kind == "RLLSTM":
@@ -63,9 +65,10 @@ def test_recurrent_port_coverage(tmp_path, kind):
     if kind != "RLDelay":
         nested_fields(doc)
     cfg = Config(
-        env_id="CartPole-v1", steps=3, updates=1, output=str(tmp_path), eval_steps=0
+        env_id="CartPole-v1", steps=steps, updates=1, output=str(tmp_path), eval_steps=0
     )
     result = run(cfg, graph=g)["canvas"]
+    assert result["dropped"] == 0
     assert detailed(doc, result)["reads"] == len(result["reads"])
     missing = deepcopy(result)
     missing["trace"].remove(next(t for t in missing["trace"] if t["port"] == "h_out"))
@@ -76,7 +79,15 @@ def test_recurrent_port_coverage(tmp_path, kind):
         reads = [
             r for r in result["reads"] if r["input"] == key and r["phase"] == "learn"
         ]
-        assert [r["source_call"] for r in reads] == list(range(1, 7))
+        assert [r["source_call"] for r in reads] == list(range(1, 2 * steps + 1))
+        for phase in ("collect", "bootstrap"):
+            axes = {(r["time"], r["layer"]) for r in result["trace"]
+                    if r["node"] == "gate/f" and r["phase"] == phase}
+            assert axes == {(t, layer) for t in range(steps) for layer in (0, 1)}
+        swapped = deepcopy(result)
+        next(t for t in swapped["trace"] if t["node"] == "gate/f")["layer"] ^= 1
+        with pytest.raises(AssertionError, match="循环步或层号"):
+            detailed(doc, swapped)
         assert all(r["call"] == 1 for r in reads)
         missing = deepcopy(result)
         missing["reads"].remove(reads[-1])

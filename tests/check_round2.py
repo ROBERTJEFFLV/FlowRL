@@ -12,8 +12,9 @@ import torch
 import torch.nn.functional as F
 
 import check_canvas as ref
+from check_execution import ROUND2
 
-E = ref.E = ref.E.parent / "round2/algorithms"
+E = ref.E = ROUND2 / "algorithms"
 OUTPUT = Path(os.environ.get("FLOWRL_CHECK_OUTPUT", "runs/check-round2"))
 R = ref.R = E / "runs"
 load = ref.load

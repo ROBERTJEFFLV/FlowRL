@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useTabStore } from '../../store/tabStore';
 import { runNodePrefix } from '../../utils/subgraph';
@@ -92,21 +92,16 @@ export function paintGradients(rows: Row[], name: string, prefix='') {
 
 export function GradientLegend() {
   const view = useGradientMap();
-  const legend = useRef<HTMLDivElement>(null);
   const { fitView } = useReactFlow();
   useEffect(() => {
     if (!view.lines.size) return;
     const id = requestAnimationFrame(() => {
-      const height = legend.current?.offsetHeight ?? 50;
-      void fitView({
-        padding: { top: `${height + 24}px`, bottom: 0.08, left: 0.08, right: 0.08 },
-        duration: 150,
-      });
+      void fitView({ padding: 0.08, duration: 150 });
     });
     return () => cancelAnimationFrame(id);
   }, [view.lines, fitView]);
   if (!view.lines.size) return null;
-  return <div ref={legend} className={ui.legend} role="region" aria-label="画布梯度图例">
+  return <div className={ui.legend} role="region" aria-label="画布梯度图例">
     <b>{view.name} · {view.lines.size}/{view.total} 条</b>
     <span>实线越粗，梯度越大</span><span>虚线 无路径</span><span>点线 零梯度</span>
     <span>灰线 无需梯度</span>

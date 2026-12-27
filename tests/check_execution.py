@@ -5,6 +5,7 @@ import os
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
+ROUND2 = Path(os.environ.get("FLOWRL_ROUND2_EVIDENCE", ROOT / "evidence/round2"))
 E = ROOT / "evidence/p0p4"
 PROJECTS = ROOT / "examples/p0p4"
 
@@ -184,7 +185,7 @@ def detailed(graph, actual):
     counts = Counter()
     required, outputs = Counter(), set()
     virtual = Counter()
-    loop_owner, inner_time = object(), object()
+    loop_owner, inner_axes = object(), object()
     loop_calls = {}
 
     def emit(phase, node, version, ports=None):
@@ -286,14 +287,14 @@ def detailed(graph, actual):
                 if key in outer:
                     ports.append(port)
         call = cache[node] = emit(phase, node, version, ports)
-        if loop_owner in cache:
-            loop_calls[phase, node, call] = cache[inner_time]
+        if inner_axes in cache:
+            loop_calls[phase, node, call] = cache[inner_axes]
         if kind == "RLLoop":
             for key in ("initial", "initial_memory", "context", "controls"):
                 if key in incoming[node]:
                     need(phase, node, key, version, call, cache)
             for t in range(params[node].get("horizon", 3)):
-                body = {loop_owner: node, inner_time: t}
+                body = {loop_owner: node, inner_axes: (t, 0)}
                 for key in (
                     "valid",
                     "reset",
@@ -331,9 +332,13 @@ def detailed(graph, actual):
             )
             if gates:
                 assert kind != "RLDelay", "RLDelay.cell 只接受脚本"
-                time = {"learn": train_steps, "check": steps}.get(phase, 1)
-                for _ in range(time * params[node].get("layers", 1)):
-                    inner = {}
+                times = {"learn": train_steps, "check": steps}.get(phase, 1)
+                layers = params[node].get("layers", 1)
+                for pos in range(times * layers):
+                    t, layer = divmod(pos, layers)
+                    if phase in ("collect", "bootstrap"):
+                        t = call - 1
+                    inner = {inner_axes: (t, layer)} if schema == 2 else {}
                     for key in ("cell", "cell_c") if paired else ("cell",):
                         if schema == 2:
                             need(phase, node, key, version, call, inner)
@@ -370,9 +375,11 @@ def detailed(graph, actual):
             if t["node"] == sample and t["port"] == "action"
             for s in t.get("samples", [])
         }
-        (selection,) = [
+        selections = [
             t for t in actual["trace"] if t["node"] == root and t["port"] == "sample"
         ]
+        assert len(selections) == 1, f"需要一条 RLReplay.sample 记录，实际 {len(selections)} 条"
+        selection = selections[0]
         rows = selection.get("samples", [])
         length = params[root].get("sequence", 1)
         size = params[root]["size"]
@@ -465,7 +472,7 @@ def detailed(graph, actual):
             type(t["call"]) is int and type(t["version"]) is int and key not in seen
         ), ("重复或无效输出", key)
         if key[:3] in loop_calls:
-            assert (t.get("time"), t.get("layer")) == (loop_calls[key[:3]], 0), (
+            assert (t.get("time"), t.get("layer")) == loop_calls[key[:3]], (
                 "循环步或层号不符",
                 key,
             )
@@ -524,9 +531,11 @@ def check_cell_instances():
     """Resolve the exported GRU Cell and Gates interfaces independently of CodefyUI."""
     from collections import Counter
 
-    root = ROOT / "evidence/round2/modules/memory"
+    root = ROUND2 / "modules/memory"
     doc = read(root / "R2_Cell.json")
     actual = read(root / "R2_Cell/report.json")["canvas"]
+    if actual.get("trace_schema") == 2:
+        return detailed(doc, actual)
     flat = _expand(doc)
     nodes = {n["id"]: n for n in flat["nodes"] if n["type"].startswith("RL")}
     expected = {}
@@ -593,7 +602,7 @@ def check_cell_instances():
 def round2():
     from copy import deepcopy
 
-    folder = ROOT / "evidence/round2/algorithms"
+    folder = ROUND2 / "algorithms"
     out = {}
     for name in ["P0", "P4_World", "P4_PPO", "P4_SAC"]:
         graph = folder / "ui" / (name + ".json")

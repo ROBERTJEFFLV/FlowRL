@@ -22,6 +22,93 @@ def config(tmp_path, **kwargs):
     )
 
 
+def test_both_policies_reject_unsupported_actions_before_build(tmp_path):
+    from types import SimpleNamespace
+    from torchrl.data import Binary, Bounded, MultiCategorical, OneHot, Unbounded
+    from flowrl.canvas import CanvasLearner
+    from flowrl.models import Learner
+
+    cfg = config(tmp_path)
+    for spec, reason in (
+        (MultiCategorical([2, 3]), "Discrete"),
+        (OneHot(3), "Discrete"),
+        (Binary(2), "Discrete"),
+        (Unbounded((1,)), "Box"),
+        (Bounded(-1, 1, ()), "Box"),
+        (Bounded(-1, 1, (2, 3, 4)), "Box"),
+        (Bounded(torch.tensor([[-1.0], [-2.0]]), torch.ones(2, 1)), "Box"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            Learner(cfg, 4, 4, spec)
+        sim = SimpleNamespace(env=SimpleNamespace(action_spec=spec), actor_dim=4)
+        with pytest.raises(ValueError, match=reason):
+            CanvasLearner(simple()[0], cfg, sim, tmp_path)
+
+
+def test_parameter_alias_respects_shared_network_freeze(tmp_path):
+    g, shared, *_ = simple()
+    net = nn.Linear(16, 2)
+    owner = op("RLNetwork", "owner", network=net)
+    alias = op("RLNetwork", "alias", network=net)
+    g.sample.inputs["actor"] = op(
+        "RLCall", "call", x=shared["out"], model=owner["model"]
+    )["out"]
+    g.end.node.inputs["parameters"] = alias["model"]
+    result = run(config(tmp_path), graph=Graph(g.root, g.end))
+    delta = result["history"][0]["steps"][0]["delta"]
+    assert delta["owner"] > 0 and "alias" not in delta
+    for setting, message in (("freeze", "冻结"), ("train_on_update", "train_on_update")):
+        alias.params[setting] = True
+        with pytest.raises(ValueError, match=message):
+            run(config(tmp_path), graph=Graph(g.root, g.end))
+        alias.params[setting] = False
+
+
+def test_custom_call_cannot_mutate_siblings_and_restores_eval_on_error():
+    from types import SimpleNamespace
+
+    net = nn.Sequential(nn.ReLU(inplace=True), nn.Linear(4, 1)).eval()
+    source = op("RLInput", "source")
+    owner = op("RLNetwork", "owner", network=net)
+    owner.params["train_on_update"] = True
+    call = op("RLCall", "call", x=source["vector"], model=owner["model"])
+    graph = SimpleNamespace(online=set(), forward=False, backward=False)
+    learner = SimpleNamespace(graph=graph, model=lambda *_: net, widths={}, record=lambda *_: None)
+    x = -torch.ones(2, 3, 4)
+    frame = Frame(learner, TensorDict({}, [2, 3]), "learn")
+    frame.cache[source] = {"vector": x}
+    assert frame.compute(call)["out"].shape == (2, 3, 1)
+    assert (x == -1).all() and not net.training
+    frame.cache[source]["vector"] = x[..., :2]
+    with pytest.raises(ValueError, match="owner"):
+        frame.compute(call)
+    assert not net.training
+
+
+def test_loss_view_reports_the_value_used_by_backward(tmp_path):
+    # A user-defined scalar objective may expose a view of a trainable coefficient.
+    scalars = {}
+
+    class Coefficient(nn.Linear):
+        def forward(self, x):
+            scalars["cost"] = self.bias.view(())
+            return super().forward(x)
+
+    g, shared, *_ = simple()
+    net = Coefficient(16, 1)
+    nn.init.ones_(net.bias)
+    coefficient = op("RLNetwork", "coefficient", network=net)
+    call = op("RLCall", "call", x=shared["out"], model=coefficient["model"])
+    loss = op("RLFunction", "scalar", a=call["out"], fn=lambda _: scalars["cost"])
+    g.end.node.inputs.update(loss=loss["out"], parameters=coefficient["model"])
+    result = run(config(tmp_path), graph=Graph(g.root, g.end))
+    step = result["history"][0]["steps"][0]
+    assert step["delta"]["coefficient"] > 0
+    assert step["loss"] == 1.0 and list(step["terms"].values()) == [1.0]
+    update = next(t for t in result["canvas"]["trace"] if t["phase"] == "update")
+    assert update["mean"] == 1.0 and update["grad"]
+
+
 def test_ppo_training_distribution_is_not_a_second_policy(tmp_path):
     g, shared, *_ = simple()
     actor = op(
@@ -80,6 +167,23 @@ def test_batch_stats_critic_uses_only_current_time(tmp_path):
     assert row["steps"][0]["ratio_error"] == pytest.approx(row["ratio_error"], abs=1e-6)
 
 
+def test_callback_loss_reports_the_last_value_before_adam_updates_its_view(tmp_path):
+    seen = []
+
+    def callback(context):
+        loss = next(context["actor"].parameters()).flatten()[0]
+        seen.append(loss.item())
+        return loss
+
+    result = run(config(tmp_path, epochs=2), loss_fn=callback)
+    assert len(seen) == 2 and seen[0] != seen[1]
+    row = result["history"][0]
+    assert row["custom_loss"] == seen[-1]
+    assert row["loss"] == pytest.approx(
+        sum(value for key, value in row.items() if key.startswith("loss_")) + seen[-1], abs=1e-6
+    )
+
+
 def test_nested_terms_are_subtotals_not_more_losses(tmp_path):
     g, *_, inner = simple()
     outer = op("RLSum", "outer", a=inner["out"])
@@ -105,10 +209,27 @@ def test_gradient_directions_share_the_same_parameter_axes():
             "opposite": {net.weight: -a},
             "other": {net.bias: torch.ones(1)},
             "zero": {net.weight: torch.zeros_like(a)},
+            "nonfinite": {net.weight: torch.full_like(a, float("inf"))},
         },
     )
     assert len(result) == 3
     assert {r["cosine"] for r in result} == {-1.0, 0.0}
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"])
+def test_gradient_conflicts_match_double_precision_with_strides_and_missing_bias(device):
+    from flowrl.canvas import gradient_conflicts
+
+    net = nn.Linear(33, 21, device=device)
+    x = torch.arange(33 * 21, device=device).float().view(33, 21).t()
+    y = x.cos() + x / 1000
+    b = torch.arange(21, device=device).float()
+    terms = {"x": {net.weight: x}, "y": {net.weight: y, net.bias: b}}
+    report, = gradient_conflicts({"layer": net}, terms)
+    left = torch.cat([x.flatten(), torch.zeros_like(b)]).double()
+    right = torch.cat([y.flatten(), b]).double()
+    cosine = torch.nn.functional.cosine_similarity(left, right, dim=0)
+    assert report["cosine"] == pytest.approx(cosine.item(), abs=1e-6)
 
 
 def test_td_and_gae_use_same_elapsed_time():

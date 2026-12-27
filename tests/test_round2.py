@@ -194,6 +194,62 @@ def test_transfer_and_semantics(tmp_path, monkeypatch):
             run(replace(cfg, checkpoint=str(new)), graph=g)
 
 
+@pytest.mark.parametrize(
+    "damage, reason",
+    [
+        ("empty_semantics", "语义"),
+        ("fractional_update", "版本"),
+        ("weight_nan", "非有限"),
+        ("orphan_moment", "优化器"),
+        ("moment_inf", "非有限"),
+        ("missing_moment", "优化器"),
+        ("scalar_moment", "优化器"),
+        ("wrong_dtype", "优化器"),
+        ("negative_variance", "优化器"),
+        ("fractional_step", "优化器"),
+        ("missing_state", "优化器"),
+        ("capturable", "capturable"),
+    ],
+)
+def test_corrupt_resume_rejected_before_writes(tmp_path, monkeypatch, damage, reason):
+    cfg = config(tmp_path)
+    graph, *_ = simple()
+    saved = run(cfg, graph=graph)["checkpoint"]
+    ck = torch.load(saved, weights_only=True)
+    opt = ck["optim"]["opt"]
+    if damage == "empty_semantics":
+        ck["semantics"] = {}
+    elif damage == "fractional_update":
+        ck["update"] = 1.5
+    elif damage == "weight_nan":
+        next(iter(ck["modules"]["shared"].values())).fill_(float("nan"))
+    elif damage == "orphan_moment":
+        opt["state"][9999] = opt["state"].pop(0)
+    elif damage == "moment_inf":
+        opt["state"][0]["exp_avg"].fill_(float("inf"))
+    elif damage == "missing_moment":
+        del opt["state"][0]["exp_avg"]
+    elif damage == "scalar_moment":
+        opt["state"][0]["exp_avg"] = torch.tensor(0.0)
+    elif damage == "wrong_dtype":
+        opt["state"][0]["exp_avg"] = opt["state"][0]["exp_avg"].double()
+    elif damage == "negative_variance":
+        opt["state"][0]["exp_avg_sq"].fill_(-1.0)
+    elif damage == "fractional_step":
+        opt["state"][0]["step"].fill_(0.5)
+    elif damage == "missing_state":
+        del opt["state"]
+    else:
+        opt["param_groups"][0]["capturable"] = True
+    path = tmp_path / "bad.pt"
+    torch.save(ck, path)
+    monkeypatch.setattr(
+        torch.nn.Module, "load_state_dict", lambda *_: pytest.fail("partial restore")
+    )
+    with pytest.raises(ValueError, match=reason):
+        run(replace(cfg, checkpoint=str(path)), graph=graph)
+
+
 def test_fixed_reward_recomputed(tmp_path):
     from flowrl.rewards import WeightedReward
 

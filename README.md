@@ -23,10 +23,11 @@ MUJOCO_GL=egl PORT=8112 bash start.sh
 
 ## 已有示例与历史实测
 
+- [12 月 28 日复验与性能对照](docs/validation-20261228.md)涵盖 22 个[界面导出示例](examples/20261228/)、九组逐张量比较、固定批梯度、CUDA 与独立模拟器。解压交付包后可用 `bash verify.sh --round2 evidence/20261228` 复算该批结果。
 - [第二轮验收表](evidence/round2/ACCEPTANCE.md)记录真实 UI、运行目录、数值对照与未覆盖范围。[独立重建项目](examples/round2/)包含 CartPole、相机、记忆、PPO、SAC、世界模型和外部模拟器。
 - `MUJOCO_GL=egl bash verify.sh` 跑基础回归。`bash verify.sh --cuda` 和 `MUJOCO_GL=egl bash verify.sh --camera` 复查实际设备。`bash verify.sh --round2` 用 CUDA 重算四张算法图及两次独立重建的梯度与更新，用 CPU 和 Gymnasium 对比配对开局。它不训练新策略。
 - 兼容旧 PPO 时保留原节点。显式图必须同时接 rollout 和 optimize。旧检查点信息不完整时先看兼容提示，需要变更结构时先预览迁移。回退请保留原工作副本、用户目录和旧权重，另解压本版到新目录。新开实例可分别设置 `FLOWRL_CODEFY_DATA`、`CODEFYUI_PROJECTS_ROOT` 和空闲端口。
-- 下方旧版安装示例仍适用于依赖安装。请将 ZIP 文件名替换成本轮包名。P0–P4 历史验收单独保留，早期大附件和 Breakout 本地记录不在本轮包中。
+- 下方旧版安装示例仍适用于依赖安装。请将 ZIP 文件名替换成本轮包名。P0–P4 历史验收单独保留，Breakout 只附文档引用的历史记录，未附游戏与早期大附件。
 
 **P0–P4 可视化算法版**　解压 `FlowRL-P0-P4-CUDA.zip`，进入 `FlowRL-cu128/`。新安装用 `bash install.sh`，已有环境用 `MUJOCO_GL=egl PORT=8112 bash start.sh`。按[空画布教程](examples/p0p4/README.md)连接第一个共享网络，或导入 `examples/p0p4/P4_SAC_Eval.json`。本轮[验收表与证据](evidence/p0p4/ACCEPTANCE.md)独立于下方历史实验。新版包省略早期大体积验收附件和 MNIST 下载缓存，旧记录中的相关链接仅在原工作副本可用。
 

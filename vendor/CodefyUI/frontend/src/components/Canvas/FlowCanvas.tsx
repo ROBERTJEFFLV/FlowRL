@@ -1,5 +1,4 @@
 import { ProbeDialog } from '../FlowRL/RunResults';
-import { GradientLegend } from '../FlowRL/GradientMap';
 import {
   useCallback,
   useEffect,
@@ -1283,7 +1282,6 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
         </ReactFlow>
       </EdgeLaneProvider>
 
-      <GradientLegend />
       <SubgraphBreadcrumb />
       <ModsNotLoadedBanner />
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -25,7 +24,7 @@ def main():
         type=Path,
         help="Saved config.json. Explicit options replace its fields.",
     )
-    for key, value in asdict(Config()).items():
+    for key, value in vars(Config()).items():
         opts = (
             {"action": argparse.BooleanOptionalAction}
             if type(value) is bool

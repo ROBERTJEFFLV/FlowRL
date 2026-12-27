@@ -11,6 +11,34 @@ from flowrl import Config, run
 from flowrl.canvas import CanvasLearner, Graph, Ref
 
 
+def test_masked_trace_preserves_sample_coordinates_and_port_values():
+    from collections import Counter
+    from types import SimpleNamespace
+    import torch
+    from tensordict import TensorDict
+
+    graph = SimpleNamespace(inspect=True, audit="full", limit=1, replay=True)
+    learner = SimpleNamespace(calls=Counter(), graph=graph, version=0, invocation=1, trace=[], seen=set())
+    x = torch.tensor([[1., float("nan")], [2., 3.]])
+    td = TensorDict(
+        {"_flowrl_valid": x.isfinite(), "env_id": torch.tensor([[8,8],[9,9]]),
+         "replay_index": torch.tensor([[4,5],[6,7]]), "step_id": torch.tensor([[2,3],[4,5]])},
+        [2,2],
+    )
+    inputs = op("RLInput", "inputs")
+    CanvasLearner.record(learner, inputs, {"vector": x, "critic": -x}, "learn", td)
+    for row, sign in zip(learner.trace, (1, -1), strict=True):
+        assert row["valid_steps"] == 3 and row["step_id"] == [2,4,5]
+        assert [s["values"] for s in row["samples"]] == [[sign], [2*sign], [3*sign]]
+        assert [(s["sample_index"], s["time"], s["env"], s["replay_index"]) for s in row["samples"]] == [
+            (0,0,8,4), (1,0,9,6), (1,1,9,7)
+        ]
+    for invalid in (float("inf"), float("-inf"), float("nan")):
+        x[0, 0] = invalid
+        with pytest.raises(FloatingPointError, match="inputs.vector"):
+            CanvasLearner.record(learner, inputs, {"vector": x}, "learn", td)
+
+
 def exported(graph):
     """Minimal shape of an editor export for these programmatically wired tests."""
     nodes, edges = [], []
@@ -111,6 +139,10 @@ def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
         if t["phase"] == "learn" and (t["op"] == "RLReplay" or t["port"] == "vector")
     ]
     assert len(rows) == 2 and rows[0]["samples"] == rows[1]["samples"]
+    for count in (0, 2):
+        trace = [t for t in actual["trace"] if t is not rows[0]] + [rows[0]] * count
+        with pytest.raises(AssertionError, match="RLReplay.sample"):
+            detailed(exported(graph), dict(actual, trace=trace))
     corrupt = deepcopy(actual)
     next(t for t in corrupt["trace"] if t["op"] == "RLReplay")["samples"][0]["env"] = 99
     with pytest.raises(AssertionError):
@@ -135,6 +167,20 @@ def test_replay_addresses_and_legacy_restore(tmp_path, monkeypatch):
     after = learner.replay_state()
     assert before["size"] == after["size"] and before["writer"] == after["writer"]
     torch.testing.assert_close(before["slots"], after["slots"])
+
+    # A single indexed write must not hit a slot twice on GPU.
+    graph.replay.params["capacity"] = 3
+    ring = learner._new_replay()
+    extend = ring.extend
+
+    def store(rows):
+        assert len(rows) <= 3
+        return extend(rows)
+
+    monkeypatch.setattr(ring, "extend", store)
+    learner._sample_replay(ring, data)
+    assert ring[:3]["step_id"].flatten().tolist() == [0, 1, 1]
+    assert ring.writer.state_dict()["_cursor"] == 2
 
 
 @pytest.mark.parametrize("size", [0, 3, 7, 8])

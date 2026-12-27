@@ -7,13 +7,56 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 from tensordict.nn import TensorDictModule
+from torchrl.data import Binary, OneHot
 from torchrl.modules import ProbabilisticActor, TanhNormal, ValueOperator
 from torchrl.objectives import ClipPPOLoss
 
 
 def encoder_input(image):
     """Raw byte cameras need scaling. A float transform has already set the range."""
-    return image.float() / 255.0 if image.dtype == torch.uint8 else image.float()
+    pixels = image.float()
+    return pixels.div_(255.0) if image.dtype == torch.uint8 else pixels
+
+
+def action_distribution(spec, device, *, dtype=None):
+    """Resolve the same action space for standalone and canvas policies."""
+    if spec.domain == "discrete":
+        n = getattr(spec.space, "n", None)
+        if isinstance(spec, (Binary, OneHot)) or len(spec.shape) > 1 or not isinstance(n, int) or n < 1:
+            raise ValueError("Only scalar Discrete actions are supported")
+        return n, Categorical, {}
+    if not 1 <= len(spec.shape) <= 2 or not all(spec.shape):
+        raise ValueError("Only 1D Box actions supported. Flatten via task wrapper.")
+    if not hasattr(spec, "low") or not hasattr(spec, "high"):
+        raise ValueError("Expected a bounded Box action space. Supply an action transform.")
+    n = spec.shape[-1]
+    lo, hi = (
+        v.reshape(-1, n).to(device=device, dtype=dtype) for v in (spec.low, spec.high)
+    )
+    if not (
+        torch.isfinite(lo) & torch.isfinite(hi) & (hi > lo)
+        & (lo == lo[0]) & (hi == hi[0])
+    ).all():
+        raise ValueError("Expected finite uniform per-env Box bounds. Supply an action transform.")
+    return n, TanhNormal, dict(low=lo[0], high=hi[0], event_dims=1)
+
+
+def normal_params(raw):
+    loc, scale = raw.chunk(2, -1)
+    return loc, nn.functional.softplus(scale) + 1e-4
+
+
+def make_actor(module, inputs, dist, kwargs, *extra_outputs):
+    keys = ["logits"] if dist is Categorical else ["loc", "scale"]
+    return ProbabilisticActor(
+        module=TensorDictModule(module, in_keys=inputs, out_keys=[*keys, *extra_outputs]),
+        in_keys=keys,
+        out_keys=["action"],
+        distribution_class=dist,
+        distribution_kwargs=kwargs,
+        return_log_prob=True,
+        log_prob_key="action_log_prob",
+    )
 
 
 def mlp(inputs, hidden, outputs):
@@ -181,8 +224,7 @@ class PolicyHead(nn.Module):
         out = out.reshape(*x.shape[:-1], self.width)
         if self.discrete:
             return out, carry
-        loc, raw = out.chunk(2, -1)
-        return loc, nn.functional.softplus(raw) + 1e-4, carry
+        return (*normal_params(out), carry)
 
 
 class CriticHead(nn.Module):
@@ -218,37 +260,10 @@ class Learner:
         prediction=None,
     ):
         self.cfg = cfg
-        self.discrete = action_spec.domain == "discrete"
-        if self.discrete:
-            self.n = action_spec.space.n
-            if len(action_spec.shape) > 1 or not isinstance(self.n, int):
-                raise ValueError("Only scalar Discrete actions are supported")
-            keys = ["logits"]
-            dist = Categorical
-            kwargs = {}
-        else:
-            self.n = action_spec.shape[-1]
-            if len(action_spec.shape) > 2:
-                raise ValueError(
-                    "Only 1D Box actions supported. Flatten via task wrapper."
-                )
-            lo, hi = [
-                v.reshape(-1, self.n).to(device=cfg.device, dtype=torch.float32)
-                for v in (action_spec.low, action_spec.high)
-            ]
-            if not (
-                torch.isfinite(lo).all()
-                and torch.isfinite(hi).all()
-                and (hi > lo).all()
-                and (lo == lo[0]).all()
-                and (hi == hi[0]).all()
-            ):
-                raise ValueError(
-                    "Expected finite uniform per-env Box bounds. Supply an action transform."
-                )
-            keys = ["loc", "scale"]
-            dist = TanhNormal
-            kwargs = dict(low=lo[0], high=hi[0], event_dims=1)
+        self.n, dist, kwargs = action_distribution(
+            action_spec, cfg.device, dtype=torch.float32
+        )
+        self.discrete = dist is Categorical
         self.head = PolicyHead(
             cfg,
             actor_dim,
@@ -262,16 +277,8 @@ class Learner:
         self.inputs = ["features", "memory", "is_init"] + (
             ["pixels"] if channels else []
         )
-        self.actor = ProbabilisticActor(
-            module=TensorDictModule(
-                self.head, in_keys=self.inputs, out_keys=keys + ["memory_out"]
-            ),
-            in_keys=keys,
-            out_keys=["action"],
-            distribution_class=dist,
-            distribution_kwargs=kwargs,
-            return_log_prob=True,
-            log_prob_key="action_log_prob",
+        self.actor = make_actor(
+            self.head, self.inputs, dist, kwargs, "memory_out"
         ).to(cfg.device)
         if cfg.shared_visual:
             critic_dim = self.head.feature_dim
@@ -535,7 +542,11 @@ class Learner:
                 )
             if not total.requires_grad or not torch.isfinite(total):
                 raise FloatingPointError("Loss is not differentiable or is not finite")
-            inspect = self.cfg.inspect_updates and epoch == self.cfg.epochs - 1
+            last = epoch == self.cfg.epochs - 1
+            if last and loss_fn is not None:
+                # The callback may return a view into a parameter mutated by Adam.
+                custom_value = custom.item()
+            inspect = self.cfg.inspect_updates and last
             if inspect:
                 groups, paths = self.inspect_paths(losses)
                 before = {p: p.detach().clone() for p in self.params}
@@ -587,5 +598,5 @@ class Learner:
             if self.head.cell is not None:
                 stats["sequence"] = self.sequence
         if loss_fn is not None:
-            stats["custom_loss"] = custom.detach().item()
+            stats["custom_loss"] = custom_value
         return stats

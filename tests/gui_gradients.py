@@ -38,6 +38,7 @@ def exercise(tab, url, out):
     run = s.execute("train", "on", eval_steps=0)
     original = report(run)["history"][0]["steps"]
     assert len(original) == 2
+    assert (run / "initial.pt").is_file() and (run / "batch.pt").is_file()
     s.arrange()
     source = s.node("RLInput").get_attribute("data-id") + ".vector"
     s.button("运行结果与梯度").click()
@@ -90,9 +91,29 @@ def exercise(tab, url, out):
             assert math.isclose(original[0]["loss"], step["loss"], abs_tol=1e-6)
     s.set("FlowRLRun", forward_only=False)
     stats = {"bundle": entry, "readonly_version": 0, "loss": original[0]["loss"]}
+    value = s.node("RLClip").get_attribute("data-id") + ".value"
+
+    def backward(label):
+        result = report(s.execute("train", label + "-grad", backward_only=True))
+        canvas = result["canvas"]
+        assert canvas["intent"] == "backward" and not result["checkpoint"]
+        assert canvas["version"] == canvas["environment_steps"] == 0
+        step = result["history"][0]["steps"][0]
+        assert step["order"] == ["zero_grad", "backward", "clip"]
+        assert not any(step["delta"].values())
+        assert math.isclose(step["loss"], stats["loss"], abs_tol=1e-6)
+        grad = step["paths"][value][ids[0]]
+        stats[label + "_value_grad"] = grad
+        if label == "cut":
+            assert grad is None
+        else:
+            assert grad > 0 and math.isclose(grad, original[0]["paths"][value][ids[0]], abs_tol=1e-6)
+
+    backward("before")
 
     def probe(mode, label):
-        result = report(s.execute(mode, label))
+        backward(label)
+        result = report(s.execute(mode, label, backward_only=False))
         assert not result["canvas"]["environment_steps"]
         steps = result["history"][0]["steps"]
         rows = steps[0]["edge_gradients"]
@@ -115,6 +136,18 @@ def exercise(tab, url, out):
             assert any("--status-success" in x for x in wires)
             stats["mapped"] = len(rows)
             s.shot("gradient-map")
+            size = tab.viewport_size
+            tab.set_viewport_size({"width": 1366, "height": 768})
+            s.pause(450)
+            tab.locator('button[title="Fit View"]').click()
+            s.pause(500)
+            s.shot("gradient-fit-small")
+            box = legend.bounding_box()
+            for card in tab.locator(".react-flow__node").all():
+                rect = card.bounding_box()
+                if rect["x"] < box["x"] + box["width"] and rect["x"] + rect["width"] > box["x"]:
+                    assert rect["y"] >= box["y"] + box["height"], card.inner_text()
+            tab.set_viewport_size(size)
             s.set("RLDetach", mode="scale", factor=1)
             expect(legend).to_have_count(0)
         else:
@@ -130,6 +163,14 @@ def exercise(tab, url, out):
             stats["restored_steps"] = len(steps)
 
     perturb(s, probe, short=True)
+    restored = report(s.execute("preview", "online", fixed_batch=""))
+    assert not restored["canvas"]["offline"]
+    assert restored["hardware"]["device"] == report(run)["hardware"]["device"]
+    assert restored["physics"]["device"] == report(run)["physics"]["device"]
+    s.set("FlowRLRun", mode="train")
+    s.save()
+    s.export("P0-restored")
+    s.button("關閉「P0」").click()
     (out / "result.json").write_text(json.dumps(stats, indent=2) + "\n")
     print(stats)
 

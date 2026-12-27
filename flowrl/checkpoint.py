@@ -246,9 +246,78 @@ def rng_state():
     )
 
 
+def _check_finite(name, t):
+    if (t.is_floating_point() or t.is_complex()) and not torch.isfinite(t).all():
+        raise ValueError(f"checkpoint {name} 包含非有限值")
+
+
+def compatible_weights(name, net, saved):
+    expected = net.state_dict()
+    if not isinstance(saved, dict) or expected.keys() != saved.keys():
+        return False
+    for k, t in saved.items():
+        if not torch.is_tensor(t) or t.shape != expected[k].shape or t.dtype != expected[k].dtype:
+            return False
+        _check_finite(f"{name}.{k}", t)
+    return True
+
+
+def check_torch_rng(cpu, cuda, device):
+    """Validate encodings with private generators, leaving the live RNGs untouched."""
+    try:
+        torch.Generator().set_state(cpu)
+        if device.startswith("cuda") and cuda is not None:
+            torch.Generator(device=device).set_state(cuda)
+    except (RuntimeError, TypeError) as exc:
+        raise ValueError("checkpoint RNG 状态无效") from exc
+
+
+def check_optimizer(name, opt, saved, *, override_lr=False):
+    """Check saved IDs against live parameters before loading any network."""
+    if not isinstance(saved, dict) or not isinstance(saved.get("state"), dict):
+        raise ValueError(f"{name} 优化器状态缺失")
+    groups = opt.state_dict()["param_groups"]
+    sources = saved.get("param_groups")
+    if not isinstance(sources, list) or len(groups) != len(sources):
+        raise ValueError(f"{name} 优化器参数组数量不匹配")
+    params = {}
+    for live, expected, source in zip(opt.param_groups, groups, sources):
+        if not isinstance(source, dict):
+            raise ValueError(f"{name} 优化器参数组格式无效")
+        for key, value in expected.items():
+            if key == "lr" and override_lr:
+                continue
+            if value != source.get(key):
+                label = "参数数量或顺序" if key == "params" else key
+                raise ValueError(f"{name} 优化器 {label} 不匹配")
+        params.update(zip(expected["params"], live["params"]))
+    for idx, state in saved["state"].items():
+        if idx not in params or not isinstance(state, dict):
+            raise ValueError(f"{name} 优化器参数 {idx} 无效")
+        # Adam initializes lazily. An untouched parameter has no entry, but a
+        # populated one needs both moments and an integral update count.
+        if isinstance(opt, torch.optim.Adam):
+            step = state.get("step")
+            if torch.is_tensor(step) and step.ndim == 0:
+                step = step.item()
+            if type(step) not in (int, float) or step < 0 or not float(step).is_integer():
+                raise ValueError(f"{name} 优化器步数无效")
+            if not {"exp_avg", "exp_avg_sq"} <= state.keys():
+                raise ValueError(f"{name} 优化器缺少 Adam 动量")
+        p = params[idx]
+        for key, t in state.items():
+            if key == "step":
+                continue
+            if not torch.is_tensor(t) or t.shape != p.shape or t.dtype != p.dtype:
+                raise ValueError(f"{name} 优化器 {key} 张量形状或类型不匹配")
+            _check_finite(f"{name} 优化器 {idx}.{key}", t)
+            if key == "exp_avg_sq" and (t < 0).any():
+                raise ValueError(f"{name} 优化器二阶矩不能为负")
+
+
 def restore(learner, path, train, comparison):
     ck = torch.load(Path(path).expanduser(), map_location="cpu", weights_only=True)
-    if ck.get("format") != "canvas1":
+    if not isinstance(ck, dict) or ck.get("format") != "canvas1":
         raise ValueError("无效 checkpoint，请选择显式图权重")
     mode = learner.graph.restore_mode
     transferring = mode in ("transfer", "transfer_preview") and not comparison
@@ -265,31 +334,21 @@ def restore(learner, path, train, comparison):
             or "observation_fn" in learner.spec["settings"]
         ):
             raise ValueError(warnings[0])
-    fields = (
-        ("input",)
-        if comparison
-        else (("input", "policy") if not train else tuple(learner.semantics))
-    )
-    diff = (
-        [
-            s
-            for k in fields
-            for s in differences((metadata or {}).get(k), learner.semantics[k], k)
-        ]
-        if metadata
-        else []
-    )
+    diff = []
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            raise ValueError("checkpoint 语义格式无效")
+        fields = ("input",) if comparison else ("input", "policy")
+        for key in learner.semantics if train and not comparison else fields:
+            diff.extend(differences(metadata.get(key), learner.semantics[key], key))
     compatible = []
+    if not isinstance(ck.get("modules"), dict):
+        raise ValueError("checkpoint 缺少模块权重")
     for key, net in learner.nets.items():
-        stored = ck["modules"].get(key, {})
-        actual = net.state_dict()
-        if actual.keys() != stored.keys() or any(
-            a.shape != stored[k].shape or a.dtype != stored[k].dtype
-            for k, a in actual.items()
-        ):
-            diff.append(f"模块 {key} 缺失或形状、类型不匹配")
-        else:
+        if compatible_weights(key, net, ck["modules"].get(key)):
             compatible.append(key)
+        else:
+            diff.append(f"模块 {key} 缺失或形状、类型不匹配")
     if set(ck["modules"]) - set(learner.nets):
         diff.append("checkpoint 中存在未连接的模块")
     learner.restoration = dict(
@@ -313,78 +372,37 @@ def restore(learner, path, train, comparison):
         raise ValueError(
             "checkpoint 语义不匹配，请还原设置或预览迁移。" + "；".join(diff[:8])
         )
+    if not transferring and any(
+        type(ck.get(k)) is not int or ck[k] < 0 for k in ("version", "update")
+    ):
+        raise ValueError("checkpoint 更新版本无效")
     continuing = train and not transferring
-    same = learner.schedule() == ck["schedule"]
     if continuing:
+        same = learner.schedule() == ck["schedule"]
         if not same and (
             not comparison or any(v["state"] for v in ck["optim"].values())
         ):
             raise ValueError("checkpoint 优化器参数组或调度不匹配")
-        if not isinstance(ck["version"], int) or ck["version"] < 0 or ck["update"] < 0:
-            raise ValueError("checkpoint 更新版本无效")
         if same:
+            if learner.optimizers.keys() != ck["optim"].keys():
+                raise ValueError("checkpoint 优化器集合不匹配")
             for k, o in learner.optimizers.items():
-                saved = ck["optim"][k]
-
-                def lengths(groups):
-                    return [len(g["params"]) for g in groups]
-
-                if lengths(o.param_groups) != lengths(saved["param_groups"]):
-                    raise ValueError(f"{k} 优化器参数数量不匹配")
-                for expected, source in zip(
-                    o.state_dict()["param_groups"], saved["param_groups"]
-                ):
-                    if expected["params"] != source["params"]:
-                        raise ValueError(f"{k} 优化器参数顺序不匹配")
-                    for key in (
-                        "lr",
-                        "betas",
-                        "eps",
-                        "weight_decay",
-                        "amsgrad",
-                        "momentum",
-                        "nesterov",
-                        "maximize",
-                    ):
-                        if expected.get(key) != source.get(key):
-                            raise ValueError(f"{k} 优化器 {key} 不匹配")
-                for group, source in zip(o.param_groups, saved["param_groups"]):
-                    for param, idx in zip(group["params"], source["params"]):
-                        if any(
-                            t.ndim and t.shape != param.shape
-                            for t in saved["state"].get(idx, {}).values()
-                            if torch.is_tensor(t)
-                        ):
-                            raise ValueError(f"{k} 优化器张量形状不匹配")
-        if ck["replay"] is not None and (
-            learner.buffer is None
-            or ck["replay"]["capacity"] != learner.graph.replay.params["capacity"]
-        ):
-            raise ValueError("checkpoint 回放容量不匹配")
-        replay = ck.get("replay")
+                check_optimizer(k, o, ck["optim"][k])
+        replay = ck["replay"]
         if replay is not None:
-            count = replay["size"]
-            cursor = int(replay["writer"]["_cursor"])
-            if (
-                not 0 < count <= replay["capacity"]
-                or not 0 <= cursor < replay["capacity"]
-                or (count < replay["capacity"] and cursor != count)
-            ):
-                raise ValueError("checkpoint 回放槽位或写指针无效")
-            TensorDict(replay["slots"], batch_size=[count])
-        # Validate RNG encodings with private generators before changing live state.
-        torch.Generator().set_state(ck["rng"])
-        if learner.cfg.device.startswith("cuda"):
-            if ck["cuda"] is None and not comparison:
-                raise ValueError("checkpoint 缺少 CUDA RNG，不能精确续训")
-            if ck["cuda"] is not None:
-                torch.Generator(device=learner.cfg.device).set_state(ck["cuda"])
+            if learner.buffer is None:
+                raise ValueError("checkpoint 回放容量不匹配")
+            # Decode once, before committing any weights or optimizer state.
+            restored = learner._new_replay()
+            learner.load_replay(replay, into=restored)
+        if learner.cfg.device.startswith("cuda") and ck["cuda"] is None and not comparison:
+            raise ValueError("checkpoint 缺少 CUDA RNG，不能精确续训")
+        check_torch_rng(ck["rng"], ck["cuda"], learner.cfg.device)
         if "python" in ck:
             random.Random().setstate(ck["python"])
             algo, keys, *rest = ck["numpy"]
-            np.random.RandomState(0).set_state(
-                (algo, keys.numpy().astype("uint32"), *rest)
-            )
+            numpy_state = (algo, keys.numpy().astype("uint32"), *rest)
+            np.random.RandomState(0).set_state(numpy_state)
     for k in compatible:
         learner.nets[k].load_state_dict(ck["modules"][k])
     if transferring:
@@ -394,15 +412,14 @@ def restore(learner, path, train, comparison):
         if same:
             for k, o in learner.optimizers.items():
                 o.load_state_dict(ck["optim"][k])
-        if ck["replay"] is not None:
-            learner.load_replay(ck["replay"])
+        if replay is not None:
+            learner.buffer = restored
         torch.set_rng_state(ck["rng"])
         if ck["cuda"] is not None and learner.cfg.device.startswith("cuda"):
             torch.cuda.set_rng_state(ck["cuda"], learner.cfg.device)
         if "python" in ck:
             random.setstate(ck["python"])
-            algo, keys, *rest = ck["numpy"]
-            np.random.set_state((algo, keys.numpy().astype("uint32"), *rest))
+            np.random.set_state(numpy_state)
     return ck["update"]
 
 

@@ -6,6 +6,7 @@ import { TabBar } from './components/TabBar/TabBar';
 import { WelcomeScreen } from './components/Welcome/WelcomeScreen';
 import { NodePalette } from './components/Sidebar/NodePalette';
 import { FlowCanvas } from './components/Canvas/FlowCanvas';
+import { GradientLegend } from './components/FlowRL/GradientMap';
 import { NodeConfigPanel } from './components/ConfigPanel/NodeConfigPanel';
 import { InspectorPanel } from './components/InspectorPanel/InspectorPanel';
 import { ResultsPanel } from './components/ResultsPanel/ResultsPanel';
@@ -294,6 +295,7 @@ function TabContent({ tabId }: { tabId: string }) {
         <ReactFlowProvider>
           <NodePalette />
           <div className={styles.canvasHost} data-tour="canvas">
+            <GradientLegend />
             <div className={styles.canvasFill}>
               <FlowCanvas tabId={tabId} />
             </div>

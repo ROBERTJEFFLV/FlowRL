@@ -142,7 +142,9 @@ def check(root, origin, case):
     assert report["status"] == "completed"
     assert report["hardware"]["cudnn_conv_fp32"] == "ieee"
     torch.backends.cudnn.conv.fp32_precision = "ieee"
-    assert report["hardware"]["gradient_devices"] == ["cuda:0"]
+    canvas = report["canvas"]
+    compare_only = canvas.get("intent") == "compare"
+    assert report["hardware"]["gradient_devices"] == ([] if compare_only else ["cuda:0"])
     graph = read(root / (origin + ".json"))
     names = unpack(graph)
 
@@ -174,7 +176,7 @@ def check(root, origin, case):
         for field in ("memory", "memory_out"):
             assert sorted(order) == list(range(data[field].shape[-1]))
             data[field] = data[field][..., order]
-    probe = load(folder, "grad-1*.pt")
+    probe = None if compare_only else load(folder, "grad-1*.pt")
     if case == "SelectA":
         rates = {"ModelA": 0.001}
     elif case.endswith("-only"):
@@ -194,9 +196,10 @@ def check(root, origin, case):
         modules[name] = {}
         for q, v in state.items():
             uid = key + "." + q
-            x = v.cuda().requires_grad_(name in rates)
-            assert probe[uid]["selected"] == (name in rates)
-            assert probe[uid]["frozen"] == (case == "Frozen" and name == "RLGRU")
+            x = v.cuda().requires_grad_(not compare_only and name in rates)
+            if probe is not None:
+                assert probe[uid]["selected"] == (name in rates)
+                assert probe[uid]["frozen"] == (case == "Frozen" and name == "RLGRU")
             modules[name][q] = x
             params[uid] = x
     errors = {}
@@ -323,11 +326,30 @@ def check(root, origin, case):
         terms["out"] = local
         total = total + 0.15 * local
     eq("loss", total, step["loss"])
+    for port, number in step["terms"].items():
+        eq(port, terms[port.split(".")[-1]], number)
+    if compare_only:
+        # Current fixed-policy comparisons are forward-only. Recompute the
+        # intervention on the exact source batch and require zero writes.
+        assert changed or case in ("ARestored", "BRestored", "GoalRestored", "Original")
+        assert canvas["offline"] and canvas["version"] == canvas["environment_steps"] == 0
+        assert canvas["identity"] == read(root / origin / "report.json")["canvas"]["identity"]
+        assert step["order"] == ["forward"] and step["real_steps"] == 0
+        assert step["norm"] is step["clip"] is None and not step["paths"] and not step["delta"]
+        assert not report["checkpoint"] and not list(folder.glob("*.pt"))
+        gap = (logp - data["action_log_prob"]).expm1().abs().max().item()
+        eq("ratio_error", gap, step["ratio_error"])
+        # The original targets.csv is zero throughout this short batch.
+        assert gap > 1e-7 if changed and case != "GoalChanged" else gap < 1e-5
+        return dict(
+            peak=max(errors.values()), parameter_count=len(params), max_abs_and_flat_index=errors,
+            details=dict(intent="compare", loss=step["loss"], terms=step["terms"], real_steps=0),
+            change_from_baseline=dict(max_ratio_error=gap),
+        )
     chosen = [(k, x) for k, x in params.items() if x.requires_grad]
     selected = [x for _, x in chosen]
-    for port, number in step["terms"].items():
+    for port in step["terms"]:
         term = terms[port.split(".")[-1]]
-        eq(port, term, number)
         grads = (
             torch.autograd.grad(term, selected, allow_unused=True, retain_graph=True)
             if term.requires_grad
@@ -479,7 +501,7 @@ def nested_instances(path):
         d is not None and d < 1e-5 for row in changed.values() for d in row.values()
     )
     checks["R2_Rerouted"]["change_from_baseline"] = changed
-    (path / "comparison.json").write_text(json.dumps(checks, indent=2))
+    return checks
 
 
 def audit(path):
@@ -524,7 +546,7 @@ def audit(path):
     ).items():
         for case in cases:
             checks[case] = check(path, group, case)
-            if case != group:
+            if case != group and "change_from_baseline" not in checks[case]:
                 checks[case]["change_from_baseline"] = compare(path, group, case)
             print(case, checks[case]["peak"], flush=True)
     if "R2_Cell" in checks:
@@ -534,8 +556,10 @@ def audit(path):
             for row in checks["R2_Cell"]["expanded_vs_native"].values()
             for d in row.values()
         )
-    (path / "comparison.json").write_text(json.dumps(checks, indent=2))
+    return checks
 
 
 if __name__ == "__main__":
-    audit(Path(sys.argv[1]))
+    source = Path(sys.argv[1])
+    output = Path(sys.argv[2]) if len(sys.argv) > 2 else source / "comparison.json"
+    output.write_text(json.dumps(audit(source), indent=2))
