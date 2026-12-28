@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, Stri
 
 from tools.graph_patch import digest
 
-from . import graphs, reports, runtime
+from . import designer, diagnostics, graphs, reports, runtime
 from .workspace import Workspace
 
 Offset = Annotated[int, Field(ge=0, strict=True)]
@@ -33,7 +33,7 @@ class Edit(BaseModel):
     value: StrictInt | StrictFloat | StrictBool
 
 
-def build(ws: Workspace) -> FastMCP:
+def build(ws: Workspace, *, allow_studies=False) -> FastMCP:
     server = FastMCP(
         "FlowRL",
         log_level="WARNING",
@@ -71,7 +71,7 @@ def build(ws: Workspace) -> FastMCP:
         kind: Literal["graphs", "runs"] = "graphs", offset: Offset = 0, limit: PageSize = 20
     ) -> dict[str, Any]:
         """List saved graph filenames or run IDs and enabled capabilities. Page with next_offset."""
-        return ws.assets(kind, offset, limit)
+        return dict(**ws.assets(kind, offset, limit), studies_enabled=allow_studies)
 
     @tool()
     def inspect_graph(
@@ -137,6 +137,13 @@ def build(ws: Workspace) -> FastMCP:
             """Execute a trusted P0/ActorLab-style copy. Preview one step first. Train once with <=8 envs x 8 steps, full audit. Creates a run."""
             return ws.run(graph, revision, mode)
 
+    designer.register(server, ws, tool)
+    diagnostics.register(server, ws, tool)
+    if allow_studies:
+        from . import optimization, studies
+
+        studies.register(server, ws, tool)
+        optimization.register(server, ws, tool)
     return server
 
 
@@ -146,7 +153,14 @@ def main():
     parser.add_argument("--runs", type=Path, help="Directory containing FlowRL run folders")
     parser.add_argument("--allow-write", action="store_true", help="Enable checked apply and undo")
     parser.add_argument("--allow-smoke", action="store_true", help="Enable bounded local simulation")
+    parser.add_argument(
+        "--allow-studies",
+        action="store_true",
+        help="Enable bounded training studies via a trusted local CodefyUI server",
+    )
     args = parser.parse_args()
+    if args.allow_studies and not (args.graphs and args.runs):
+        parser.error("Studies require explicit --graphs and --runs directories.")
     if (args.allow_write or args.allow_smoke) and not args.graphs:
         parser.error("Select trusted working copies explicitly with --graphs.")
     try:
@@ -156,9 +170,10 @@ def main():
             write=args.allow_write,
             allow_smoke=args.allow_smoke,
         )
+        server = build(ws, allow_studies=args.allow_studies)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    build(ws).run(transport="stdio")
+    server.run(transport="stdio")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 # 用 MCP 复查 FlowRL 实验
 
-服务在本机通过 stdio 工作。它读取已保存的单文件 JSON 导出副本和原生运行报告。编辑器里的未保存连线不会出现在结果中。写入前请关闭对应的画布，写完重新导入副本。
+服务在本机通过 stdio 工作。它读取已保存的单文件 JSON 导出副本和原生运行报告。默认开放 13 个只读工具，所有选项开启后共 22 个。首次使用可先看[一轮研究实验](mcp-research.md)。编辑器里的未保存连线不会出现在结果中。写入前请关闭对应的画布，写完重新导入副本。
 
 ## 安装与连接
 
-在 Linux 仓库根目录执行。MCP SDK 使用单独的虚拟环境，原生检查和试跑仍由已有的 FlowRL 环境负责。
+在 Linux 仓库根目录执行。MCP SDK 和 Optuna 使用单独的虚拟环境，原生检查和试跑仍由已有的 FlowRL 环境负责。
 
 ```bash
 python3.12 -m venv .venv-mcp
@@ -48,11 +48,28 @@ codex mcp add flowrl -- bash "$PWD/mcp.sh" --graphs .flowrl-mcp/graphs --runs ru
 | summarize_run | run_id | 任务、设备、首步损失、末次更新和评估 |
 | trace_gradients | run_id，可选 node 或 node.port 作为 node 值 | 按优化步骤记录的连线梯度、截断提示和状态计数 |
 | compare_runs | baseline、candidate | 两次报告、连线状态计数、已有摘要是否相同、候选值减基线值 |
+| [discover_nodes](mcp-graphs.md) | query | 可设计节点、端口和参数 |
+| propose_graph | operations，可选 graph 和 revision | 内存候选 ID 和结构摘要 |
+| validate_candidate | candidate_id | 原生预检，通过后返回画布方案 |
+| [diagnose_gradients](mcp-diagnostics.md) | run_id，可选 module | 分项梯度路径、裁剪、参数变化 |
+| analyze_conflicts | run_id，可选 module | 同一模块的梯度余弦和加权内积 |
+| verify_hypothesis | baseline、candidate、module、term、hypothesis | 固定批首步的断开、恢复或复现证据 |
 | apply_patch | plan_id | 写入已预览版本，返回可撤销的 undo_id 和两个版本摘要 |
 | undo_patch | undo_id | 校验备份和当前版本，恢复原文件字节 |
 | smoke_test | graph、revision、mode | 在新目录预览一步或做一次更新，返回 run_id 和实测摘要 |
+| [create_study](mcp-studies.md) | graph、revision、variants | 新建或重连配对实验，返回 study_id |
+| manage_study | study_id、action | 进度、事件、取消或恢复 |
+| analyze_study | study_id | 各种子结果、合格排名、配对差值和区间 |
+| [suggest_parameters](mcp-research.md) | graph、revision、space，可选 history | Optuna 参数组合和建议来源 |
+| evaluate_candidate | study_id、label、seed | 用新种子复验基线和候选的任务 ID |
+| promote_candidate | 复验的 study_id | 参数修改预览或拒绝理由 |
 
-默认仅公布前七项。启动参数末尾加 `--allow-write` 开放应用和撤销，加 `--allow-smoke` 开放试跑。两个开关独立，均要求明确指定 `--graphs`，试跑还需要 `--runs`。在客户端为写入和试跑保留人工审批。无参数启动只读浏览 codefy/graphs。未指定报告目录时报告查询不可用。
+默认仅公布前 13 项。其余开关相互独立，均要求指定 `--graphs`。试跑和实验还要求 `--runs`。无参数启动只读浏览 codefy/graphs。未指定报告目录时报告查询不可用。
+
+- `--allow-write` 开放 apply_patch 和 undo_patch。保留人工审批。
+- `--allow-smoke` 开放 smoke_test，允许临时副本在本机运行。
+- `--allow-studies` 开放实验队列和调参的前五项，另需指定[本机服务端口和令牌文件路径](mcp-studies.md)。create_study 和 evaluate_candidate 可直接开始训练，无需 smoke 开关。建议对提交、取消和恢复保留审批。批量预检每个变体限时 60 秒，八个变体建议客户端超时设为 540 秒以上。
+- 同时开启 studies 和 write 才注册 promote_candidate。它只产生预览，应用修改仍需单独授权。
 
 ### 修改参数
 
@@ -76,6 +93,6 @@ codex mcp add flowrl -- bash "$PWD/mcp.sh" --graphs .flowrl-mcp/graphs --runs ru
 
 ## 范围与复验
 
-- 仅指定受信任的专用目录。图上限 4 MiB，报告上限 32 MiB，支持 `运行ID/report.json` 和 `分组/运行ID/report.json`。不读取权重文件，不回传整图、脚本、轨迹或原始异常。文件名、节点 ID、任务名和端口仍可能含私人信息。工具输出会被客户端看到。
+- 仅指定受信任的专用目录。图上限 4 MiB，报告上限 32 MiB，支持 `运行ID/report.json` 和 `分组/运行ID/report.json`。不读取权重文件，不回传已有的整图、脚本、轨迹或原始异常。文件名、节点 ID、任务名和端口仍可能含私人信息。工具输出会被客户端看到。
 - 预检调用原生 `bash start.sh --agent-check`，加载本地节点注册表。试跑通过同一启动器的 `--run` 执行。两者都具有当前用户权限，只使用可信安装。原生检查限时 60 秒，试跑另限 120 秒。缺少后端时仍可看参数差异，无法应用。失败时先在本地检查原生预检与设备配置。
-- `.venv-mcp/bin/python -m unittest discover -s tests -p 'test_mcp*.py'` 运行独立测试，跳过原生集成。安装完整环境后，`bash verify.sh --mcp` 通过真实 MCP 客户端检测未来信息泄漏、修改和撤销临时副本。显式加 `FLOWRL_TEST_MCP_SMOKE=1` 还会执行 CartPole 单步预览、一次更新和梯度复查。所有验收文件位于临时目录。
+- `.venv-mcp/bin/python -m unittest discover -s tests -p 'test_mcp*.py'` 运行独立测试，跳过原生集成。安装完整环境后，`bash verify.sh --mcp` 通过真实 MCP 客户端检测未来信息泄漏、修改和撤销临时副本。显式加 `FLOWRL_TEST_MCP_SMOKE=1` 还会执行 CartPole 单步预览、一次更新和梯度复查。以上验收使用临时副本。可选的[真实队列测试](mcp-research.md)会留下实验记录，须另行开启。

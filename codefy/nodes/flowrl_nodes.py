@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import base64
 from pathlib import Path
@@ -874,6 +875,17 @@ class FlowRLRun(BaseNode):
             if not stop():
                 raise
             return interrupted_result(epoch=last, phase="rollout")
+        # Studies rank one node/metric series by its last point. Keep evaluation
+        # separate from training and omit unobserved returns (no complete episode).
+        if context is not None:
+            evaluation = report.get("evaluation") or {}
+            for key in (
+                "frames", "episodes", "mean_return", "env_reward", "reward",
+                "mae", "tracking", "terminated", "truncated",
+            ):
+                value = evaluation.get(key)
+                if type(value) in (int, float) and math.isfinite(value):
+                    context.log_metric("eval_" + key, value, last)
         snapshot = getattr(context, "flowrl_snapshot", None)
         if snapshot:
             (Path(report["run_dir"]) / "graph.json").write_text(

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,7 +57,7 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             )
         async with connect(self.root) as self.client:
             tools = (await self.client.list_tools()).tools
-            self.assertEqual(len(tools), 7)
+            self.assertEqual(len(tools), 13)
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             self.assertEqual((await self.call("list_assets"))["items"], ["P0.json"])
             self.assertEqual((await self.call("inspect_graph", graph=self.graph))["node_count"], 11)
@@ -69,10 +70,39 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertTrue((await self.client.call_tool("list_assets", {"limit": 1000})).isError)
 
+    async def test_research_permissions_and_proposal(self):
+        # Opting in registers the client without opening an HTTP connection.
+        with patch.dict(
+            os.environ,
+            FLOWRL_STUDIES_PORT="8112",
+            FLOWRL_STUDIES_TOKEN_FILE=str(self.root / "session.token"),
+        ):
+            async with connect(self.root, "--allow-studies") as self.client:
+                tools = {t.name: t for t in (await self.client.list_tools()).tools}
+                self.assertEqual(len(tools), 18)
+                self.assertNotIn("promote_candidate", tools)
+                self.assertNotIn("apply_patch", tools)
+                for name in ("create_study", "manage_study", "evaluate_candidate"):
+                    self.assertFalse(tools[name].annotations.readOnlyHint)
+                result = await self.call("discover_nodes", query="RLDetach")
+                self.assertEqual(result["total"], 1)
+                from test_mcp_designer import blank
+
+                plan = await self.call("propose_graph", operations=blank())
+                self.assertEqual(plan["node_count"], 11)
+                self.assertFalse(plan["written"])
+            async with connect(
+                self.root, "--allow-studies", "--allow-smoke", "--allow-write"
+            ) as self.client:
+                tools = {t.name: t for t in (await self.client.list_tools()).tools}
+                self.assertEqual(len(tools), 22)
+                self.assertTrue(tools["promote_candidate"].annotations.readOnlyHint)
+                self.assertFalse(tools["apply_patch"].annotations.readOnlyHint)
+
     @unittest.skipUnless(os.getenv("FLOWRL_TEST_MCP_NATIVE") == "1", "Requires FlowRL and CodefyUI")
     async def test_native_workflow(self):
         async with connect(self.root, "--allow-write", "--allow-smoke") as self.client:
-            self.assertEqual(len((await self.client.list_tools()).tools), 10)
+            self.assertEqual(len((await self.client.list_tools()).tools), 16)
             view = await self.call("inspect_graph", graph=self.graph)
             sampler = next(n for n in view["nodes"] if n["type"] == "RLSample")
             patch = dict(graph=self.graph, edits=[dict(node=sampler["id"], key="steps", value=6)])
