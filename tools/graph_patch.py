@@ -67,7 +67,7 @@ def index_by_id(nodes):
     return lookup
 
 
-def edit_layer(graph, path, key, value):
+def edit_layer(graph, path, key, value, emit=print):
     """Change one Linear width inside the native SequentialModel v2 JSON string."""
     if key not in ("in_features", "out_features") or type(value) is not int or value < 1:
         raise ValueError("Only positive integer Linear in_features/out_features are supported")
@@ -89,13 +89,14 @@ def edit_layer(graph, path, key, value):
     if layers["version"] != 2 or spec["type"] != "Linear" or type(spec["params"][key]) is not int:
         raise ValueError("Expected an existing Linear width in a v2 model")
     left, right = span(params["layers"], ("nodes", li, "params", key))
-    print(f"{path}.{key}: {spec['params'][key]} -> {value}")
+    if emit:
+        emit(f"{path}.{key}: {spec['params'][key]} -> {value}")
     # Accumulate edits in this one encoded value, leaving all other layers alone.
     params["layers"] = params["layers"][:left] + str(value) + params["layers"][right:]
     return ("subgraphs", gi, "nodes", mi, "data", "params", "layers"), params["layers"]
 
 
-def propose(raw, edits):
+def propose(raw, edits, emit=print):
     text = raw.decode("utf-8")
     graph = decoder.decode(text)
     if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list):
@@ -109,7 +110,7 @@ def propose(raw, edits):
         if "/" in node:
             if node in lookup:
                 raise ValueError("Ambiguous node path")
-            path, encoded = edit_layer(graph, node, key, decoder.decode(arg))
+            path, encoded = edit_layer(graph, node, key, decoder.decode(arg), emit)
             patches[span(text, path)] = json.dumps(encoded, ensure_ascii=False)
             continue
         if re.search("secret|password|api.?key|token|credential|(^|_)(python|code|script|layers)($|_)", key, re.I):
@@ -123,7 +124,8 @@ def propose(raw, edits):
             raise ValueError(f"{node}.{key}: expected an existing scalar of matching JSON type")
         left, right = span(text, ("nodes", idx, "data", "params", key))
         value = json.dumps(new, ensure_ascii=False)
-        print(f"{node}.{key}: {text[left:right]} -> {value}")
+        if emit:
+            emit(f"{node}.{key}: {text[left:right]} -> {value}")
         patches[left, right] = value
     for (left, right), value in sorted(patches.items(), reverse=True):
         text = text[:left] + value + text[right:]
@@ -173,6 +175,13 @@ def execute(a):
     if not a.apply or body == raw:
         print("No file changes")
         return
+    commit(path, raw, body)
+    print(f"Applied. To undo add --undo {before} --expect {after} --apply")
+
+
+def commit(path, raw, body):
+    """Atomically install a validated snapshot if the file still matches raw."""
+    before, after = digest(raw), digest(body)
     # Serialize cooperating writers and recheck after potentially slow validation.
     fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -193,7 +202,6 @@ def execute(a):
             if path.is_symlink() or path.read_bytes() != raw:
                 raise ValueError("Graph changed during commit")
             os.replace(candidate, path)
-        print(f"Applied. To undo add --undo {before} --expect {after} --apply")
     finally:
         os.close(fd)
 

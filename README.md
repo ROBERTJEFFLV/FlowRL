@@ -19,6 +19,7 @@ MUJOCO_GL=egl PORT=8112 bash start.sh
 
 - [从空白画布搭循环](docs/differentiable.md)　复用采样 Actor，在 TorchRL 摆杆上展开多步，通过物理模型反向传播，切换完整和截断 BPTT。
 - [设计优化顺序和分批训练](docs/training.md)　拆分 Actor 与 Critic、查看损失冲突，用 `FLOWRL_DEVICE=cuda:0 bash verify.sh --tensor` 核对单卡张量采样与更新。也可将设备改为 cpu。
+- [用 MCP 接入 Codex 等客户端](docs/mcp.md)　从已保存的图和运行报告检查接线、追踪梯度、对照实验。默认只读，另可启用带版本检查的参数修改和小规模试跑。
 - [让 Agent 排查连线](docs/agent.md)　本地静态检查、预览修改、撤销与最小上下文。可运行 `bash start.sh --agent-check docs/ActorLab.json`。
 
 ## 已有示例与历史实测

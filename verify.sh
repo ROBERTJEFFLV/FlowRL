@@ -10,6 +10,12 @@ trap 'rm -rf -- "$sandbox"' EXIT
 export FLOWRL_CODEFY_DATA="$sandbox/user"
 export PYTHONNOUSERSITE=1
 case "${1:-}" in
+  --mcp)
+    sdk="${FLOWRL_MCP_PYTHON:-$PWD/.venv-mcp/bin/python}"
+    if [[ ! -x "$sdk" ]]; then echo '请先按 docs/mcp.md 安装 MCP 依赖' >&2; exit 1; fi
+    "$sdk" -c 'import mcp'
+    FLOWRL_TEST_MCP_NATIVE=1 "$sdk" -m unittest discover -s tests -p 'test_mcp*.py' -v
+    exit 0 ;;
   --tensor)
     export FLOWRL_DEVICE="${FLOWRL_DEVICE:-cuda:0}"
     "$FLOWRL_PYTHON" -m flowrl doctor --device "$FLOWRL_DEVICE"
@@ -68,7 +74,7 @@ case "${1:-}" in
     "$FLOWRL_PYTHON" -m examples.behavior_clone
     echo '基本验证完成。Isaac Lab 和相机可选验证见 README.md。'
     exit 0 ;;
-  *) echo '用法 bash verify.sh [--tensor | --cuda | --isaac | --camera | --round2 [验收目录]]' >&2; exit 2 ;;
+  *) echo '用法 bash verify.sh [--mcp | --tensor | --cuda | --isaac | --camera | --round2 [验收目录]]' >&2; exit 2 ;;
 esac
 "$FLOWRL_PYTHON" - "$graph" "$sandbox" <<'PY'
 import json,sys
