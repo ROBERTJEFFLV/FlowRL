@@ -102,6 +102,15 @@ afterEach(() => {
 });
 
 describe('ParamField — string (default) branch', () => {
+  it('preserves YAML indentation and newlines on the native parameter path', () => {
+    const onChange = vi.fn();
+    const param = mkParam({ name: 'yaml_text' });
+    render(<ParamField param={param} value="" multiline onChange={onChange} />);
+    const yaml = 'runtime:\n  seed: 17\n  steps: 24\n';
+    fireEvent.change(screen.getByLabelText('yaml_text'), { target: { value: yaml } });
+    expect(onChange).toHaveBeenCalledWith('yaml_text', yaml);
+  });
+
   it('renders a text input and fires onChange', () => {
     const onChange = vi.fn();
     render(<ParamField param={mkParam({ name: 'title' })} value="hi" onChange={onChange} />);

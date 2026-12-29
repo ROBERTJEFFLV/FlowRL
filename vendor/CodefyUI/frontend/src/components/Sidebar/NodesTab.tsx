@@ -1,3 +1,4 @@
+import { formatNodeName, nodeAliases } from '../../i18n/nodeNames';
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNodeDefStore } from '../../store/nodeDefStore';
@@ -39,7 +40,8 @@ export function NodeItem({ definition }: NodeItemProps) {
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const itemRef = useRef<HTMLDivElement>(null);
   const tooltipsEnabled = useUIStore((s) => s.tooltipsEnabled);
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
+  const label = formatNodeName(definition.node_name, definition.node_name, locale);
   // Three narrow slices that change only when a catalog refresh lands, so a
   // library of a hundred rows costs a selector compare each and nothing per
   // frame. The badge is deliberately NOT a gate: the item stays draggable,
@@ -108,8 +110,8 @@ export function NodeItem({ definition }: NodeItemProps) {
         borderColor: hovered ? 'var(--border-base)' : 'transparent',
       }}
     >
-      <div className={styles.nodeItemName}>
-        {definition.node_name}
+      <div className={styles.nodeItemName} title={label !== definition.node_name ? definition.node_name : undefined}>
+        {label}
       </div>
       {/* A sibling of the name rather than a child of it, so the name keeps
           its own ellipsis; the item's grid puts the two on one row. */}
@@ -141,7 +143,9 @@ export function NodeItem({ definition }: NodeItemProps) {
           className={styles.nodeTooltip}
           style={{ left: tooltipPos.x, top: tooltipPos.y }}
         >
-          <div className={styles.nodeTooltipTitle}>{definition.node_name}</div>
+          <div className={styles.nodeTooltipTitle}>
+            {label}{label !== definition.node_name && ' · ' + definition.node_name}
+          </div>
           {desc && <MathText as="div" className={styles.nodeTooltipDesc} text={desc} />}
           {packSentence !== null && (
             <div className={styles.nodeTooltipPack}>{packSentence}</div>
@@ -308,6 +312,7 @@ export function NodesTab() {
           (n) => n.node_name,
           (n) => nodeSearchTexts(n, pluginsById, tn),
           q,
+          (n) => nodeAliases(n.node_name),
         );
         return matches.length > 0 ? [{ category, position, matches }] : [];
       });

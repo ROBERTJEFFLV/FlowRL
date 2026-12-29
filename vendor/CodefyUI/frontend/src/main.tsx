@@ -36,6 +36,8 @@ function render() {
 // language waits for that one chunk before the first render, so it never
 // paints English (or raw keys) and then flips. If the chunk cannot load, the
 // app still renders, in English.
-loadLocale(useI18n.getState().locale).catch((err) => {
+const initialLocale = useI18n.getState().locale;
+loadLocale(initialLocale).catch((err) => {
+  if (useI18n.getState().locale === initialLocale) useI18n.setState({ locale: 'en' });
   console.error('[CodefyUI] Could not load the saved language, showing English:', err);
 }).finally(render);

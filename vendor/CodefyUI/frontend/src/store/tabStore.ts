@@ -1,3 +1,5 @@
+import { useArchitectureView, projectLayer } from '../components/FlowRL/architectureView';
+import { isModuleOverride } from '../components/FlowRL/architecture';
 import type { ErrorHint } from '../utils/errorHints';
 import { create, type StateCreator } from 'zustand';
 import { applyNodeChanges, applyEdgeChanges } from '@xyflow/react';
@@ -20,6 +22,7 @@ import {
   rememberedSecrets,
 } from './nodeDefStore';
 import { forgetViewport } from '../utils/viewportMemory';
+import { getWorkspaceLock } from '../utils/workspaceLock';
 import { withoutOccupants } from '../utils/occupiedInput';
 import { staleEdges } from '../utils/livePorts';
 import { idbAvailable } from '../utils/idb';
@@ -39,6 +42,7 @@ import {
   sameSubgraphs,
   subgraphIdOf,
   labelOverride,
+  moduleField,
   triggerStarts, // for the block boundary helpers below
   runNodePrefix,
   type CollapseResult,
@@ -48,7 +52,7 @@ import { isFormatTooNew } from '../utils/formatVersion';
 import { isRunSeed } from '../utils/graphSettings';
 import { useToastStore } from './toastStore';
 import { useUIStore } from './uiStore';
-import { useI18n, type TranslationKey } from '../i18n';
+import { isLocaleLoaded, useI18n, type TranslationKey } from '../i18n';
 import { useProjectStore } from './projectStore';
 import { markParamEdit, paramEditContinues, paramEditKeepAlive } from './paramEditUndo';
 import { pushRemovalStep } from './removalUndo'; // a deletion is one undo step
@@ -857,6 +861,38 @@ export interface DocumentCommit {
   origin?: { pluginId: string } | null;
 }
 
+// A module is an explicit drop destination only while it still exists on
+// this tab. Never carry it across native subgraph or document changes.
+function insertionModule(tab: TabState) {
+  const layer = useArchitectureView.getState().layers.get(tab.id);
+  if (!isModuleOverride(layer) || tab.subgraphStack.length) return {};
+  return projectLayer(tab.nodes, tab.edges, layer).inside ? moduleField(layer) : {};
+}
+
+// Notify before a document is replaced. An import may reuse both the tab ID
+// and the null file binding, so neither identifies the document on its own.
+const documentEnd = new Set<(id: string) => void>();
+export function onDocumentEnd(listener: (id: string) => void) {
+  documentEnd.add(listener);
+  return () => { documentEnd.delete(listener); };
+}
+
+// A tab ID can be reused for a different document. Drop both a pending fit
+// and the transient layer coordinates before any replacement.
+function forgetDocumentView(id: string) {
+  for (const listener of documentEnd) listener(id);
+  useArchitectureView.getState().forget(id);
+  forgetViewport(id);
+  useUIStore.getState().clearLayoutFit(id);
+}
+
+function currentLayer(tab: TabState) {
+  const view = useArchitectureView.getState();
+  const requested = view.layers.get(tab.id);
+  return projectLayer(tab.nodes, tab.edges, requested, tab.subgraphStack.length > 0,
+    requested ? view.positions.get(tab.id)?.get(requested) : undefined);
+}
+
 interface TabStoreState {
   tabs: TabState[];
   activeTabId: string;
@@ -964,6 +1000,7 @@ interface TabStoreState {
   onConnect: (connection: Connection) => void;
   addNode: (definition: NodeDefinition, position: { x: number; y: number }) => void;
   addPresetNode: (preset: PresetDefinition, position: { x: number; y: number }) => void;
+  setNodeModule: (nodeId: string, role: string) => boolean;
   updateNodeParams: (nodeId: string, params: Record<string, any>) => void;
   updatePresetInternalParam: (nodeId: string, internalNodeId: string, paramName: string, value: any) => void;
   setSelectedNodeId: (id: string | null) => void;
@@ -3038,7 +3075,11 @@ function loadTabs(): { tabs: TabState[]; activeTabId: string } {
 
 /** The name a tab gets when nothing names it: "Tab 2", 「分頁 2」 (#684). */
 function defaultTabName(n: number): string {
-  return useI18n.getState().t('tabs.defaultName', { n });
+  const { locale, t } = useI18n.getState();
+  // loadTabs seeds the first tab before main.tsx loads the locale bundle.
+  // Only format a newly generated title here. Loaded names are user data.
+  if (locale === 'zh-CN' && !isLocaleLoaded(locale)) return '标签页 ' + n;
+  return t('tabs.defaultName', { n });
 }
 
 /** The `set` a zustand state creator is handed, named so it can be wrapped. */
@@ -3555,9 +3596,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     if (tab) tab.ws.disconnect();
     // The shared canvas keeps each tab's pan/zoom keyed by id (#125); a
     // closed tab's entry would otherwise outlive it for the whole session.
-    forgetViewport(id);
-    // A fit still waiting for the tab to come on screen goes with it (#522).
-    useUIStore.getState().clearLayoutFit(id);
+    forgetDocumentView(id);
 
     const remaining = tabs.filter((t) => t.id !== id);
     // Closing the LAST tab is allowed, and leaves the workspace with no tab at
@@ -3678,6 +3717,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     // would throw away edits made since.
     if (projectId !== null) {
       const loaded = loadTabs(); // reads the now-scoped key
+      for (const tab of get().tabs) forgetDocumentView(tab.id);
       set({ tabs: loaded.tabs, activeTabId: loaded.activeTabId });
       // The synchronous read above only sees localStorage. IndexedDB holds
       // this project's real tabs (and receives them if this is the first load
@@ -4001,18 +4041,21 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   },
 
   addNode: (definition, position) => {
+    const current = get().getActiveTab();
+    if (current.readOnly || current.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
     get().pushUndoSnapshot();
     const node = buildFlowNode(definition, position);
     set({
       tabs: updateTab(get().tabs, get().activeTabId, (tab) => ({
-        nodes: [...tab.nodes, node],
+        nodes: [...tab.nodes, { ...node, data: { ...node.data, ...insertionModule(tab) } }],
       })),
     });
   },
 
   addPresetNode: (preset, position) => {
-    get().pushUndoSnapshot();
     const tab = get().getActiveTab();
+    if (tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    get().pushUndoSnapshot();
     const owned = tab.presets.find((definition) =>
       presetDefinitionName(definition) === preset.preset_name,
     );
@@ -4031,6 +4074,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
       type: 'presetNode',
       position,
       data: {
+        ...insertionModule(tab),
         label: effective.preset_name,
         type: `preset:${effective.preset_name}`,
         params: {},
@@ -4049,6 +4093,23 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     });
   },
 
+  setNodeModule: (nodeId, role) => {
+    const tab = get().getTab(get().activeTabId);
+    if (!tab || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false || tab.subgraphStack.length) return false;
+    if (role !== 'auto' && !isModuleOverride(role)) return false;
+    const node = tab.nodes.find(n => n.id === nodeId);
+    if (!node || node.data.flowrlModule === (role === 'auto' ? undefined : role)) return false;
+    const data = { ...node.data };
+    if (role === 'auto') delete data.flowrlModule;
+    else data.flowrlModule = role;
+    get().pushUndoSnapshotFor(tab.id);
+    get().commitDocument(tab.id, {
+      nodes: tab.nodes.map(n => n === node ? { ...n, data } : n),
+      edges: tab.edges, segmentGroups: tab.segmentGroups, dirtyIds: [nodeId],
+    });
+    return true;
+  },
+
   updateNodeParams: (nodeId, params) => {
     // paramEdit: a run of edits to one node is ONE undo step; the rule and
     // its reasons are in `paramEditUndo.ts`. An edit that changes nothing
@@ -4057,7 +4118,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     // keystroke of a run that is going on.
     const tab = get().getTab(get().activeTabId);
     const node = tab?.nodes.find((n) => n.id === nodeId);
-    if (!tab || !node) return;
+    if (!tab || !node || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
     const current = node.data.params ?? {};
     if (Object.keys(params).every((key) => Object.is(params[key], current[key]))) {
       paramEditKeepAlive(tab.id, nodeId, tab, Date.now());
@@ -4325,6 +4386,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     // `subgraphStack` gating, so "the user is inside a block" is not a
     // state this action can assume away.
     const active = get().getActiveTab();
+    forgetDocumentView(active.id);
     const flushed = flushSubgraphEditing(active);
     // Identity: `flushSubgraphEditing` returns its argument untouched when
     // there is no stack, so this is a no-op from the top level.
@@ -4445,6 +4507,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
           type: 'note',
           position: roundPosition(n.position),
           data: {
+            ...moduleField(n.data.flowrlModule),
             noteKind: n.data.noteKind,
             noteContent: n.data.noteContent,
             noteColor: n.data.noteColor,
@@ -4479,6 +4542,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
             : {}),
           // Written only when muted (core#128), so a graph nobody has
           // bypassed anything in serializes byte-identically to before.
+          ...moduleField(n.data.flowrlModule),
           ...(n.data.bypassed ? { bypassed: true } : {}),
           ...(labelOverride(n.data) ? { label: n.data.label } : {}),
         },
@@ -4643,6 +4707,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   loadGraphDocument: (doc) => get().loadGraphDocumentInto(get().activeTabId, doc),
 
   loadGraphDocumentInto: (tabId, doc) => {
+    forgetDocumentView(tabId);
     // Computed here, not by the caller: a reader that forgets the gate is
     // exactly the bug this action closes, and `formatVersion` is untrusted
     // input off a file, so a missing or non-numeric field reads as current.
@@ -5228,10 +5293,12 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     // React Flow's own multi-selection first. A plain click sets BOTH
     // `selected` and `selectedNodeId`, so the fallback only matters for
     // selections made programmatically (a modal, a test, a plugin).
-    const marked = tab.nodes.filter((n) => n.selected);
+    if (tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return false;
+    const visible = currentLayer(tab).nodes;
+    const marked = visible.filter((n) => n.selected);
     const pool = marked.length > 0
       ? marked
-      : tab.nodes.filter((n) => n.id === tab.selectedNodeId);
+      : visible.filter((n) => n.id === tab.selectedNodeId);
     const targets = pool.filter(isBypassable);
     if (targets.length === 0) return false;
     // A mixed selection becomes uniform: mute everything unless all of it is
@@ -5259,6 +5326,8 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   ) => {
     if (incomingNodes.length === 0) return;
     const tab = get().getActiveTab();
+    if (tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    const group = insertionModule(tab);
     get().pushUndoSnapshot();
 
     // Every incoming id is remapped, unconditionally. A template ships
@@ -5271,7 +5340,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     const offset = insertionOffset(tab.nodes, incomingNodes, at);
 
     const newNodes: Node<NodeData>[] = incomingNodes.map((node) => {
-      const data: NodeData = { ...node.data, executionStatus: 'idle', error: undefined };
+      const data: NodeData = { ...node.data, ...group, executionStatus: 'idle', error: undefined };
       if (node.type === 'noteNode' && data.boundToNodeId) {
         const remapped = idMap.get(data.boundToNodeId);
         data.boundToNodeId = remapped ?? null;
@@ -5347,11 +5416,13 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   // ── Note actions ──
 
   addNote: (kind, position) => {
+    const current = get().getActiveTab();
+    if (current.readOnly || current.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
     get().pushUndoSnapshot();
     const node = buildNoteNode({ kind, position });
     set({
       tabs: updateTab(get().tabs, get().activeTabId, (tab) => ({
-        nodes: [...tab.nodes, node],
+        nodes: [...tab.nodes, { ...node, data: { ...node.data, ...insertionModule(tab) } }],
       })),
     });
   },
@@ -5451,22 +5522,32 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
     const tabId = get().activeTabId;
     if (!tabId) return;
     const activeTab = get().getActiveTab();
+    if (activeTab.readOnly || activeTab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    const layer = currentLayer(activeTab);
+    // The overview is always positioned by ModuleOverview itself.
+    if (layer.layer === 'overview') return;
     const selectedIds = new Set(
-      activeTab.nodes.filter((n) => n.selected).map((n) => n.id),
+      layer.nodes.filter((n) => n.selected).map((n) => n.id),
     );
     const { nodes: laidNodes, targetIds } = autoLayoutWithTargets(
-      activeTab.nodes as Node[],
-      activeTab.edges as Edge[],
+      layer.nodes as Node[],
+      layer.edges as Edge[],
       mode,
       selectedIds,
     );
     const newNodes = laidNodes as Node<NodeData>[];
-    get().pushUndoSnapshot();
-    set((state) => ({
-      tabs: state.tabs.map((tab) =>
-        tab.id === tabId ? { ...tab, nodes: newNodes } : tab,
-      ),
-    }));
+    if (layer.inside) {
+      if (!targetIds.size) return;
+      useArchitectureView.getState().place(tabId, layer.layer,
+        new Map(newNodes.map(n => [n.id, n.position])));
+    } else {
+      get().pushUndoSnapshot();
+      set((state) => ({
+        tabs: state.tabs.map((tab) =>
+          tab.id === tabId ? { ...tab, nodes: newNodes } : tab,
+        ),
+      }));
+    }
     // Ask the canvas to re-fit the viewport to what was laid out (scoped so
     // "selected" mode focuses the selection). Bound notes follow their parents
     // during layout, so include them or they could end up cropped off-screen.
@@ -5576,7 +5657,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
 
   copySelectedNodes: () => {
     const tab = get().getActiveTab();
-    const selected = tab.nodes.filter((n) => n.selected);
+    const selected = currentLayer(tab).nodes.filter((n) => n.selected);
     if (selected.length === 0) return;
     const selectedIds = new Set(selected.map((n) => n.id));
     const internalEdges = tab.edges.filter(
@@ -5609,8 +5690,10 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
   pasteNodes: () => {
     const { clipboard } = get();
     if (!clipboard || clipboard.nodes.length === 0) return;
-    get().pushUndoSnapshot();
     const tab = get().getActiveTab();
+    if (tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    get().pushUndoSnapshot();
+    const group = insertionModule(tab);
     const placement = copyPlacement(tab.nodes, clipboard.nodes, 50);
 
     const idMap = new Map<string, string>();
@@ -5618,7 +5701,7 @@ export const useTabStore = create<TabStoreState>((rawSet, get) => {
 
     const newNodes: Node<NodeData>[] = clipboard.nodes.map((n) => {
       const cloned = JSON.parse(JSON.stringify(n));
-      const data = { ...cloned.data, executionStatus: 'idle' as const, error: undefined };
+      const data = { ...cloned.data, ...group, executionStatus: 'idle' as const, error: undefined };
       // Remap note binding: if bound parent was also copied, remap; otherwise clear
       if (cloned.type === 'noteNode' && data.boundToNodeId) {
         const remapped = idMap.get(data.boundToNodeId);
@@ -6052,6 +6135,7 @@ export async function hydrateTabsFromPersistence(): Promise<HydrationOutcome> {
       const tabs = snapshot.tabs.map((rec) =>
         tabFromPersisted(rec, existing.get(rec.id) ?? createTabState(rec.id, rec.name)),
       );
+      for (const id of existing.keys()) forgetDocumentView(id);
       useTabStore.setState({ tabs, activeTabId: snapshot.activeTabId });
       return 'loaded';
     }
@@ -6113,6 +6197,7 @@ async function carryFlatTabs(scope: string): Promise<HydrationOutcome | null> {
     return null;
   }
   const tabs = flat.tabs.map((rec) => tabFromPersisted(rec, createTabState(rec.id, rec.name)));
+  for (const tab of useTabStore.getState().tabs) forgetDocumentView(tab.id);
   useTabStore.setState({ tabs, activeTabId: flat.activeTabId });
   await writeSnapshot(scope, persistedTabsFor(tabs), flat.activeTabId);
   markDone();

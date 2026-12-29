@@ -2,6 +2,10 @@ import '@testing-library/jest-dom';
 import { afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
+// Most component assertions use English. Locale boot tests clear this
+// preference before re-importing the store to test a fresh browser.
+if (typeof localStorage !== 'undefined') localStorage.setItem('codefyui-locale', 'en');
+
 // Unmount React trees between tests so portals / global listeners don't leak.
 // A test file's own afterEach hooks run BEFORE this one (vitest runs after-
 // hooks in reverse order), so a hook there that resets a store the tree reads

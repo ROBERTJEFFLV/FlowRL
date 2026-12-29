@@ -12,10 +12,13 @@ vi.mock('../../store/tabStore', () => ({
         id: 'a', lastRunId: 'run',
         flowrlSubmitted: runVersion({nodes:[],edges:[]}),
         nodes: [
+          { id: 'reward', data: { type: 'FlowRLReward', params: {} } },
           { id: 'bad', data: { executionStatus: 'error', error: 'FlowRL 要求 cuda:0，画布实际选择 cpu' } },
+          { id: 'oom', data: { executionStatus: 'error', error: 'CUDA out of memory. Actor_02.out ' + 'x'.repeat(280) } },
           { id: 'script', data: { label: 'Duo', executionStatus: 'error', error: '缺少 run 函数' } },
         ],
-        edges: [{source:'script', target:'mix'}, {source:'mix', target:'downstream'}],
+        edges: [{source:'script', target:'mix'}, {source:'mix', target:'downstream'},
+          { source: 'reward', target: 'editable', targetHandle: 'reward_fn' }],
       }],
       activeTabId: 'a',
       getSerializedGraph: () => ({nodes:[],edges:[]}),
@@ -302,4 +305,119 @@ it('shows transfer preview differences instead of training or a sample in older 
   expect(screen.getByText('Shared 16 → 32')).toBeInTheDocument();
   expect(screen.queryByText(/在线训练|首个实际样本|null 个可训练参数/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'样本与奖励'})).not.toBeInTheDocument();
+});
+
+it('explains device fields in Simplified Chinese without changing values or unknown keys', async () => {
+  const { useI18n } = await import('../../i18n');
+  const previous = useI18n.getState().locale;
+  useI18n.setState({ locale: 'zh-CN' });
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.mocked(fetchOutput).mockResolvedValueOnce({ type: 'string', value: JSON.stringify({
+    mode: 'eval', engine: 'explicit', run_dir: '实验数据',
+    hardware: { device: 'cuda:2', gradient_devices: ['cuda:2'], Custom_GPU: 'MyModel' },
+    bindings: { observation: { key: 'actor.obs', dtype: 'torch.float32' } },
+  }) } as Awaited<ReturnType<typeof fetchOutput>>);
+  const view = render(<RunResults id="a" />);
+  try {
+    fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+    fireEvent.click(await screen.findByText('设备与输入'));
+    expect(screen.getByText('实际设备（device）').nextElementSibling).toHaveTextContent('cuda:2');
+    expect(screen.getByText('梯度所在设备（gradient_devices）')).toBeInTheDocument();
+    expect(screen.getByText('Custom_GPU').nextElementSibling).toHaveTextContent('MyModel');
+    expect(screen.getByText('actor.obs')).toBeInTheDocument();
+    expect(screen.getByText('torch.float32')).toBeInTheDocument();
+  } finally {
+    view.unmount();
+    useI18n.setState({ locale: previous });
+  }
+});
+
+it('shows localized recovery hints while preserving the training error and its node ID', async () => {
+  const { useI18n } = await import('../../i18n');
+  const previous = useI18n.getState().locale;
+  useI18n.setState({ locale: 'zh-CN' });
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const view = render(<RunResults id="oom" />);
+  try {
+    fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+    const message = await screen.findByRole('alert');
+    expect(message).toHaveTextContent('显存不足');
+    expect(message).toHaveTextContent('CUDA out of memory. Actor_02.out ' + 'x'.repeat(280));
+  } finally {
+    view.unmount();
+    useI18n.setState({ locale: previous });
+  }
+});
+
+it('browses the environment summary without changing policy inputs or treating missing cells as zero', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const path = 'next/lidar/front/clearance';
+  const variables = [...Array.from({ length: 6 }, (_, i) => ({
+    name: 'state/' + i, available: true, reward_allowed: true,
+  })), {
+    name: path, source: 'provider', shape: [2, 2], dtype: 'float32', unit: 'm', frame: 'body',
+    preview: [0, 1, 0, null], preview_valid: [true, true, false, true], available: true,
+    reward_allowed: false, finite_count: 2, nonfinite_count: 1, missing_count: 1,
+  }];
+  vi.mocked(fetchOutput).mockResolvedValueOnce({ type: 'string', value: JSON.stringify({
+    mode: 'eval', hardware: { device: 'cpu' }, run_dir: 'demo',
+    environment: { schema: 1, variables, partial: true, variable_count: 100 },
+  }) } as Awaited<ReturnType<typeof fetchOutput>>);
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  write.mockClear();
+  try {
+    render(<RunResults id="a" />);
+    fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+    fireEvent.click(await screen.findByRole('button', { name: '环境数据' }));
+    expect(screen.getByText(/7 \/ 100 个字段/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+    expect(screen.getByText('0 · 1 · 缺失 · 非有限')).toBeInTheDocument();
+    expect(screen.getByText('m / body')).toBeInTheDocument();
+    expect(screen.getByText('2 / 1 / 1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '复制字段路径' }));
+    expect(await screen.findByText('已复制')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(path);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'LiDAR' } });
+    expect(screen.getByText('1 个字段')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('仅可作奖励'));
+    expect(screen.getByText('没有匹配的环境变量。')).toBeInTheDocument();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+it('never maps a named signal to feature_weight or partially applies a mixed trial', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  for (const result of [
+    { mode: 'eval', hardware: { device: 'cpu' }, run_dir: 'demo' },
+    { reward: 1, terms: {
+      'delta[0]': { raw: 2, weight: 1, value: 2 },
+      clearance: { raw: 0.5, weight: -2, value: -1 },
+    } },
+  ]) {
+    vi.mocked(fetchOutput).mockResolvedValueOnce({
+      type: 'string', value: JSON.stringify(result),
+    } as Awaited<ReturnType<typeof fetchOutput>>);
+  }
+  write.mockClear();
+  render(<RunResults id="editable" />);
+  fireEvent.click(screen.getByRole('button', { name: '运行结果与梯度' }));
+  const apply = await screen.findByRole('button', { name: '应用到奖励节点' });
+  const delta = screen.getByRole('spinbutton', { name: 'delta[0] 试算权重' });
+  fireEvent.change(delta, { target: { value: '2' } });
+  expect(apply).toBeEnabled();
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'clearance 试算权重' }), { target: { value: '-4' } });
+  expect(screen.getByRole('status', { name: '试算奖励' })).toHaveTextContent('2');
+  expect(screen.getByText(/附加项仅供试算/)).toBeInTheDocument();
+  expect(apply).toBeDisabled();
+  fireEvent.click(apply);
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '恢复原权重' }));
+  fireEvent.change(delta, { target: { value: '2' } });
+  fireEvent.click(apply);
+  expect(write.mock.calls).toEqual([['reward', { feature_weight: 2 }]]);
 });

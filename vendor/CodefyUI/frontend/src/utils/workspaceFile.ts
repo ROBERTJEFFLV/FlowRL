@@ -202,7 +202,7 @@ function readRunSettings(raw: unknown): Partial<WorkspaceRunSettings> {
 
 // `satisfies` makes each table exhaustive: adding a locale, a font size or an
 // edge style without listing it here is a compile error, not a silent skip.
-const LOCALES = { en: true, 'zh-TW': true } satisfies Record<Locale, true>;
+const LOCALES = { en: true, 'zh-CN': true, 'zh-TW': true } satisfies Record<Locale, true>;
 const FONT_SIZES = { small: true, default: true, large: true } satisfies Record<FontSize, true>;
 const EDGE_STYLES = { circuit: true, curve: true } satisfies Record<EdgeStyle, true>;
 // And exhaustive against the app's own preferences, the way `RUN_FLAGS` is.

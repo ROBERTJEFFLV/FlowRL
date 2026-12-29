@@ -5,6 +5,7 @@ import type { Node } from '@xyflow/react';
 import type { NodeData } from '../../types';
 import { useTabStore } from '../../store/tabStore';
 import { useUIStore } from '../../store/uiStore';
+import { formatNodeName } from '../../i18n/nodeNames';
 import { useI18n } from '../../i18n';
 import { CATEGORY_COLORS, STATUS_COLORS, PRESET_GOLD } from '../../styles/theme';
 import { topologicalOrder } from '../../utils/topoOrder';
@@ -80,7 +81,7 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
   const openNodeDetail = useTabStore((s) => s.openNodeDetail);
   const openPresetModal = useTabStore((s) => s.openPresetModal);
   const renameNode = useTabStore((s) => s.renameNode);
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
 
   const nodes = activeTab.nodes;
   const edges = activeTab.edges;
@@ -190,6 +191,7 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
 
   const def = node.data.definition;
   const nodeName = def?.node_name ?? node.data.type;
+  const caption = formatNodeName(nodeName, node.data.label, locale);
   const category = def?.category ?? 'Utility';
   const isPreset = Boolean(node.data.isPreset);
   // Unknown categories (plugin-defined ones) fall back to the Utility hue the
@@ -235,7 +237,7 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
         className={styles.modal}
         role="dialog"
         aria-modal="true"
-        aria-label={`${t('nodeDetail.title')}: ${node.data.label}`}
+        aria-label={`${t('nodeDetail.title')}: ${caption}`}
         tabIndex={-1}
       >
         <div className={styles.header} style={{ borderBottomColor: accent }}>
@@ -280,7 +282,7 @@ function NodeDetailModalBody({ nodeId }: { nodeId: string }) {
                 onClick={() => setDraftName(node.data.label)}
                 title={t('nodeDetail.rename')}
               >
-                {node.data.label}
+                {caption}
               </button>
             ) : (
               <input

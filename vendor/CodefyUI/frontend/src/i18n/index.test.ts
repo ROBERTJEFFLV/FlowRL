@@ -275,22 +275,22 @@ describe('getInitialLocale (module init branches)', () => {
     expect(useI18n.getState().locale).toBe('zh-TW');
   });
 
-  it('ignores a stored value that is not a known locale and falls through to navigator', async () => {
+  it('ignores a stored value that is not a known locale and starts in Simplified Chinese', async () => {
     localStorage.setItem('codefyui-locale', 'klingon');
     Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true });
     const { useI18n } = await import('./index');
-    expect(useI18n.getState().locale).toBe('en');
+    expect(useI18n.getState().locale).toBe('zh-CN');
   });
 
-  it('falls back to zh-TW when navigator.language starts with "zh"', async () => {
+  it('defaults to Simplified Chinese when navigator.language starts with "zh"', async () => {
     Object.defineProperty(navigator, 'language', { value: 'zh-CN', configurable: true });
     const { useI18n } = await import('./index');
-    expect(useI18n.getState().locale).toBe('zh-TW');
+    expect(useI18n.getState().locale).toBe('zh-CN');
   });
 
-  it('falls back to en for a non-zh navigator language', async () => {
+  it('defaults to Simplified Chinese for a non-zh navigator language', async () => {
     Object.defineProperty(navigator, 'language', { value: 'fr-FR', configurable: true });
     const { useI18n } = await import('./index');
-    expect(useI18n.getState().locale).toBe('en');
+    expect(useI18n.getState().locale).toBe('zh-CN');
   });
 });

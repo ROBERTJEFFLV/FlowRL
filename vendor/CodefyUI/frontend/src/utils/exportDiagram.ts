@@ -544,3 +544,5 @@ export function svgToPngBlob(svg: string, scale = 2): Promise<Blob> {
     img.src = url;
   });
 }
+
+export { esc as escapeXml, svgDimensions };

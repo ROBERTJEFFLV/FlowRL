@@ -16,6 +16,7 @@ import {
 import { useNodeDefStore } from '../store/nodeDefStore';
 import { useToastStore } from '../store/toastStore';
 import type { ToastType } from '../store/toastStore';
+import { getWorkspaceLock } from '../utils/workspaceLock';
 import { useUIStore } from '../store/uiStore';
 import { apiFetch } from '../api/_auth';
 import { isAgentFileWrite, noticeAgentFileWrite } from '../components/Projects/agentModsWrite';
@@ -382,7 +383,8 @@ function commitToTab(
   // The counts on a refusal describe the tab as it stands, so a plugin that
   // logs them is not told the graph is empty when it is not.
   const counts = { node_count: tab.nodes.length, edge_count: tab.edges.length };
-  if (tab.readOnly) {
+  const editsModules = request.operations.some(op => op.op === 'set_module');
+  if (tab.readOnly || (editsModules && (tab.status === 'running' || getWorkspaceLock()?.canWrite() === false))) {
     return { ...empty, ...counts, tabId, revision: tab.revision,
              committed: false, conflict: 'read_only' };
   }
@@ -397,7 +399,7 @@ function commitToTab(
     // once the user steps back out (stepping out advances the revision). Read
     // this named tab again with `workspace.snapshot(tabId).view.atTopLevel`;
     // `graph.getView()` describes only the active tab.
-    if (options.refuseInsideBlock) {
+    if (options.refuseInsideBlock || editsModules) {
       return { ...empty, ...counts, tabId, revision: tab.revision,
                committed: false, conflict: 'editing_subgraph' };
     }
@@ -572,10 +574,11 @@ export function commitWorkspaceOperations(
  */
 export function commitGraphOperations(ops: GraphOp[], pluginId = ''): ApplyResult {
   const result = commitToTab(pluginId, { operations: ops }, { refuseInsideBlock: false });
-  if (result.conflict === 'read_only') {
+  if (result.conflict === 'read_only' || result.conflict === 'editing_subgraph') {
     return {
       results: ops.map((_, index) => ({
-        index, ok: false, error: 'tab is read-only',
+        index, ok: false, error: result.conflict === 'editing_subgraph'
+          ? 'set_module requires the top level' : 'tab is read-only',
       })),
       refs: {},
       node_count: result.node_count,

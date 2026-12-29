@@ -11,7 +11,8 @@ from torchrl.envs import GymEnv, GymWrapper, ParallelEnv, SerialEnv
 from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.objectives.value.functional import generalized_advantage_estimate
 
-from .rewards import WeightedReward, breakdown
+from .env_data import Transition
+from .rewards import WeightedReward, breakdown, requested_sources, resolve_reward, script_inputs
 from .signals import require_fresh_udp
 
 
@@ -97,6 +98,14 @@ def make_env(cfg, observation_fn=None):
             # instead of asking the worker to serialize the Gym/MuJoCo object.
             base = single.unwrapped
             physics["step_dt"] = getattr(base, "dt", None) or getattr(base, "tau", None)
+        if cfg.capture_env_data or cfg.reward_terms or cfg.reward_context:
+            from .gym_info import attach_gym_info
+
+            selected = {
+                p.split("/", 1)[1] for p in requested_sources(cfg)
+                if p.startswith(("info/", "next_info/"))
+            }
+            attach_gym_info(single, selected=None if cfg.reward_context else selected)
         return single
 
     if processes:
@@ -181,8 +190,10 @@ def read(td, key, cfg, image=False):
 
 
 def scores(
-    cfg, obs, act, next_obs, target, base, reward_fn=None, *, terms=None, **context
+    cfg, obs, act, next_obs, target, base, reward_fn=None, *, terms=None, env_fields=None, env_metadata=None, **context
 ):
+    if cfg.reward_terms and not (isinstance(reward_fn, WeightedReward) and reward_fn.reward_terms):
+        cfg, reward_fn = resolve_reward(cfg, reward_fn)
     actual = next_obs[:, cfg.index : cfg.index + 1]
     tracking = (
         -cfg.weight * ((actual - target) / cfg.scale).square()
@@ -204,10 +215,17 @@ def scores(
             reward=reward,
             **context,
         )
+        if "terminated" in ctx and "truncated" in ctx:
+            ctx["done"] = ctx["terminated"] | ctx["truncated"]
+        if env_fields:
+            for name, tensor in env_fields.items():
+                if "/" not in name or name in ctx:
+                    raise ValueError("环境奖励字段不能覆盖内置上下文")
+                ctx[name] = tensor.to(base.device)
         if isinstance(reward_fn, WeightedReward):
-            reward = reward_fn(ctx, terms=terms)
+            reward = reward_fn(ctx, terms=terms, metadata=env_metadata)
         else:
-            reward = reward_fn({k: v.clone() for k, v in ctx.items()})
+            reward = reward_fn(script_inputs(ctx, cfg.reward_context))
         if (
             not torch.is_tensor(reward)
             or reward.shape != base.shape
@@ -234,8 +252,15 @@ def check_next(obs, critic, terminated, need_actual):
 
 
 class Sampler:
-    def __init__(self, env, cfg, source, reward_fn=None, *, seed=None):
+    def __init__(self, env, cfg, source, reward_fn=None, *, seed=None, audit="summary"):
+        cfg, reward_fn = resolve_reward(cfg, reward_fn)
+        self._selected = requested_sources(cfg)
+        self._keep_sources = audit == "full"
+        self.reward_context_fields = None
         self.cfg, self.env, self.source, self.reward_fn = cfg, env, source, reward_fn
+        self.environment_snapshot = None
+        self.on_environment_snapshot = None
+        self._captured = False
         self.B = cfg.num_envs
         self.realtime = bool(vars(env).get("realtime", False))
         if tuple(env.batch_size) not in ((self.B,), () if self.B == 1 else (self.B,)):
@@ -408,6 +433,16 @@ class Sampler:
             inference_end = time.monotonic_ns()
             if c.source == "udp":
                 require_fresh_udp(self.goal_info, c.timeout, "action")
+            capture = c.capture_env_data and not self._captured
+            transition = (
+                Transition(self.B, None if capture else self._selected)
+                if capture or self._selected else None
+            )
+            if transition is not None:
+                from .providers import publish_provider
+
+                transition.before(self.td, self.obs, act)
+                publish_provider(transition, "provider", self.env, selected=transition.selected)
             self.td["action"] = act.clone() if self.env.batch_size else act[0].clone()
             cut = self.realtime and not evaluation and index + 1 == count
             if cut:
@@ -443,6 +478,18 @@ class Sampler:
                 or (c.weight > 0 and c.reward_mode != "metric"),
             )
             base = end["reward"].reshape(self.B, 1).to(torch.float32, copy=True)
+            if transition is not None:
+                transition.after(end, next_obs, base, done, term, trunc)
+                if capture and not cut:
+                    transition.reset(nxt, done)
+            env_fields = {}
+            if transition is not None:
+                if capture and c.reward_context:
+                    self.reward_context_fields = transition.public_sources()
+                    self._selected.update(self.reward_context_fields)
+                env_fields = transition.required(self._selected, base.device)
+                if env_fields and self._keep_sources:
+                    td["reward_sources"] = TensorDict(env_fields, [self.B])
             terms = {}
             end_image = (
                 read(end, c.image_key, c, True)
@@ -464,6 +511,8 @@ class Sampler:
                 base,
                 self.reward_fn,
                 terms=terms,
+                env_fields=env_fields,
+                env_metadata=transition.metadata if transition is not None else None,
                 terminated=term,
                 truncated=trunc,
                 **images,
@@ -472,6 +521,13 @@ class Sampler:
                 td["reward_terms"] = TensorDict(terms, [self.B])
             if not torch.isfinite(reward).all():
                 raise FloatingPointError("Non-finite reward")
+            if capture:
+                snapshot = transition.complete(reward)
+                if self.on_environment_snapshot is not None:
+                    self.on_environment_snapshot(*snapshot)
+                else:
+                    self.environment_snapshot = snapshot
+                self._captured = True
             event = getattr(self.env, "last_transition", None) if local else None
             age = self.age + 1
             next_age = age.masked_fill(done, 0)

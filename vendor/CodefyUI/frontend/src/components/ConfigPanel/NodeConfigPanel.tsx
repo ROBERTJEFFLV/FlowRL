@@ -1,3 +1,5 @@
+import { formatNodeName } from '../../i18n/nodeNames';
+import { ArchitectureInspector } from '../FlowRL/ArchitectureInspector';
 import { useTabStore } from '../../store/tabStore';
 import { readablePresetNodes, resolveDynamicInputs, resolveDynamicOutputs } from '../../utils';
 import { nodeCategoryLabel } from '../../utils/categoryLabels';
@@ -15,7 +17,7 @@ export function NodeConfigPanel() {
   const selectedNodeId = activeTab.selectedNodeId;
   const openPresetModal = useTabStore((s) => s.openPresetModal);
   const isCanvasPanning = useUIStore((s) => s.isCanvasPanning);
-  const { t, tn, tp } = useI18n();
+  const { t, tn, tp, locale } = useI18n();
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
   const def = selectedNode?.data.definition;
@@ -29,6 +31,8 @@ export function NodeConfigPanel() {
   if (selectedNode.type === 'noteNode') return null;
 
   const isPreset = selectedNode.data.isPreset;
+  const label = isPreset ? selectedNode.data.label :
+    formatNodeName(selectedNode.data.type, selectedNode.data.label, locale);
   const category = def?.category ?? 'Utility';
   const accentColor = isPreset ? 'var(--status-preset)' : (CATEGORY_COLORS[category] ?? 'var(--cat-utility)');
 
@@ -48,13 +52,13 @@ export function NodeConfigPanel() {
             <span className={styles.presetBadge}>{t('preset.badge')}</span>
           )}
         </div>
-        <div className={styles.headerName}>
-          {selectedNode.data.label}
+        <div className={styles.headerName} title={!isPreset && locale === 'zh-CN' ? selectedNode.data.type : undefined}>
+          {label}
           {/* The half of the documentation the palette list has no room
               for, behind a "?" instead of a paragraph that pushed the
               parameters below the fold. */}
           {def?.details && (
-            <HelpTip topic={selectedNode.data.label}>
+            <HelpTip topic={label}>
               <MathText as="div" text={tn(nodeName, 'details', def.details)} />
             </HelpTip>
           )}
@@ -77,6 +81,8 @@ export function NodeConfigPanel() {
 
       {/* Scrollable content */}
       <div className={styles.content}>
+        <ArchitectureInspector key={activeTab.id + '/' + selectedNode.id} node={selectedNode}
+          nodes={nodes} edges={activeTab.edges} readOnly={activeTab.readOnly || activeTab.status === 'running'} />
         {/* Preset: Configure button */}
         {isPreset && (
           <div style={{ marginBottom: 'var(--sp-5)' }}>
@@ -100,11 +106,13 @@ export function NodeConfigPanel() {
         {!isPreset && def && def.params.length > 0 ? (
           <div>
             <div className={styles.sectionHeader}>{t('config.parameters')}</div>
+            <fieldset disabled={activeTab.readOnly || activeTab.status === 'running'} style={{padding: 0, margin: 0, border: 0, minWidth: 0}}>
             <NodeParamList
               nodeId={selectedNodeId}
               definition={def}
               params={selectedNode.data.params}
             />
+            </fieldset>
           </div>
         ) : !isPreset ? (
           <div className={styles.noParams}>{t('config.noParams')}</div>

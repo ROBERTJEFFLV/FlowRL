@@ -1,3 +1,8 @@
+import { CanvasShare } from '../FlowRL/CanvasShare';
+import { ModuleOverview, moduleTitle } from '../FlowRL/ModuleOverview';
+import { ModuleBoundary } from '../FlowRL/ModuleBoundary';
+import { groupArchitecture } from '../FlowRL/architecture';
+import { projectLayer, useArchitectureView, rememberLayer, layerViewport } from '../FlowRL/architectureView';
 import { ProbeDialog } from '../FlowRL/RunResults';
 import {
   useCallback,
@@ -66,7 +71,9 @@ import { ModsNotLoadedBanner } from '../Projects/ModsNotLoadedBanner';
 import { NoteBindingLines } from './NoteBindingLines';
 import { SegmentBubble } from './SegmentBubble';
 import { triggerDropConnection } from './triggerDrop';
-import { reconnectedEdges } from '../../utils/occupiedInput';
+import { ModuleConnections } from '../FlowRL/ModuleConnections';
+import { getWorkspaceLock } from '../../utils/workspaceLock';
+import { occupantsOf, reconnectedEdges } from '../../utils/occupiedInput';
 import type { FinalConnectionState } from '@xyflow/react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTabStore } from '../../store/tabStore';
@@ -165,7 +172,9 @@ const NON_TENSOR_PORTS = new Set([
  * asks this.
  */
 async function allowDeleteWithNoModalOpen(): Promise<boolean> {
-  return !isAnyModalOpen();
+  const tab = useTabStore.getState().getActiveTab();
+  return !isAnyModalOpen() && !document.querySelector('dialog[open]') &&
+    !tab.readOnly && tab.status !== 'running' && getWorkspaceLock()?.canWrite() !== false;
 }
 
 /**
@@ -196,6 +205,24 @@ function duplicateEdgeOf(
         : (e.sourceHandle ?? '') === (connection.sourceHandle ?? '') &&
           (e.targetHandle ?? '') === (connection.targetHandle ?? '')),
   );
+}
+
+// These outputs carry configuration objects or callables. Codefy labels
+// them ANY just like deferred tensors, but they are never tensor inputs.
+const configPorts = new Map([
+  ['FlowRLEnv', 'env'], ['FlowRLEnvData', 'env'], ['FlowRLTarget', 'reference'], ['FlowRLTracking', 'tracking'],
+  ['FlowRLPPO', 'ppo'], ['FlowRLReward', 'reward_fn'], ['FlowRLAuxLoss', 'auxiliary'],
+]);
+
+function isArchitecture(nodes: Node<NodeData>[]) {
+  return nodes.some(n => /^(FlowRL|RL)/.test(n.data?.type) || n.data?.flowrlModule);
+}
+
+function confirmReplacement(edges: Edge[], connection: Connection, moving: string | null = null) {
+  const occupied = occupantsOf(edges, connection, moving);
+  if (!occupied.length) return true;
+  const before = occupied.map(e => e.source + '.' + e.sourceHandle).join(', ');
+  return window.confirm(`${connection.target}.${connection.targetHandle} 已连接 ${before}。替换为 ${connection.source}.${connection.sourceHandle}？`);
 }
 
 const outputsOf = (n: Node<NodeData>) => resolveDynamicOutputs(n.data.definition, n.data.params);
@@ -295,6 +322,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
       const tab = s.tabs.find((t) => t.id === s.activeTabId)!;
       return {
         id: tab.id,
+        readOnly: tab.readOnly || tab.status === 'running',
         nodes: tab.nodes,
         edges: tab.edges,
         lastRunId: tab.lastRunId,
@@ -303,7 +331,35 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     }),
   );
   const activeTabId = useTabStore((s) => s.activeTabId);
-  const onNodesChange = useTabStore((s) => s.onNodesChange);
+  const requestedLayer = useArchitectureView(s => s.layers.get(activeTabId));
+  const nested = !!activeTab.subgraphStack?.length;
+  const positions = useArchitectureView(s => s.positions.get(activeTabId)?.get(requestedLayer ?? ''));
+  const topology = useMemo(() => groupArchitecture(activeTab.nodes, activeTab.edges),
+    [activeTab.nodes, activeTab.edges]);
+  const view = useMemo(() =>
+    projectLayer(activeTab.nodes, activeTab.edges, requestedLayer, nested, positions, topology),
+    [activeTab.nodes, activeTab.edges, requestedLayer, nested, positions, topology]);
+  const openLayer = useCallback((layer: string, nodeId?: string) => {
+    useArchitectureView.getState().open(activeTabId, layer);
+    // A hidden selection must not receive Delete/paste or keep the inspector open.
+    useTabStore.getState().selectNodeExclusively(nodeId ?? null);
+  }, [activeTabId]);
+  const changeDocumentNodes = useTabStore(s => s.onNodesChange);
+  const onNodesChange = useCallback<typeof changeDocumentNodes>(changes => {
+    if (activeTab.readOnly || getWorkspaceLock()?.canWrite() === false) {
+      changes = changes.filter(c => c.type === 'select' || c.type === 'dimensions');
+    }
+    if (view.inside) {
+      const points = new Map<string, {x: number; y: number}>();
+      changes = changes.filter(c => {
+        if (c.type !== 'position') return true;
+        if (c.position) points.set(c.id, c.position);
+        return false;
+      });
+      if (points.size) useArchitectureView.getState().place(activeTabId, view.layer, points);
+    }
+    if (changes.length) changeDocumentNodes(changes);
+  }, [activeTabId, activeTab.readOnly, view.layer, view.inside, changeDocumentNodes]);
   const onEdgesChange = useTabStore((s) => s.onEdgesChange);
   const storeOnConnect = useTabStore((s) => s.onConnect);
   const setSelectedNodeId = useTabStore((s) => s.setSelectedNodeId);
@@ -507,7 +563,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
 
   // Snap all existing nodes to grid when grid snap is enabled
   useEffect(() => {
-    if (!gridSnapEnabled) return;
+    if (!gridSnapEnabled || view.layer !== 'all' || activeTab.readOnly) return;
     const GRID = 24;
     const snapped = activeTab.nodes.map((node) => ({
       ...node,
@@ -619,7 +675,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   // Delete, in place of React Flow's own binding (#501).
   useDeleteKey();
 
-  const handleConnect: OnConnect = useCallback(
+  const commitConnection: OnConnect = useCallback(
     (connection) => {
       storeOnConnect(connection);
 
@@ -743,6 +799,14 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
         return fromTrigger && targetHandle === '__trigger';
       }
 
+      const config = configPorts.get(sourceNode?.data.type ?? '');
+      const destination = targetNode?.data.type ?? '';
+      if (config && /^RL[A-Z]/.test(destination)) return false;
+      if (destination === 'FlowRLRun') {
+        if (config && (sourceHandle !== config || targetHandle !== config)) return false;
+        if (/^RL[A-Z]/.test(sourceNode?.data.type ?? '') &&
+          ['env', 'reference', 'tracking', 'ppo', 'auxiliary', 'reward_fn'].includes(targetHandle ?? '')) return false;
+      }
       if (sourceHandle && targetHandle) {
         const types = wireTypes(tab, edgeOrConnection);
         if (!types) return true;
@@ -759,6 +823,25 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     },
     []
   );
+
+  const handleConnect: OnConnect = useCallback(connection => {
+    const tab = useTabStore.getState().getActiveTab();
+    if (tab.id !== activeTabId || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    if (isArchitecture(tab.nodes) &&
+      (!handleIsValidConnection(connection) || !confirmReplacement(tab.edges, connection))) return;
+    commitConnection(connection);
+  }, [commitConnection, handleIsValidConnection, activeTabId]);
+
+  const removeSingleEdge = (id: string) => {
+    const store = useTabStore.getState();
+    const tab = store.getActiveTab();
+    if (tab.id !== activeTabId || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    const chosen = tab.edges.filter(e => e.id === id);
+    if (chosen.length !== 1) return;
+    store.pushUndoSnapshotFor(tab.id);
+    store.commitDocument(tab.id, {nodes: tab.nodes, segmentGroups: tab.segmentGroups,
+      edges: tab.edges.filter(e => e.id !== id), dirtyIds: [chosen[0].target]});
+  };
 
   const onConnectStart = useCallback(
     (_: any, params: { nodeId: string | null; handleId: string | null; handleType: string | null }) => {
@@ -808,7 +891,10 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     // onReconnectEnd removes the wire. That check comes first for every drop
     // React Flow connects and for onConnectEnd's body drop; this second guard
     // keeps a copy from being stacked if a drop ever lands here unasked.
-    if (duplicateEdgeOf(tab?.edges ?? [], newConnection, oldEdge.id)) return;
+    if (!tab || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
+    if (duplicateEdgeOf(tab.edges, newConnection, oldEdge.id)) return;
+    if (isArchitecture(tab.nodes) &&
+      (!handleIsValidConnection(newConnection) || !confirmReplacement(tab.edges, newConnection, oldEdge.id))) return;
     reconnectingEdgeRef.current = null;
     // onReconnectEnd always follows and clears too; clearing here as well
     // keeps the indicator lifecycle local to each handler.
@@ -820,7 +906,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     // out of that test, since it no longer occupies the input it is leaving.
     // The moved wire stays where it was in the list (`reconnectedEdges`).
     setEdges(reconnectedEdges(tab.edges, oldEdge, newConnection));
-  }, []);
+  }, [handleIsValidConnection]);
 
   // A data wire released on a port whose type it cannot feed is refused by
   // the validity check above, and nothing else on screen said so (#685). The
@@ -894,7 +980,8 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
       const tab = useTabStore.getState().tabs.find(
         (t) => t.id === useTabStore.getState().activeTabId,
       );
-      if (!tab) return;
+      // A refused module edit leaves the old branch intact.
+      if (!tab || isArchitecture(tab.nodes) || tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
       useTabStore.getState().pushUndoSnapshot();
       setEdges(tab.edges.filter((e) => e.id !== edge.id));
     }
@@ -950,6 +1037,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   // keeps the replacement atomic for nested edits, undo and re-execution.
   const insertDetach = () => {
     if (!edgeMenu) return;
+    if (activeTab.readOnly || getWorkspaceLock()?.canWrite() === false) return;
     const { edge, x, y } = edgeMenu;
     const store = useTabStore.getState();
     const tab = store.getActiveTab();
@@ -958,6 +1046,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
       e.target === edge.target && e.sourceHandle === edge.sourceHandle && e.targetHandle === edge.targetHandle)) return;
     const point = screenToFlowPosition({ x, y });
     const node = buildFlowNode(def, { x: point.x - 88, y: point.y - 48 });
+    if (view.inside) node.data.flowrlModule = view.layer;
     store.pushUndoSnapshot();
     store.commitDocument(tab.id, {
       nodes: [...tab.nodes, node],
@@ -983,6 +1072,8 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
     if (!container) return;
 
     const handler = (e: MouseEvent) => {
+      const tab = useTabStore.getState().getActiveTab();
+      if (tab.readOnly || tab.status === 'running' || getWorkspaceLock()?.canWrite() === false) return;
       // Ignore if the double-click originated inside a node (e.g. NoteNode editing)
       if ((e.target as HTMLElement).closest('.react-flow__node')) return;
       const flowPos = screenToFlowRef.current({ x: e.clientX, y: e.clientY });
@@ -1177,7 +1268,43 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
   const menuItems = contextNode?.type === 'noteNode' ? noteMenuItems : nodeMenuItems;
 
   const proOptions = useMemo(() => ({ hideAttribution: true }), []);
+  // Keep the graph viewport independent from the per-tab navigation projection.
+  useLayoutEffect(() => {
+    setContextMenu(null); setEdgeMenu(null); setQuickSearch(null); setPaneMenu(null);
+    setEdgeTooltip(null);
+  }, [activeTabId, view.layer, nested, activeTab.readOnly]);
+
+  const previousLayer = useRef({ tab: activeTabId, layer: view.layer });
+  useLayoutEffect(() => {
+    const prev = previousLayer.current;
+    previousLayer.current = { tab: activeTabId, layer: view.layer };
+    if (!nested && (prev.layer !== view.layer || (prev.tab !== activeTabId && view.inside))
+        && view.layer !== 'overview' && view.available) {
+      refitRef.current = null;
+      const remembered = layerViewport(activeTabId, view.layer);
+      if (remembered) {
+        void setViewport(remembered);
+        return;
+      }
+      const box = nodesBoundingBox(view.nodes);
+      if (box && view.inside) {
+        const el = containerRef.current;
+        if (el?.offsetWidth) {
+          const pad = Math.min(195, el.offsetWidth * .24);
+          const target = getViewportForBounds(box, el.offsetWidth - pad * 2,
+            Math.max(80, el.offsetHeight - 95), CANVAS_MIN_ZOOM, 1.15, .14);
+          void setViewport({ ...target, x: target.x + pad, y: target.y + 58 });
+        }
+      } else if (prev.tab === activeTabId) frameLevel(view.nodes);
+    }
+  }, [view, activeTabId, frameLevel, nested, setViewport]);
+
   const isEmpty = activeTab.nodes.length === 0;
+  const dropOnCanvas = (e: React.DragEvent) => {
+    if (activeTab.readOnly || getWorkspaceLock()?.canWrite() === false) return;
+    if (isEmpty) openLayer('all');
+    onDrop(e);
+  };
   // The tab whose empty-canvas overlay was closed with its "Blank graph" card
   // (phase 3). Keyed by tab id, so another empty tab still shows its gallery.
   const [overlayDismissedFor, setOverlayDismissedFor] = useState<string | null>(null);
@@ -1187,17 +1314,21 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
       {isEmpty && overlayDismissedFor !== activeTab.id && (
         <EmptyCanvasOverlay
           onDragOver={onDragOver}
-          onDrop={onDrop}
+          onDrop={dropOnCanvas}
           onDismiss={() => setOverlayDismissedFor(activeTab.id)}
         />
       )}
-      <EdgeLaneProvider edges={activeTab.edges} nodes={activeTab.nodes}>
+      <EdgeLaneProvider edges={view.edges} nodes={view.nodes}>
         <ReactFlow
           id={reactFlowId}
-          nodes={activeTab.nodes}
-          edges={activeTab.edges}
+          nodes={view.nodes}
+          edges={view.edges}
           onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
+          onEdgesChange={activeTab.readOnly
+            ? changes => onEdgesChange(changes.filter(c => c.type === 'select')) : onEdgesChange}
+          nodesDraggable={!activeTab.readOnly}
+          nodesConnectable={!activeTab.readOnly}
+          edgesReconnectable={!activeTab.readOnly}
           onConnect={handleConnect}
           onConnectStart={onConnectStart}
           onConnectEnd={onConnectEnd}
@@ -1208,15 +1339,19 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
           connectionLineComponent={CustomConnectionLine}
           onNodeClick={handleNodeClick}
           onEdgeClick={handleEdgeClick}
-          onEdgeContextMenu={handleEdgeContextMenu}
-          onNodeContextMenu={handleNodeContextMenu}
-          onPaneContextMenu={handlePaneContextMenu}
-          onSelectionContextMenu={handleSelectionContextMenu}
+          onEdgeContextMenu={activeTab.readOnly && !activeTab.lastRunId ? undefined : handleEdgeContextMenu}
+          onNodeContextMenu={activeTab.readOnly ? undefined : handleNodeContextMenu}
+          onPaneContextMenu={activeTab.readOnly ? undefined : handlePaneContextMenu}
+          onSelectionContextMenu={activeTab.readOnly ? undefined : handleSelectionContextMenu}
           onPaneClick={handlePaneClick}
           onDragOver={onDragOver}
-          onDrop={onDrop}
+          onDrop={dropOnCanvas}
           onMoveStart={() => setCanvasPanning(true)}
-          onMoveEnd={() => setCanvasPanning(false)}
+          onMoveEnd={(event, viewport) => {
+            setCanvasPanning(false);
+            if (event && viewport && !nested && view.layer !== 'overview')
+              rememberLayer(activeTabId, view.layer, viewport);
+          }}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           // Only when the canvas mounts on a graph (#622, `fitViewOnMount`).
@@ -1254,8 +1389,8 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
             gap={24}
             size={1.5}
           />
-          <SegmentBubble />
-          <NoteBindingLines />
+          {!view.inside && <SegmentBubble />}
+          {!view.inside && <NoteBindingLines />}
           <Controls fitViewOptions={fitViewOptions}>
             <ControlButton
               title={showMap ? '隐藏小地图 · 连线时自动收起' : '启用小地图 · 空间不足时自动收起'}
@@ -1269,7 +1404,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
               </svg>
             </ControlButton>
           </Controls>
-          {mapCorner && (
+          {!view.inside && mapCorner && (
             <MiniMap
               pannable
               zoomable
@@ -1282,6 +1417,31 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
         </ReactFlow>
       </EdgeLaneProvider>
 
+      {!nested && <nav aria-label="网络架构层级" className={styles.layerBar}>
+        {view.available && <>
+        <button aria-pressed={view.layer === 'overview'} onClick={() => openLayer('overview')}>
+          {view.inside ? '← ' : ''}网络架构</button>
+
+        <button aria-pressed={view.layer === 'all'} onClick={() => openLayer('all')}>全部节点</button>
+        <select aria-label="跳转模块" value={view.inside ? view.layer : ''}
+          onChange={e => openLayer(e.target.value)}>
+          <option disabled value="">跳转模块</option>
+          {view.graph.modules.map(m => <option key={m.id} value={m.id}>{moduleTitle(m.id)} · {m.nodes.length}</option>)}
+        </select>
+        <ModuleConnections key={activeTabId} nodes={activeTab.nodes} edges={activeTab.edges}
+          moduleId={view.layer} graph={view.graph} readOnly={activeTab.readOnly}
+          onConnect={handleConnect} isValid={handleIsValidConnection} onRemove={removeSingleEdge}
+          onAssign={(id, role) => {
+            if (getWorkspaceLock()?.canWrite() !== false) useTabStore.getState().setNodeModule(id, role);
+          }} />
+        </>}
+        <CanvasShare key={activeTabId} />
+      </nav>}
+      {view.layer === 'overview' && <div className={styles.overview}>
+        <ModuleOverview graph={view.graph} nodes={activeTab.nodes} onOpen={openLayer} />
+      </div>}
+      {view.inside && <ModuleBoundary graph={view.graph} nodes={activeTab.nodes}
+        moduleId={view.layer} onJump={openLayer} />}
       <SubgraphBreadcrumb />
       <ModsNotLoadedBanner />
 
@@ -1303,7 +1463,7 @@ export function FlowCanvas({ tabId }: { tabId?: string } = {}) {
             y: Math.min(edgeMenu.y, window.innerHeight - 104),
           }}
           items={[{
-            label: locale === 'en' ? 'Stop gradient · RLDetach' : '截斷梯度 · RLDetach',
+            label: locale === 'en' ? 'Stop gradient · RLDetach' : locale === 'zh-CN' ? '停止梯度 · RLDetach' : '截斷梯度 · RLDetach',
             action: insertDetach,
           }, ...(activeTab.lastRunId ? [{
             label: locale==='en'?'Inspect signal':'数据示波器',

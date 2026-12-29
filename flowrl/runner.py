@@ -25,7 +25,7 @@ from .config import Config
 from .checkpoint import check_optimizer, check_torch_rng, compatible_weights, window_fields
 from .hardware import check_device, cuda_image_precision, verify_placement
 from .models import FeaturePrediction, Learner, encoder_input
-from .rewards import breakdown
+from .rewards import breakdown, resolve_reward
 from .rollout import Sampler, make_env
 from .signals import TargetSource
 
@@ -388,6 +388,7 @@ def run(
     observation_fn=None,
     graph=None,
 ):
+    cfg, reward_fn = resolve_reward(cfg, reward_fn)
     if graph:
         cfg = replace(
             cfg,
@@ -587,9 +588,19 @@ def _run(
                 cfg,
                 source,
                 reward_fn,
+                audit=graph.audit if graph and mode == "train" else "summary",
                 seed=cfg.seed + 10000 if mode == "eval" else cfg.seed,
             )
             sim.observation_signature = observation_id
+            if cfg.capture_env_data:
+                from .env_snapshot import write_snapshot
+
+                def persist_environment(values, metadata):
+                    report["environment"] = write_snapshot(dest, values, metadata)
+                    if progress:
+                        progress({"environment": report["environment"]})
+
+                sim.on_environment_snapshot = persist_environment
         if cfg.backend == "window":
             report["transitions"] = sim.transitions
         if graph:
@@ -795,6 +806,7 @@ def _run(
                         torch.save(
                             dict(
                                 data=data.to_dict(),
+                                reward_context_fields=sim.reward_context_fields,
                                 shape=list(data.batch_size),
                                 spec=policy.spec,
                             ),

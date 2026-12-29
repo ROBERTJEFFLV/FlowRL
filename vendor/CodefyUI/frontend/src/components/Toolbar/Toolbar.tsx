@@ -15,7 +15,8 @@ import {
 } from '../../api/rest';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { subgraphIdOf } from '../../utils/subgraph';
-import { graphToSvg, svgToPngBlob } from '../../utils/exportDiagram';
+import { architectureSvg, downloadDiagram } from '../../utils/exportArchitecture';
+import { useArchitectureView } from '../FlowRL/architectureView';
 import { confirm, prompt } from '../../utils/dialog';
 import { saveActiveGraph } from '../../utils/saveActiveGraph';
 import { exportWorkspace } from '../../utils/exportWorkspace';
@@ -768,34 +769,24 @@ export function Toolbar() {
 
   const handleExportDiagram = useCallback(
     async (format: 'svg' | 'png') => {
-      // Architecture diagram = nodes + their ports + connections (no param
-      // values), built from the live nodes/edges rather than the serialized
-      // graph (which drops the labels, category colors and ports the diagram
-      // needs). Notes are annotations, not architecture, so they don't count.
-      const drawable = activeTab.nodes.filter((n) => n.type !== 'noteNode');
-      if (drawable.length === 0) {
+      // Capture both the live tab and its navigation at the instant of export.
+      // JSON deliberately uses the complete native document above.
+      const tab = useTabStore.getState().getActiveTab();
+      if (!tab.nodes.some(n => n.type !== 'noteNode')) {
         addToast(t('toolbar.exportDiagram.empty'), 'warning');
         return;
       }
-      // exportFileStemNow: named like the other exports, without a question.
-      const base = exportFileStemNow(useTabStore.getState().getActiveTab());
-      const svg = graphToSvg(activeTab.nodes, activeTab.edges);
+      const view = useArchitectureView.getState();
+      const layer = view.layers.get(tab.id);
       try {
-        const blob =
-          format === 'png'
-            ? await svgToPngBlob(svg)
-            : new Blob([svg], { type: 'image/svg+xml' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${base}-architecture.${format}`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const svg = architectureSvg(tab.nodes, tab.edges, layer, Boolean(tab.subgraphStack?.length),
+          layer ? view.positions.get(tab.id)?.get(layer) : undefined);
+        await downloadDiagram(svg, exportFileStemNow(tab) + '-architecture', format);
       } catch (e) {
         addToast(t('toolbar.exportDiagram.fail', { error: (e as Error).message }), 'error');
       }
     },
-    [activeTab.nodes, activeTab.edges, activeTab.name, t, addToast],
+    [t, addToast],
   );
 
   const handleReloadNodes = useCallback(async () => {

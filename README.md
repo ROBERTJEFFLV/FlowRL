@@ -1,5 +1,26 @@
 # FlowRL · 在 CodefyUI 里搭建 TorchRL 实验
 
+## 先审阅一张图
+
+首次安装见下节。安装完成后，可把编辑器与 MCP 指向同一隔离数据目录。以下命令按已配置的设备启动本机服务，启动脚本会执行设备检查。只做结构检查可直接用 `bash start.sh --validate docs/ActorLab.json`。
+
+```bash
+export FLOWRL_CODEFY_DATA="$PWD/.flowrl-mcp/editor"
+export CODEFYUI_PROJECTS_ROOT="$PWD/.flowrl-mcp/projects"
+mkdir -p "$FLOWRL_CODEFY_DATA" "$CODEFYUI_PROJECTS_ROOT" .flowrl-mcp/graphs runs
+PORT=8112 bash start.sh
+```
+
+1. 打开 [本机编辑器](http://127.0.0.1:8112/)，从图表菜单导入 [ActorLab.json](docs/ActorLab.json)。点击模块追踪端口、查看源码和公式，切换到全部节点可核对完整接线。
+2. 在同一仓库的另一终端按 [MCP 安装步骤](docs/mcp.md) 安装依赖，再用下方命令注册本机 stdio 服务。编辑器里点「AI 编辑」和「分享当前画布」。
+3. 让客户端检查当前画布的模块、版本和连线。按字段[预览奖励修改](docs/mcp.md#使用-mcp-核对变量和改奖励)，核对单位和权重。发送提案后由本人确认，整批可一次撤销。停止分享即结束会话。
+
+```bash
+codex mcp add flowrl-review -- env FLOWRL_CODEFY_DATA="$PWD/.flowrl-mcp/editor" bash "$PWD/mcp.sh" --runs runs --canvas-port 8112 --allow-write
+```
+
+这里没有指定离线可写图目录。其他练习包括 [114 维合成观测](examples/breakout114/README.md)、[独立 EVAL 模板](docs/eval-layout.md) 和 [外部训练演示计划](docs/instinct-plans.md)。真实外部训练仍需可信适配器和独立授权。
+
 ## 从画布检查训练
 
 在 Ubuntu 的仓库根目录首次安装用 `bash install.sh`。已有环境可直接重启服务，再刷新浏览器。预编译前端随仓库提供。默认沿用 CUDA 12.8，使用 CPU 可在启动命令前加 `FLOWRL_DEVICE=cpu`。

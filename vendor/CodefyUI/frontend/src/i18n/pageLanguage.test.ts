@@ -41,7 +41,7 @@ describe('the page language follows the UI language (#504)', () => {
     vi.resetModules();
     localStorage.clear();
     // What `index.html` ships.
-    document.documentElement.lang = 'en';
+    document.documentElement.lang = 'zh-CN';
   });
 
   afterEach(() => {
@@ -107,7 +107,7 @@ describe('the page language follows the UI language (#504)', () => {
       preferences: { locale: 'zh-TW' },
       tabs: [{ title: 'A', graph: graph(), run: {} }],
     });
-    expect(useI18n.getState().locale).toBe('en');
-    expect(document.documentElement.lang).toBe('en');
+    expect(useI18n.getState().locale).toBe('zh-CN');
+    expect(document.documentElement.lang).toBe('zh-CN');
   });
 });

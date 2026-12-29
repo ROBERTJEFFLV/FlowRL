@@ -1,3 +1,4 @@
+import { runProblem } from './runText';
 import { useState } from 'react';
 import { useTabStore } from '../../store/tabStore';
 import { post } from './ControlBar';
@@ -8,7 +9,11 @@ type Fix = {
 };
 type Check = {
   ok: boolean; next: string; omitted: number;
-  issues: Array<{message: string; node?: string; port?: string; repair?: Fix}>;
+  issues: Array<{
+    message: string; node?: string; node_id?: string; port?: string; repair?: Fix;
+    code?: string; detail?: string; suggestion?: string;
+    source?: string; source_port?: string; target?: string; target_port?: string;
+  }>;
 };
 type Stamp = {id: string; revision: number};
 
@@ -35,6 +40,10 @@ export function AgentCheck() {
   const active = useTabStore(s => s.tabs.find(t => t.id === s.activeTabId));
   const stale = state && (!active || state.stamp.id !== active.id || state.stamp.revision !== active.revision);
   const label = (id: string) => active?.nodes.find(n => n.id === id)?.data.label || id;
+  const endpoint = (id: string, port?: string) => {
+    const path = id + (port ? '.' + port : '');
+    return label(id) === id ? path : label(id) + '（' + path + '）';
+  };
   const check = async () => {
     const store = useTabStore.getState();
     const tab = store.getActiveTab();
@@ -46,7 +55,7 @@ export function AgentCheck() {
       const report = await post<Check>('agent-check', store.getSerializedGraph());
       setState({stamp, report});
     } catch (e) {
-      setNote(e instanceof Error ? e.message : '预检失败');
+      setNote('预检失败。' + runProblem(e));
     } finally {
       setBusy(false);
     }
@@ -69,9 +78,16 @@ export function AgentCheck() {
       </div>
       {state.report.issues.map((issue, i) => {
         const f = issue.repair;
+        const contract = issue.code?.startsWith('flowrl_contract_');
+        const id = issue.node_id ?? issue.node;
         return <div key={i} className={styles.issue}>
-          {issue.node && <b>{label(issue.node)}{issue.port ? '.' + issue.port : ''}</b>}
-          <div>{issue.message}</div>
+          {contract && <code>{issue.code}</code>}
+          {contract && issue.source && issue.target
+            ? <b>{endpoint(issue.source, issue.source_port)} → {endpoint(issue.target, issue.target_port)}</b>
+            : id && <b>{endpoint(id, issue.port)}</b>}
+          <div>{issue.detail || issue.message}</div>
+          {issue.suggestion && (issue.detail || !issue.message?.includes(issue.suggestion)) &&
+            <div>建议同时检查两端。{issue.suggestion}</div>}
           {f && !active?.subgraphStack?.length && <>
             <div>预览 · {label(f.source)}.{f.sourceHandle} → {label(f.target)}.{f.targetHandle}
               {f.previous && '（替换 .' + f.previous + '）'}</div>

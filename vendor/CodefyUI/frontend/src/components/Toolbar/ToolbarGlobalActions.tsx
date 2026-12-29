@@ -116,11 +116,13 @@ export function ToolbarGlobalActions({ plugins = true }: ToolbarGlobalActionsPro
               {SUPPORTED_LOCALES.map((l) => (
                 <button type="button"
                   key={l.code}
+                  lang={l.code}
+                  aria-pressed={l.code === locale}
                   onClick={() => { setLocale(l.code); setLangMenuOpen(false); }}
                   className={`${styles.langOption} ${l.code === locale ? styles.activeOption : ''}`}
                 >
                   <span>{l.nativeName}</span>
-                  {l.code === locale && <span className={styles.langOptionCheck}>✓</span>}
+                  {l.code === locale && <span aria-hidden="true" className={styles.langOptionCheck}>✓</span>}
                 </button>
               ))}
             </div>

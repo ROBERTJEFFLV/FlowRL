@@ -1,6 +1,8 @@
 import type { ComponentProps } from 'react';
 import { expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { useI18n } from '../../i18n';
+import { runProblem } from './runText';
 import { MemorySetup, RunSetup } from './RunSetup';
 
 function project() {
@@ -35,4 +37,38 @@ it('explains the previous and current states of a parameter-free delay', () => {
   render(<MemorySetup scene={project()} id="delay" />);
   expect(screen.getByText(/初态 h = 0 · y 读取上一步状态/)).toBeTruthy();
   expect(screen.queryByText(/独立权重/)).toBeNull();
+});
+
+it('annotates configured values in Simplified Chinese without editing the graph', () => {
+  const scene = project();
+  Object.assign(scene.nodes[0].data.params, { engine: 'explicit', audit: 'full', restore_mode: 'strict' });
+  const original = JSON.stringify(scene);
+  const previous = useI18n.getState().locale;
+  useI18n.setState({ locale: 'zh-CN' });
+  const view = render(<RunSetup scene={scene} id="run" />);
+  try {
+    expect(screen.getByText('显式计算图（explicit） · 训练（train） · 严格恢复（strict）')).toBeVisible();
+    expect(screen.getByText('诊断级别 完整诊断（full）')).toBeVisible();
+    expect(JSON.stringify(scene)).toBe(original);
+  } finally {
+    view.unmount();
+    useI18n.setState({ locale: previous });
+  }
+});
+
+it('does not repeat an error hint or replace unfamiliar CUDA diagnostics', () => {
+  const previous = useI18n.getState().locale;
+  useI18n.setState({ locale: 'zh-CN' });
+  try {
+    const raw = 'CUDA is unavailable. Check the NVIDIA driver and visible GPUs in this process.';
+    const explained = runProblem(raw);
+    expect(explained).toContain('可见 GPU 数量');
+    expect(explained).toContain(raw);
+    expect(runProblem(explained)).toBe(explained);
+    expect(runProblem('CUDA extension report: X17')).toBe('CUDA extension report: X17');
+    useI18n.setState({ locale: 'en' });
+    expect(runProblem(raw)).toBe(raw);
+  } finally {
+    useI18n.setState({ locale: previous });
+  }
 });

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import torch
 
+from flowrl.reward_terms import parse_terms
 from flowrl.rewards import WeightedReward
 
 # Only existing vector operators with JSON parameters and wired inputs.
@@ -93,7 +94,9 @@ def prepare(path, modules):
             continue
         if key == "graph":
             specs[key] = _graph_spec(obj)
-        elif isinstance(obj, WeightedReward) and obj.formula is None:
+        elif isinstance(obj, WeightedReward):
+            if obj.formula is not None:
+                raise ValueError("Isaac 跨进程仅支持无脚本的 FlowRLReward，请断开 formula")
             specs[key] = {"weighted": asdict(obj)}
         elif modules.get("graph") is not None:
             raise ValueError(
@@ -131,7 +134,15 @@ def rebuild(path, specs, device):
         if key == "graph":
             result[key] = _restore_graph(s)
         elif "weighted" in s:
-            result[key] = WeightedReward(**s["weighted"])
+            # Older graphs have only the base weights. Rebuild declarations as
+            # plain data, never as a factory or implicit script permission.
+            weighted = s["weighted"]
+            if type(weighted) is not dict or weighted.get("formula") is not None:
+                raise ValueError("Isaac 跨进程仅支持无脚本的 FlowRLReward")
+            result[key] = WeightedReward(**{
+                **weighted,
+                "reward_terms": parse_terms(weighted.get("reward_terms", [])),
+            })
         elif "layers" in s:
             from app.nodes.utility.sequential_node import SequentialModelNode
 

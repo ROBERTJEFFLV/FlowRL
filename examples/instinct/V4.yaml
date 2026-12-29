@@ -1,0 +1,32 @@
+task:
+  name: V4
+env:
+  observation: depth
+  differentiable: true
+model:
+  encoder: cnn
+  control: velocity
+  frame: world
+  pool: 4
+controller:
+  control: velocity
+  frame: world
+algorithm:
+  name: bptt
+  lr: 0.0003
+layers:
+- width: 64
+  activation: relu
+rewards:
+- name: tracking
+  weight: 1
+  control: velocity
+losses:
+- name: smooth
+  weight: 0.1
+robot:
+  name: demo_quad
+runtime:
+  seed: 0
+  num_envs: 1
+  steps: 8

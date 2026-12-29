@@ -37,6 +37,14 @@ def check(doc):
 
 async def execute(doc):
     kwargs = check(doc)
+    # The native host owns its own simulation and policy devices. A recipe
+    # contains no tensors and must not initialize a device or seed this process.
+    kinds = {node["type"] for node in doc["nodes"]}
+    if "InstinctRun" in kinds:
+        from flowrl_instinct.recipe import SPECS
+
+        if kinds <= {"Start", "ILRecipe", "InstinctRun", *SPECS}:
+            return await execute_graph(doc["nodes"], doc["edges"], context=ExecutionContext(), **kwargs)
     seed = graph_settings_seed(doc)
     if seed is not None:
         seed_rngs(seed)
@@ -79,7 +87,11 @@ if __name__ == "__main__":
             check(load_graph_document(path))
             print(f"OK  {path}")
     else:
-        outputs = asyncio.run(execute(load_graph_document(args.run)))
+        doc = load_graph_document(args.run)
+        outputs = asyncio.run(execute(doc))
+        sinks = {node["id"] for node in doc["nodes"] if node["type"] == "InstinctRun"}
         for key, result in outputs.items():
+            if key in sinks and "plan" in result:
+                print(json.dumps(result["plan"], ensure_ascii=False))
             if "summary" in result and "sample" in result:
                 print(f"{key}  {result.get('__log__', '')}", file=sys.stderr)

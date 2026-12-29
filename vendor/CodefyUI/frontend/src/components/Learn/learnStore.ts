@@ -72,10 +72,10 @@ function writeProgress(state: Persisted): boolean {
   }
 }
 
-/** A curriculum string in *locale*, English when that language is missing. */
+/** Prefer the existing Chinese text on legacy paths, then fall back to English. */
 export function lt(text: LearnText | undefined, locale: Locale): string {
   if (!text) return '';
-  return text[locale] || text.en;
+  return text[locale] || (locale === 'zh-CN' && text['zh-TW']) || text.en;
 }
 
 export interface LessonRef {

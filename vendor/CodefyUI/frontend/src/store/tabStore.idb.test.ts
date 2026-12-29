@@ -96,7 +96,7 @@ describe('tab autosave - IndexedDB migration on first load', () => {
     // The default tab is written so the next load is a plain `loaded`.
     const snapshot = await persistence.readSnapshot(LEGACY_KEY);
     expect(snapshot!.tabs).toHaveLength(1);
-    expect(snapshot!.tabs[0].name).toBe('Tab 1');
+    expect(snapshot!.tabs[0].name).toBe('标签页 1');
   });
 
   it('prefers IndexedDB over a stale localStorage blob on the next load', async () => {

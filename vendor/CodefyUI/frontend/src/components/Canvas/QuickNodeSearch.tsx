@@ -1,3 +1,4 @@
+import { formatNodeName, nodeAliases } from '../../i18n/nodeNames';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNodeDefStore } from '../../store/nodeDefStore';
 import { selectPluginsById, usePluginStore } from '../../store/pluginStore';
@@ -32,7 +33,7 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
   const pluginsById = usePluginStore(selectPluginsById);
   const addNode = useTabStore((s) => s.addNode);
   const addPresetNode = useTabStore((s) => s.addPresetNode);
-  const { t, tn, tp } = useI18n();
+  const { t, tn, tp, locale } = useI18n();
 
   // Filter and rank results
   const results: SearchResult[] = (() => {
@@ -58,6 +59,7 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
             ? nodeSearchTexts(r.def, pluginsById, tn)
             : presetSearchTexts(r.preset),
         q,
+        (r) => r.kind === 'node' ? nodeAliases(r.def.node_name) : [],
       )
         .slice(0, 20)
         .map((match) => match.item);
@@ -190,6 +192,7 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
         )}
         {results.map((r, i) => {
           const name = r.kind === 'node' ? r.def.node_name : r.preset.preset_name;
+          const label = r.kind === 'node' ? formatNodeName(name, name, locale) : name;
           const category = r.kind === 'node' ? r.def.category : r.preset.category;
           const desc = r.kind === 'node'
             ? tn(r.def.node_name, 'description', r.def.description)
@@ -205,7 +208,7 @@ export function QuickNodeSearch({ screenPos, flowPos, onClose }: QuickNodeSearch
             >
               <span className={styles.dot} style={{ background: color }} />
               <div className={styles.itemContent}>
-                <span className={styles.itemName}>{name}</span>
+                <span className={styles.itemName} title={label !== name ? name : undefined}>{label}</span>
                 {r.kind === 'preset' && <span className={styles.presetBadge}>{t('preset.badge')}</span>}
                 {/* A node's description through MathText, as on the card: a few carry a
                     $...$ formula. A preset's is plain text, as on the palette's preset row. */}

@@ -12,7 +12,11 @@ export async function post<T>(path: string, value?: unknown): Promise<T> {
   });
   if (!res.ok) {
     const issue = await res.json().catch(() => ({}));
-    throw new Error(typeof issue.detail === 'string' ? issue.detail : '请求失败 ' + res.status);
+    const detail = typeof issue?.detail === 'string' ? issue.detail : '';
+    const reason = res.status === 401 || res.status === 403 ? '当前会话无权执行该操作，请检查授权。'
+      : res.status === 404 ? '未找到请求的本地接口或资源。'
+      : res.status === 422 ? '参数校验失败，请检查节点设置。' : '请求失败。';
+    throw new Error(reason + '（HTTP ' + res.status + '）' + (detail ? '\n' + detail : ''));
   }
   return res.json();
 }

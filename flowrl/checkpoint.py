@@ -204,6 +204,8 @@ def semantics(learner, reward):
         if isinstance(reward, WeightedReward)
         else _function_id(reward)
     )
+    if getattr(learner.cfg, "reward_context", False) and not isinstance(reward, WeightedReward):
+        rule = {"formula": rule, "reward_context": True}
     return {
         "input": learner.spec,
         "policy": policy,
@@ -221,7 +223,12 @@ def semantics(learner, reward):
 def differences(old, new, path=""):
     if isinstance(old, dict) and isinstance(new, dict):
         for k in sorted(old.keys() | new.keys()):
-            a, b = old.get(k), new.get(k)
+            # Older reward signatures predate these optional declarations.
+            # Missing is the original default, not an explicit null or change.
+            default = None
+            if path == "reward":
+                default = {"reward_terms": [], "reward_context": False}.get(k)
+            a, b = old.get(k, default), new.get(k, default)
             if (
                 k == "params"
                 and path.startswith("training.")
@@ -472,13 +479,66 @@ def prepare_padding(data, graph, reward_fn=None):
     return clean
 
 
+def _reward_paths(data, requested, context_fields, *, allow_context):
+    """Resolve only authorized dynamic paths in the original [B,T,...] data.
+
+    TensorDict permits both literal slash keys and hierarchical tuples. Refuse
+    aliases rather than choosing whichever happens to be encountered first.
+    """
+    from .env_data import _NUMERIC
+    from .reward_terms import DYNAMIC_PREFIXES, _source
+
+    wanted = set(requested)
+    if allow_context:
+        if not isinstance(context_fields, list) or len(context_fields) > 256:
+            raise ValueError("固定批缺少 reward_context_fields，请启用脚本上下文后重新采集")
+        for name in context_fields:
+            _source(name)
+            if name.split("/", 1)[0] not in DYNAMIC_PREFIXES:
+                raise ValueError("脚本上下文只能包含公开的动态字段，请重新采集")
+        if len(set(context_fields)) != len(context_fields):
+            raise ValueError("固定批脚本上下文字段重复，请重新采集")
+        wanted.update(context_fields)
+    if not wanted:
+        return {}
+    result = {}
+    for key in data.keys(include_nested=True, leaves_only=True):
+        path = "/".join(key) if isinstance(key, tuple) else key
+        if not path.startswith("reward_sources/"):
+            continue
+        name = path.removeprefix("reward_sources/")
+        if name not in wanted:
+            continue
+        if name in result:
+            raise ValueError(f"固定批字段 {name} 存在重复路径，请重新采集")
+        value = data[key]
+        if (
+            not torch.is_tensor(value)
+            or value.layout != torch.strided
+            or value.dtype not in _NUMERIC
+            or value.ndim not in (2, 3)
+            or value.shape[:2] != data.batch_size
+            or not value.numel()
+        ):
+            raise ValueError(f"固定批字段 {name} 的类型或批量不匹配，请重新采集")
+        if value.is_floating_point() and not torch.isfinite(value).all():
+            raise ValueError(f"固定批字段 {name} 包含非有限值，请重新采集")
+        result[name] = key
+    missing = wanted - result.keys()
+    if missing:
+        raise ValueError(f"固定批缺少奖励字段 {min(missing)}，请启用相应来源并用 audit=full 重新采集")
+    return {name: result[name] for name in sorted(result)}
+
+
 @torch.no_grad()
 def offline_inputs(cfg, graph, reward_fn, observation_id=None):
     """Reconstruct only the recorded tensor dimensions and action bounds."""
     from torchrl.data import Bounded, Categorical
-    from .rewards import WeightedReward
+
+    from .rewards import requested_sources, resolve_reward
     from .rollout import scores
 
+    cfg, reward_fn = resolve_reward(cfg, reward_fn)
     path = Path(graph.fixed).expanduser()
     fixed = torch.load(path, map_location=cfg.device, weights_only=True)
     if "spec" not in fixed:
@@ -487,10 +547,19 @@ def offline_inputs(cfg, graph, reward_fn, observation_id=None):
         )
     if fixed["shape"] != [cfg.num_envs, cfg.steps]:
         raise ValueError("固定批环境数或步数不匹配，请还原 RLSample.steps")
-    data = TensorDict(fixed["data"], batch_size=fixed["shape"], device=cfg.device)
+    try:
+        data = TensorDict(fixed["data"], batch_size=fixed["shape"], device=cfg.device)
+    except (TypeError, ValueError, RuntimeError):
+        raise ValueError("固定批张量类型或批量与记录的环境数、步数不符，请重新采集") from None
     if "_flowrl_valid" in data:
         raise ValueError("固定批不得包含内部字段 _flowrl_valid")
     data = prepare_padding(data, graph, reward_fn)
+    paths = _reward_paths(
+        data,
+        requested_sources(cfg),
+        fixed.get("reward_context_fields"),
+        allow_context=cfg.reward_context,
+    )
     schema = fixed["spec"]
     if schema["settings"].get("observation_fn") != observation_id:
         raise ValueError("固定批 observation_fn 不匹配，请恢复采集时的预处理或重新采集")
@@ -543,20 +612,16 @@ def offline_inputs(cfg, graph, reward_fn, observation_id=None):
             row["env_reward"],
             reward_fn,
             terms=terms,
+            env_fields={name: row[key] for name, key in paths.items()},
             terminated=row["next", "terminated"],
             truncated=row["next", "truncated"],
             **images,
         )
         return tracking, reward, terms
 
-    if reward_fn is None or (
-        type(reward_fn) is WeightedReward and reward_fn.formula is None
-    ):
-        tracking, reward, terms = rescore(data.reshape(-1))
-    else:
-        tracks, rewards, parts = zip(*(rescore(row) for row in data.unbind(1)))
-        tracking, reward = torch.stack(tracks, 1), torch.stack(rewards, 1)
-        terms = {key: torch.stack([p[key] for p in parts], 1) for key in parts[0]}
+    tracks, rewards, parts = zip(*(rescore(row) for row in data.unbind(1)), strict=True)
+    tracking, reward = torch.stack(tracks, 1), torch.stack(rewards, 1)
+    terms = {key: torch.stack([p[key] for p in parts], 1) for key in parts[0]}
     if not torch.isfinite(reward).all():
         raise ValueError("重算奖励非有限，请检查奖励分项")
     data["actual"] = data["next", "observation"][..., cfg.index : cfg.index + 1]

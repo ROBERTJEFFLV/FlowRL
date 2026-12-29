@@ -4,7 +4,7 @@ import type { TranslationKey } from './locales/en';
 import type { LocaleBundle } from './bundles/types';
 import preloaded from './bundles/preloaded';
 
-export type Locale = 'en' | 'zh-TW';
+export type Locale = 'en' | 'zh-CN' | 'zh-TW';
 
 /**
  * Only English is in the entry chunk: it is the fallback for every lookup.
@@ -14,6 +14,7 @@ export type Locale = 'en' | 'zh-TW';
  * Chinese tables off an English session's first load.
  */
 const loaders: Record<Exclude<Locale, 'en'>, () => Promise<{ default: LocaleBundle }>> = {
+  'zh-CN': () => import('./bundles/zh-CN'),
   'zh-TW': () => import('./bundles/zh-TW'),
 };
 
@@ -22,7 +23,7 @@ const bundles: Partial<Record<Locale, LocaleBundle>> = { ...preloaded };
 const pending: Partial<Record<Locale, Promise<void>>> = {};
 
 function isLocale(value: string): value is Locale {
-  return value === 'en' || value in loaders;
+  return value === 'en' || Object.prototype.hasOwnProperty.call(loaders, value);
 }
 
 /**
@@ -56,18 +57,34 @@ export function isLocaleLoaded(locale: Locale): boolean {
 
 // All supported locales — add new ones here
 export const SUPPORTED_LOCALES: { code: Locale; label: string; nativeName: string }[] = [
+  { code: 'zh-CN', label: '简', nativeName: '简体中文' },
   { code: 'en', label: 'EN', nativeName: 'English' },
   { code: 'zh-TW', label: '中', nativeName: '繁體中文' },
 ];
 
 const STORAGE_KEY = 'codefyui-locale';
 
+const MIGRATION = 'flowrl-locale-v2';
+const titles: Record<Locale, string> = {
+  'zh-CN': 'FlowRL · 强化学习计算图编辑器',
+  'zh-TW': 'FlowRL · 強化學習計算圖編輯器',
+  en: 'FlowRL · Reinforcement Learning Graph Editor',
+};
+
 function getInitialLocale(): Locale {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored && isLocale(stored)) return stored;
-  const browserLang = navigator.language;
-  if (browserLang.startsWith('zh')) return 'zh-TW';
-  return 'en';
+  // In the old store only setLocale wrote STORAGE_KEY. The browser-derived
+  // implicit default (including zh-TW) left it absent. Keep all real choices.
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const explicit = saved && isLocale(saved) ? saved : undefined;
+    if (!localStorage.getItem(MIGRATION)) {
+      try {
+        if (!explicit) localStorage.setItem(STORAGE_KEY, 'zh-CN');
+        localStorage.setItem(MIGRATION, explicit ? 'explicit' : 'default');
+      } catch { /* A read-only browser can still display the chosen locale. */ }
+    }
+    return explicit ?? 'zh-CN';
+  } catch { return 'zh-CN'; }
 }
 
 interface I18nState {
@@ -108,6 +125,7 @@ export const useI18n = create<I18nState>((set, get) => ({
 
   setLocale: (locale: Locale) => {
     localStorage.setItem(STORAGE_KEY, locale);
+    try { localStorage.setItem(MIGRATION, 'explicit'); } catch { /* Preference was saved. */ }
     // Switch once the tables are here, so the UI goes straight from one
     // language to the other instead of through English. Already loaded (the
     // usual case after the first switch, and always under test): at once.
@@ -184,14 +202,19 @@ export const useI18n = create<I18nState>((set, get) => ({
 // load, the language menu, a workspace import and a direct `setState` are all
 // covered. The locale code is used as is: `zh-TW` is valid BCP 47 and the
 // language-plus-region form screen readers pick a voice by.
-document.documentElement.lang = useI18n.getState().locale;
+function setPageLocale(locale: Locale) {
+  document.documentElement.lang = locale;
+  document.title = titles[locale] ?? titles.en;
+}
+setPageLocale(useI18n.getState().locale);
 useI18n.subscribe((state, prev) => {
   if (state.locale !== prev.locale) {
-    document.documentElement.lang = state.locale;
+    setPageLocale(state.locale);
     // A locale written straight to the store (a workspace import) rather
     // than through setLocale: fetch its tables; English shows until then.
     if (!isLocaleLoaded(state.locale)) {
       loadLocale(state.locale).catch((error) => {
+        if (useI18n.getState().locale === state.locale) useI18n.setState({ locale: 'en' });
         console.warn(`[CodefyUI] Could not load the ${state.locale} translations`, error);
       });
     }

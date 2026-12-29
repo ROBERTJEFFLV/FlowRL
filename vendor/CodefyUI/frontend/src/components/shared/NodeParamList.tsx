@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { NodeDefinition, ParamDefinition } from '../../types';
 import { useTabStore } from '../../store/tabStore';
 import { useUIStore } from '../../store/uiStore';
+import { useParameterLabels } from '../../i18n/useParameterLabels';
 import { useI18n } from '../../i18n';
 import { isParamVisible } from '../../utils';
 import {
@@ -57,6 +58,7 @@ export function NodeParamList({ nodeId, definition, params, className }: NodePar
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const nodeName = definition?.node_name ?? '';
+  const labels = useParameterLabels(nodeName);
 
   const handleChange = (paramName: string, value: any) => {
     if (!nodeId) return;
@@ -74,7 +76,9 @@ export function NodeParamList({ nodeId, definition, params, className }: NodePar
   // label row instead of two standing lines under every field.
   const helpFor = (param: ParamDefinition): string | null => {
     const lines: string[] = [];
-    if (param.description) lines.push(tn(nodeName, `param.${param.name}`, param.description));
+    const original = tn(nodeName, `param.${param.name}`, param.description);
+    const description = labels?.parameterHelp(nodeName, param.name, original) ?? original;
+    if (description) lines.push(description);
     if (param.min_value !== null || param.max_value !== null) {
       lines.push(
         t('config.range', {
@@ -91,10 +95,14 @@ export function NodeParamList({ nodeId, definition, params, className }: NodePar
       return <WindowEditor key={nodeId} value={params.window ?? ""} commit={value => handleChange("window", value)} />;
     }
     const help = helpFor(param);
+    const caption = labels?.parameterLabel(nodeName, param.name);
     return (
     <div key={param.name} className={styles.paramRow}>
       <ParamField
         param={param}
+        multiline={nodeName === 'ILRecipe' && param.name === 'yaml_text'}
+        label={caption}
+        optionLabel={labels && (option => labels.optionLabel(nodeName, param.name, option))}
         value={params[param.name]}
         onChange={handleChange}
         siblingParams={params}
@@ -105,7 +113,7 @@ export function NodeParamList({ nodeId, definition, params, className }: NodePar
         // one still has to offer its own way there.
         hidePackActionFor={missingPack?.packId}
       />
-      {help && <HelpTip className={styles.paramHelp} text={help} topic={param.name} />}
+      {help && <HelpTip className={styles.paramHelp} text={help} topic={caption ?? param.name} />}
     </div>
     );
   };

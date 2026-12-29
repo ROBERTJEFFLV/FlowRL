@@ -2,7 +2,7 @@
 
 The data lives in ``examples/learning_paths.json`` (tracked, next to the
 examples it points at). Every user-visible text is an object with an ``en``
-and a ``zh-TW`` entry. The file is validated on every read; a file that is
+and a ``zh-TW`` entry, plus optional ``zh-CN`` text. On every read a file that is
 missing, unreadable or fails the schema yields an empty list and a logged
 warning, so a typo in the curriculum never takes the gallery down.
 """
@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 logger = logging.getLogger(__name__)
 
-LANGUAGES = ("en", "zh-TW")
+LANGUAGES = ("en", "zh-TW", "zh-CN")
 LEVELS = ("beginner", "intermediate", "advanced")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 #: What a lesson may declare it needs beyond the built-in nodes and bundled data.
@@ -31,17 +31,19 @@ class _Strict(BaseModel):
 
 
 class Text(_Strict):
-    """One string in both languages; neither may be blank."""
+    """Legacy paths may omit Simplified Chinese. All supplied text is required to be nonblank."""
 
     en: str = Field(min_length=1, max_length=600)
     zh_TW: str = Field(alias="zh-TW", min_length=1, max_length=600)
+    zh_CN: Optional[str] = Field(default=None, alias="zh-CN", min_length=1, max_length=600)
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    @field_validator("en", "zh_TW")
+    # Defaults skip this validator. An explicitly supplied null must still fail.
+    @field_validator("en", "zh_TW", "zh_CN")
     @classmethod
-    def _not_blank(cls, value: str) -> str:
-        if not value.strip():
+    def _not_blank(cls, value: Optional[str]) -> str:
+        if value is None or not value.strip():
             raise ValueError("text must not be blank")
         return value
 
@@ -164,9 +166,9 @@ def load_learning_paths(file: Path, examples_dir: Optional[Path] = None) -> List
                     path.id, lesson.id, lesson.example,
                 )
                 continue
-            lessons.append(lesson.model_dump(by_alias=True))
+            lessons.append(lesson.model_dump(by_alias=True, exclude_none=True))
         if lessons:
-            entry = path.model_dump(by_alias=True)
+            entry = path.model_dump(by_alias=True, exclude_none=True)
             entry["lessons"] = lessons
             out.append(entry)
     return out

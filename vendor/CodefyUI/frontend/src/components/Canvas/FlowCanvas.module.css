@@ -6,3 +6,47 @@
   background: var(--surface-canvas);
   position: relative;
 }
+
+.layerBar {
+  position: absolute;
+  z-index: 7;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  padding: 4px;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.layerBar button, .layerBar select {
+  font: inherit;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.layerBar button:hover, .layerBar button[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.overview {
+  position: absolute;
+  inset: 54px 0 0;
+  z-index: 5;
+  background: var(--surface-canvas);
+}
+.layerBar select { max-width: min(17vw, 194px); min-width: 66px; }
+.canvas { container-type: inline-size; }
+@container (max-width: 570px) {
+  .layerBar { gap: 3px; left: 6px; max-width: calc(100% - 12px); font-size: 12px; }
+  .layerBar button, .layerBar select { padding: 6px; }
+  .layerBar select { max-width: 104px; }
+}

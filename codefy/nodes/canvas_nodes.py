@@ -10,6 +10,42 @@ from app.core.node_base import (
 from flowrl.canvas import Op
 
 
+class RLContract(BaseNode):
+    """Static signal declaration. Execution preserves the exact wired object."""
+
+    NODE_NAME = "RLContract"
+    FLOWRL_CONTRACT_KIND = "RLContract"
+    CATEGORY = "FlowRL"
+    DESCRIPTION = "声明信号形状、物理含义和梯度要求。原样传递输入，不转换单位、参考系或梯度。"
+    cacheable = False
+
+    @classmethod
+    def define_inputs(cls):
+        return [Port("x", D.ANY, "待检查的信号")]
+
+    @classmethod
+    def define_outputs(cls):
+        return [Port("out", D.ANY, "原始输入对象")]
+
+    @classmethod
+    def define_params(cls):
+        return [
+            Param("shape", T.STRING, "", "维度用英文逗号分隔，例如 B,3 或 [B,3]。留空表示未知。"),
+            Param("quantity", T.STRING, "", "信号的物理含义，例如角速度或速度。"),
+            Param("unit", T.STRING, "", "原始物理单位，例如 rad/s 或 m/s。"),
+            Param("frame", T.STRING, "", "信号所在的参考系，例如机体系或世界系。"),
+            Param(
+                "gradient", T.SELECT, "unknown", "声明已有梯度或下游对梯度的要求，不改变反向传播。",
+                options=["unknown", "provided", "required", "detached"],
+            ),
+            Param("provides", T.STRING, "", "本模块提供的能力，多个名称用英文逗号分隔。"),
+            Param("requires", T.STRING, "", "本模块依赖的能力，多个名称用英文逗号分隔。"),
+        ]
+
+    def execute(self, inputs, params, *, context=None):
+        return {"out": inputs["x"]}
+
+
 class _Expression(BaseNode):
     CATEGORY = "FlowRL"
     cacheable = False
@@ -82,6 +118,7 @@ def expression(name, sources, outputs, description, **params):
         (_Expression,),
         dict(
             NODE_NAME=name,
+            FLOWRL_CONTRACT_KIND=name,
             DESCRIPTION=description,
             sources=sources.split(),
             outputs=outputs.split(),

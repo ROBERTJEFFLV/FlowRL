@@ -22,6 +22,7 @@ import { useWorkerStore } from '../../store/workerStore';
 import type { RunSummary } from '../../api/rest';
 import { deviceAliasLines, runBudget, runDevice, runDevices, runWorker, runWorkerLabel } from '../../utils/runPlacement';
 import { codedMessage, queueReasonText, workerMessageText, type CodedMessage } from '../../utils/runReasons';
+import { EnvironmentDialog } from '../FlowRL/EnvironmentData';
 import { LossChart } from './LossChart';
 import { RunProvenance } from './RunProvenance';
 import { SweepDetail } from './SweepDetail';
@@ -482,6 +483,11 @@ function RunDetailView({ chartHeight, parentRef, closeRef }: {
           ×
         </button>
       </div>
+
+      {detail.environments?.map(({ nodeId, catalog }) => (
+        <EnvironmentDialog key={detail.runId + '/' + nodeId} catalog={catalog}
+          label={detail.environments?.length === 1 ? '环境数据' : '环境数据 · ' + nodeId} />
+      ))}
 
       {/* A line of its own: in the header, beside the seed and Deterministic,
           it squeezed the run's name to nothing on an 860 px window. */}

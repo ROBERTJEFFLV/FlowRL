@@ -2267,16 +2267,22 @@ describe('Toolbar', () => {
     expect(langBtn).toHaveTextContent('EN');
     fireEvent.click(langBtn);
     expect(screen.getByText('English')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '简体中文', pressed: false })).toHaveAttribute('lang', 'zh-CN');
     expect(screen.getByText('繁體中文')).toBeInTheDocument();
     // active option shows a check mark
     expect(screen.getByText('✓')).toBeInTheDocument();
   });
 
-  it('Language: selecting a different locale switches and closes the menu', async () => {
+  it.each([
+    ['简体中文', 'zh-CN'],
+    ['繁體中文', 'zh-TW'],
+  ])('Language: selecting %s switches and closes the menu', async (name, locale) => {
     await renderSettled(<Toolbar />);
     fireEvent.click(screen.getByRole('button', { name: 'Language' }));
-    fireEvent.click(screen.getByText('繁體中文'));
-    expect(useI18n.getState().locale).toBe('zh-TW');
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(useI18n.getState().locale).toBe(locale);
+    expect(document.documentElement.lang).toBe(locale);
+    expect(localStorage.getItem('codefyui-locale')).toBe(locale);
     // menu closed
     expect(screen.queryByText('English')).toBeNull();
   });

@@ -21,6 +21,8 @@ import torch
 
 from adapters import controls
 from adapters.window import Window, WindowOptions, connection, frames, region, windows
+from codefy.architecture_source import SourceRequest, registered_source
+from codefy.canvas_share import router as canvas_router
 from flowrl.hardware import check_device
 from flowrl.runner import versions
 
@@ -31,6 +33,12 @@ def local(request: Request):
 
 
 router = APIRouter(prefix="/api/flowrl", dependencies=[Depends(local)])
+router.include_router(canvas_router)
+
+
+@router.post("/architecture/source")
+def architecture_source(request: SourceRequest):
+    return registered_source(request)
 
 
 @router.post("/agent-check")

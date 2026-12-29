@@ -48,10 +48,10 @@ describe('settleAutosave', () => {
   it('waits for a pending autosave to reach IndexedDB', async () => {
     store.useTabStore.getState().addTab('pending');
     // Nothing is written yet: the change is inside the debounce.
-    expect(await savedTabNames()).toEqual(['Tab 1']);
+    expect(await savedTabNames()).toEqual(['标签页 1']);
 
     await settle.settleAutosave();
-    expect(await savedTabNames()).toEqual(['Tab 1', 'pending']);
+    expect(await savedTabNames()).toEqual(['标签页 1', 'pending']);
   });
 
   it('waits again when the store changes while it waits', async () => {
@@ -61,7 +61,7 @@ describe('settleAutosave', () => {
     store.useTabStore.getState().addTab('second');
 
     await settled;
-    expect(await savedTabNames()).toEqual(['Tab 1', 'first', 'second']);
+    expect(await savedTabNames()).toEqual(['标签页 1', 'first', 'second']);
   });
 
   it('stops waiting for quiet after the cap, for a store that never goes quiet', async () => {
@@ -87,6 +87,6 @@ describe('settleAutosave', () => {
     await settle.settleAutosave();
     // One quiet window and no more.
     expect(Date.now() - started).toBeLessThan(1_000);
-    expect(await savedTabNames()).toEqual(['Tab 1']);
+    expect(await savedTabNames()).toEqual(['标签页 1']);
   });
 });

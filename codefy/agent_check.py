@@ -46,6 +46,17 @@ def agent_check(doc):
                 source=params.get("source"),
                 head=params.get("head"),
             )
+            if code.startswith("flowrl_instinct_"):
+                item["modules"] = params["modules"]
+            if code.startswith(("flowrl_contract_", "flowrl_instinct_")):
+                item.update(
+                    node_id=node,
+                    source_port=params.get("source_port"),
+                    target=params.get("target", node),
+                    target_port=params.get("target_port", item["port"]),
+                    detail=params["detail"],
+                    suggestion=params["suggestion"],
+                )
             fix = params.get("repair")
             if fix and fix["target"] in kinds and fix["source"] in kinds:
                 # A subgraph expansion or bypass can change endpoints. Never
@@ -63,14 +74,14 @@ def agent_check(doc):
         else:
             item["message"] = _HINTS.get(code, "请在编辑器中查看该项的原始校验提示。")
         issues.append(item)
-    counts = Counter(k for k in kinds.values() if k.startswith(("RL", "FlowRL")))
+    counts = Counter(k for k in kinds.values() if k.startswith(("RL", "FlowRL", "IL", "InstinctRun")))
     focus = (
         {i["node"] for i in issues}
         if issues
         else {
             key
             for key, k in kinds.items()
-            if k in ("FlowRLRun", "RLSample", "RLOptimize")
+            if k in ("FlowRLRun", "RLSample", "RLOptimize", "InstinctRun")
         }
     )
     links = [

@@ -847,6 +847,7 @@ describe('two pages of the app on one workspace (#554)', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    localStorage.setItem('codefyui-locale', 'en'); // Explicit English workspace shared by both pages.
     vi.stubGlobal('indexedDB', new IDBFactory());
     vi.stubGlobal('IDBKeyRange', IDBKeyRange);
     // A third reader of the same database, so looking does not disturb the

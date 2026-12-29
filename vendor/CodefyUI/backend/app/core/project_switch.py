@@ -305,6 +305,10 @@ class SwitchResult:
 async def _clear_stores(state: Any) -> None:
     """Drop the in-memory state that belongs to the old project's tabs and
     runs (persisted modules, captured outputs, port statistics)."""
+    # Revoke the old editor's share before yielding. A share body may still
+    # be arriving, even when switching away and back to the same project.
+    state.flowrl_canvas_epoch = object()
+    state.flowrl_canvas = None
     node_states = getattr(state, "node_state_store", None)
     if node_states is not None:
         node_states.reset_all()

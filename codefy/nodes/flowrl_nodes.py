@@ -165,6 +165,64 @@ class FlowRLEnv(_Settings):
         return result
 
 
+class FlowRLEnvData(_Settings):
+    NODE_NAME = "FlowRLEnvData"
+    port = "env"
+    DESCRIPTION = "环境数据。按需记录首次环境步的公开数值，不向策略添加输入。"
+    DETAILS = (
+        "env 接在 FlowRLEnv.env 和 FlowRLRun.env 之间，数据仅在实际采样后产生。"
+        "可将 signal 接到 FlowRLReward.signal，指定公开字段与计算方式。"
+        "先选列并扣减，再减偏移、除以尺度、应用变换，最后乘权重。"
+    )
+
+    @classmethod
+    def define_inputs(cls):
+        return [Port("env", D.ANY, "FlowRLEnv 的环境配置")]
+
+    @classmethod
+    def define_outputs(cls):
+        return [
+            Port("env", D.ANY, "环境配置 → FlowRLRun.env"),
+            Port("signal", D.ANY, "单项奖励声明 → FlowRLReward.signal"),
+        ]
+
+    @classmethod
+    def define_params(cls):
+        return [
+            field("capture_env_data", "记录首步前后的环境变量、动作、奖励和终止标志。"),
+            Param("name", T.STRING, "signal", "分项奖励名称"),
+            Param("source", T.STRING, "env_reward", "可作奖励的环境字段完整路径"),
+            Param("weight", T.FLOAT, 1.0, "变换后的乘数，负数表示惩罚"),
+            Param("index", T.INT, -1, "标量填 -1，向量按 0 起算选列", min_value=-1),
+            Param(
+                "op", T.SELECT, "identity", "归一化后应用的变换",
+                options=["identity", "tanh", "abs", "square", "relu"],
+            ),
+            Param("offset", T.FLOAT, 0.0, "归一化前减去的偏移"),
+            Param("scale", T.FLOAT, 1.0, "归一化时除以的正数"),
+            Param("subtract", T.STRING, "", "先扣减的数值或另一个字段路径，可留空"),
+        ]
+
+    def execute(self, inputs, params):
+        from flowrl.reward_inputs import signal_term
+
+        source = inputs.get("env")
+        if (
+            not isinstance(source, dict)
+            or list(source) != ["env"]
+            or not isinstance(source["env"], dict)
+            or set(source["env"]) != {p.name for p in FlowRLEnv.define_params()}
+        ):
+            raise ValueError("FlowRLEnvData.env 请连接 FlowRLEnv.env")
+        enabled = params.get("capture_env_data", False)
+        if type(enabled) is not bool:
+            raise ValueError("capture_env_data 必须是布尔值")
+        # Keep every sibling consumer of the original configuration unchanged.
+        if enabled:
+            source = {"env": {**source["env"], "capture_env_data": True}}
+        return {"env": source, "signal": signal_term(params)}
+
+
 class FlowRLTarget(_Settings):
     NODE_NAME = "FlowRLTarget"
     port = "reference"
@@ -249,15 +307,20 @@ class FlowRLReward(BaseNode):
     DESCRIPTION = "Reward 奖励分解 · 观测运算、结束标志和可选 Python 函数加权求和。"
     DETAILS = (
         "接到 FlowRLRun.reward_fn。在运行结果的样本与奖励中核对原始值、权重和加权值。"
+        "附加奖励可接 FlowRLEnvData.signal 或填写 reward_terms 数组，两者选一。"
         "window 的 index 为 0 画面变化、1 亮度、2 秒、3 可选测量区亮度。"
         "delta 为动作后减动作前，square_error 为动作后与目标的平方误差。"
         "可选 formula 接 PythonScript 返回的函数，使用 ctx['next_observation'] 等张量，返回 [B,1] 浮点值。"
+        "仅在你开启 reward_context 时，formula 才能额外读取公开的环境数值。声明式奖励项无需此权限。"
     )
     cacheable = False
 
     @classmethod
     def define_inputs(cls):
-        return [Port("formula", D.ANY, "附加项，函数 ctx → [B,1]", optional=True)]
+        return [
+            Port("formula", D.ANY, "附加项，函数 ctx → [B,1]", optional=True),
+            Port("signal", D.ANY, "来自 FlowRLEnvData 的单项奖励声明", optional=True),
+        ]
 
     @classmethod
     def define_outputs(cls):
@@ -278,16 +341,20 @@ class FlowRLReward(BaseNode):
             Param("feature_weight", T.FLOAT, 0.0, "观测运算权重"),
             Param("end_weight", T.FLOAT, 0.0, "结束项权重（不含时间截断）"),
             Param("custom_weight", T.FLOAT, 1.0, "formula 函数权重"),
+            field("reward_context", "允许 formula 脚本读取扩展环境字段。默认关闭，开启时逐步采集公开数值。"),
+            Param(
+                "reward_terms", T.STRING, "[]",
+                '最多 32 项，例如 [{"name":"gain","source":"env_reward","weight":0.5}]',
+            ),
         ]
 
     def execute(self, inputs, params):
+        from flowrl.reward_inputs import resolve_terms
         from flowrl.rewards import WeightedReward
 
-        return {
-            "reward_fn": WeightedReward(
-                **values(type(self), params), formula=inputs.get("formula")
-            )
-        }
+        settings = values(type(self), params)
+        settings["reward_terms"] = resolve_terms(settings["reward_terms"], inputs.get("signal"))
+        return {"reward_fn": WeightedReward(**settings, formula=inputs.get("formula"))}
 
 
 class FlowRLAuxLoss(BaseNode):
@@ -375,6 +442,34 @@ class FlowRLPPO(_Settings):
         ]
 
 
+def _environment_summary(catalog):
+    """Bound the event payload independently of the on-disk catalog."""
+    fields = (
+        "name", "shape", "dtype", "unit", "frame", "source", "available",
+        "reward_allowed", "finite_count", "nonfinite_count", "missing_count",
+        "count", "min", "max", "mean",
+    )
+    variables = catalog["variables"]
+    result = {
+        "schema": catalog["schema"],
+        "catalog": "environment.json",
+        "data": "environment.bin",
+        "variables": [],
+    }
+    budget = 32000
+    for item in variables:
+        row = {k: item[k] for k in fields if k in item}
+        row["preview"] = item.get("preview", [])[:8]
+        if "preview_valid" in item:
+            row["preview_valid"] = item["preview_valid"][:8]
+        budget -= len(json.dumps(row, ensure_ascii=False)) + 1
+        if budget < 0:
+            result.update(partial=True, variable_count=len(variables))
+            break
+        result["variables"].append(row)
+    return result
+
+
 def summarize(report):
     history = report.get("history", [])
     summary = {
@@ -403,6 +498,8 @@ def summarize(report):
             "trainable",
         )
     }
+    if report.get("environment"):
+        summary["environment"] = _environment_summary(report["environment"])
     summary["last_update"] = history[-1] if history else None
     summary["evaluation"] = report.get("evaluation")
     if (report.get("evaluation") or {}).get("last_frame"):
@@ -421,6 +518,12 @@ def summarize(report):
     # complete JSON records and leave the full trace in the run directory.
     def encode():
         return json.dumps(summary, ensure_ascii=False, separators=(",", ":"))
+
+    if "environment" in summary and len(encode()) > 65000:
+        catalog = summary["environment"]
+        catalog.update(partial=True, variable_count=len(report["environment"]["variables"]))
+        while catalog["variables"] and len(encode()) > 65000:
+            catalog["variables"] = catalog["variables"][: len(catalog["variables"]) // 2]
 
     if summary.get("canvas"):
         summary["canvas"] = dict(summary["canvas"])
@@ -528,7 +631,7 @@ class FlowRLRun(BaseNode):
     @classmethod
     def define_inputs(cls):
         return [
-            Port("env", D.ANY, "FlowRLEnv 的配置"),
+            Port("env", D.ANY, "FlowRLEnv 或 FlowRLEnvData 的配置"),
             Port("reference", D.ANY, "FlowRLTarget 的配置", optional=True),
             Port("tracking", D.ANY, "FlowRLTracking 的配置", optional=True),
             Port("ppo", D.ANY, "FlowRLPPO 的配置", optional=True),
@@ -718,6 +821,8 @@ class FlowRLRun(BaseNode):
                     f"FlowRLRun.{cls.port} 请连接 {cls.NODE_NAME}.{cls.port}"
                 )
             expected = {p.name for p in cls.define_params()}
+            if cls is FlowRLEnv and "capture_env_data" in v[cls.port]:
+                expected.add("capture_env_data")
             if expected != set(v[cls.port]):
                 raise ValueError(
                     f"FlowRLRun.{cls.port} 配置项有误，请检查 {cls.NODE_NAME}"
@@ -745,6 +850,12 @@ class FlowRLRun(BaseNode):
                     f"FlowRL 要求 {requested}，画布实际选择 {active}，已阻止设备替换。"
                     "请在编辑器选择相同设备，或重启时设置 FLOWRL_DEVICE。"
                 )
+        from flowrl.rewards import WeightedReward
+
+        reward = inputs.get("reward_fn")
+        if isinstance(reward, WeightedReward):
+            opts["reward_terms"] = [dict(term) for term in reward.reward_terms]
+            opts["reward_context"] = reward.reward_context
         seed = getattr(context, "seed", None)
         cfg = Config(
             device=str(getattr(context, "device", "cpu")),
@@ -826,6 +937,11 @@ class FlowRLRun(BaseNode):
 
         def progress(row):
             nonlocal last, completed
+            if progress_callback and row.get("environment"):
+                progress_callback({
+                    "event": "flowrl_environment",
+                    "environment": _environment_summary(row["environment"]),
+                })
             if "eval_step" in row and progress_callback:
                 progress_callback(
                     {

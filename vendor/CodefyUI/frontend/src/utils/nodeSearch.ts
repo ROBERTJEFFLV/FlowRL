@@ -112,11 +112,21 @@ export function rankMatches<T>(
   nameOf: (entry: T) => string,
   textsOf: (entry: T) => readonly (string | null | undefined)[],
   query: string,
+  aliasesOf?: (entry: T) => readonly string[],
 ): SearchMatch<T>[] {
   const matches: SearchMatch<T>[] = [];
+  const aliasQuery = aliasesOf && /\p{Script=Han}/u.test(query) ? query.replace(/ +/g, '') : '';
   entries.forEach((item, index) => {
     const name = nameOf(item);
-    const tier = matchTier(name, textsOf(item), query);
+    let tier = matchTier(name, textsOf(item), query);
+    // An exact Chinese alias must beat mentions in many other descriptions
+    // before quick search truncates the ranked list. Never alias a saved preset.
+    if (aliasesOf && aliasQuery) {
+      for (const alias of aliasesOf(item)) {
+        const rank = matchTier(alias.replace(/ +/g, ''), [], aliasQuery);
+        if (rank !== null && (tier === null || rank < tier)) tier = rank;
+      }
+    }
     if (tier !== null) matches.push({ item, tier, name, index });
   });
   return matches.sort(compareMatches);
@@ -142,7 +152,7 @@ export type TranslateNodeField = (
  *
  * The UI language's own summary and details, so a Chinese query finds a node
  * by its Chinese description. The English texts stay, so an English query
- * still works in the Chinese UI; node names are never translated. The
+ * still works in the Chinese UI; the underlying type remains unchanged. The
  * fallback is empty rather than the English text, which is already listed.
  */
 export function nodeSearchTexts(

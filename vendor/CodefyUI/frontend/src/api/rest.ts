@@ -1485,9 +1485,10 @@ export async function loadExample(path: string) {
 
 // ── Learning Paths ──
 
-/** One string in both UI languages, as `examples/learning_paths.json` stores it. */
+/** Legacy curricula include English and Traditional Chinese only. */
 export interface LearnText {
   en: string;
+  'zh-CN'?: string;
   'zh-TW': string;
 }
 

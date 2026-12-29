@@ -1,9 +1,11 @@
 """Composable reward terms on the pre-reset transition, independent of the task."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import torch
+
+from .reward_terms import STATIC_SOURCES, compute_terms, term_sources, validate_terms
 
 
 @dataclass(frozen=True)
@@ -15,8 +17,15 @@ class WeightedReward:
     end_weight: float = 0.0
     custom_weight: float = 1.0
     formula: Callable | None = None
+    reward_terms: list[dict] = field(default_factory=list)
+    reward_context: bool = False
 
-    def __call__(self, ctx, *, terms=None):
+    def __post_init__(self):
+        if type(self.reward_context) is not bool:
+            raise ValueError("reward_context 必须是布尔值")
+        object.__setattr__(self, "reward_terms", validate_terms(self.reward_terms))
+
+    def __call__(self, ctx, *, terms=None, metadata=None):
         after = ctx["next_observation"]
         if not 0 <= self.index < after.size(-1):
             raise ValueError(
@@ -41,8 +50,10 @@ class WeightedReward:
         if self.formula is not None:
             if not callable(self.formula):
                 raise ValueError("formula 应连接返回函数的 PythonScript")
-            extra = self.formula({k: v.clone() for k, v in ctx.items()})
+            extra = self.formula(script_inputs(ctx, self.reward_context))
             parts["formula"] = (extra, self.custom_weight)
+        if self.reward_terms:
+            parts.update(compute_terms(self.reward_terms, ctx, metadata))
         reward = torch.zeros_like(base)
         for name, (raw, weight) in parts.items():
             if (
@@ -57,11 +68,15 @@ class WeightedReward:
                 )
             raw = raw.float()
             contribution = raw * weight
+            if self.reward_terms and not torch.isfinite(contribution).all():
+                raise ValueError(f"{name} 的加权奖励非有限，请检查权重和范围")
             reward += contribution
             if terms is not None:
                 terms[name] = torch.cat(
                     (raw, torch.full_like(base, weight), contribution), -1
                 )
+        if self.reward_terms and not torch.isfinite(reward).all():
+            raise ValueError("总奖励非有限，请检查权重和范围")
         return reward
 
 
@@ -70,3 +85,40 @@ def breakdown(terms):
         k: dict(zip(("raw", "weight", "value"), v.flatten().tolist(), strict=True))
         for k, v in terms.items()
     }
+
+
+def script_inputs(ctx, enabled):
+    """Legacy scripts get exactly the old keys. Only opt-in scripts see extension data."""
+    return {
+        k: v.clone()
+        for k, v in ctx.items()
+        if enabled or ("/" not in k and k != "done")
+    }
+
+
+def requested_sources(cfg):
+    return term_sources(cfg.reward_terms) - STATIC_SOURCES
+
+
+def resolve_reward(cfg, reward_fn):
+    """Normalize the CLI and node declarations before constructing any environment."""
+    items = validate_terms(cfg.reward_terms)
+    context = cfg.reward_context
+    if type(context) is not bool:
+        raise ValueError("reward_context 必须是布尔值")
+    if isinstance(reward_fn, WeightedReward):
+        if items and reward_fn.reward_terms and items != reward_fn.reward_terms:
+            raise ValueError("配置与奖励节点的 reward_terms 不一致，请保留同一份声明。")
+        items = items or reward_fn.reward_terms
+        context = context or reward_fn.reward_context
+        if reward_fn.reward_terms != items or context != reward_fn.reward_context:
+            reward_fn = replace(reward_fn, reward_terms=items, reward_context=context)
+    elif items:
+        if reward_fn is not None:
+            raise ValueError("请将脚本接到 FlowRLReward.formula 后再组合声明式奖励。")
+        reward_fn = WeightedReward(reward_terms=items, reward_context=context)
+    if items or context:
+        cfg = replace(
+            cfg, reward_terms=items, reward_context=context, capture_env_data=True
+        )
+    return cfg, reward_fn

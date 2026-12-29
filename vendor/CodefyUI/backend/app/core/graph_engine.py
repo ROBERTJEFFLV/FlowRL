@@ -2033,8 +2033,16 @@ def validate_graph(
     if os.getenv("FLOWRL_EDITOR") == "1" and any(n.get("type") == "FlowRLRun" for n in nodes):
         # The CLI, editor and agent must inspect the same expanded, bypass-resolved graph.
         from flowrl.preflight import findings
-        for issue in findings(nodes, edges, executable=executable_node_ids):
+        for issue in findings(nodes, edges, executable=executable_node_ids, registered=registry.nodes):
             errors.append(validation_issue(issue.pop("code"), issue.pop("message"), **issue))
+    if os.getenv("FLOWRL_EDITOR") == "1" and any(
+        n.get("type") == "InstinctRun" for n in executable_nodes
+    ):
+        # The optional adapter contributes only static checks on the resolved graph.
+        checker = getattr(registry.nodes.get("InstinctRun"), "recipe_issues", None)
+        if checker is not None:
+            for issue in checker(executable_nodes, executable_edges, registry.nodes):
+                errors.append(validation_issue(issue.pop("code"), issue.pop("message"), **issue))
     return errors
 
 

@@ -246,6 +246,13 @@ def make_isaac(cfg):
             env.flowrl_physics = {**gpu, **_physics_devices(sim, env, cfg.device)}
             env.step_dt = dt
             env.local_asset = local_asset
+            if cfg.capture_env_data:
+                from .isaac_fields import scene_fields
+                from .providers import register_provider
+
+                runtime.callback(register_provider(
+                    FlowIsaacEnv, lambda _, prefix, selected: scene_fields(sim.scene, prefix, selected)
+                ))
             env._flowrl_runtime = runtime.pop_all()
             return env
         except BaseException:

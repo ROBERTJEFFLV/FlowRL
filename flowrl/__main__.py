@@ -10,6 +10,7 @@ import sys
 import torch
 from . import Config, run
 from .runner import versions
+from .reward_terms import parse_terms
 from .hardware import check_device
 
 
@@ -28,7 +29,7 @@ def main():
         opts = (
             {"action": argparse.BooleanOptionalAction}
             if type(value) is bool
-            else {"type": type(value)}
+            else {"type": parse_terms if key == "reward_terms" else type(value)}
         )
         p.add_argument(
             "--" + key.replace("_", "-"),

@@ -1,3 +1,4 @@
+import { runProblem, useRunOption } from './runText';
 import { useMemo, useState } from 'react';
 import { openInstance } from './GradientMap';
 import { useTabStore } from '../../store/tabStore';
@@ -199,12 +200,13 @@ export function revealPort(path:string,port:string,close:()=>void,evidence?:stri
   store.openNodeDetail(id,{tab:'stats',port,evidence});
 }
 
-function Filter({label, options, value, change}:{
-  label:string; options:Array<string|number>;value:string;change:(v:string)=>void;
+function Filter({label, options, value, change, phase = false}:{
+  label:string; options:Array<string|number>;phase?:boolean;value:string;change:(v:string)=>void;
 }) {
+  const describe = useRunOption();
   return <label>{label} <select aria-label={label} value={value} onChange={(e)=>change(e.target.value)}>
     <option value="">全部</option>
-    {[...new Set(options)].map((n)=><option key={n} value={n}>{n}</option>)}
+    {[...new Set(options)].map((n)=><option key={n} value={n}>{phase ? describe(String(n)) : n}</option>)}
   </select></label>;
 }
 
@@ -277,7 +279,7 @@ export function TraceExplorer({canvas,run,stale,close,display,onHistory,onExplor
           // initial checkpoint. Keep strict identity requirements for overlays.
           onHistory?.(record.history,record.data,!identityWarnings(canvas,record.data).length);
         }
-      } catch (e) {warn(String(e));}
+      } catch (e) {warn('无法读取追踪报告。' + runProblem(e));}
     }}/></label>;
   const diff=compare?.value;
   const change=compare?.structure;
@@ -321,7 +323,7 @@ export function TraceExplorer({canvas,run,stale,close,display,onHistory,onExplor
       </>:compare.compared>0&&<p>可对齐的已采集值未发现差异。无法据此判定全部张量相等。</p>}
     </article>}
     <div className={ui.filters} onChange={()=>page(0)}>
-      <Filter label="阶段" options={data.trace.map((r)=>r.phase)} value={phase} change={setPhase}/>
+      <Filter phase label="阶段" options={data.trace.map((r)=>r.phase)} value={phase} change={setPhase}/>
       <Filter label="参数版本" options={data.trace.map((r)=>r.version)} value={version} change={setVersion}/>
       <Filter label="环境号" options={environments} value={env} change={setEnv}/>
       <Filter label="时间索引" options={times} value={time} change={s=>{setTime(s);if(s&&!hasWindows)setSlot('');}}/>

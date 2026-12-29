@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n';
+import { isLocaleLoaded, loadLocale, useI18n } from '../i18n';
 import { useNodeDefStore } from '../store/nodeDefStore';
 import {
   useTabStore,
@@ -180,8 +180,8 @@ export async function importWorkspaceFile(
   workspace: ParsedWorkspace,
 ): Promise<WorkspaceImportResult> {
   // Step 3. Hydration writes `{tabs, activeTabId}` wholesale, so an import
-  // that landed before it settled would be overwritten. Nothing below awaits
-  // again, so nothing can interleave with the steps that follow.
+  // that landed before it settled would be overwritten. All tab changes
+  // finish synchronously before a language pack can delay the toast.
   await whenTabsHydrated();
 
   // Step 4. "Lone empty tab": exactly one tab, and one an Import would fill
@@ -231,7 +231,12 @@ export async function importWorkspaceFile(
     try {
       const { locale, ...ui } = workspace.preferences;
       useUIStore.getState().applyPreferences(ui);
-      if (locale !== undefined) useI18n.getState().setLocale(locale);
+      if (locale !== undefined) {
+        useI18n.getState().setLocale(locale);
+        // Join the same pending request as setLocale. It handles a second
+        // choice made during the download, so never set the locale again.
+        if (!isLocaleLoaded(locale)) await loadLocale(locale);
+      }
     } catch {
       // No toast: the import itself succeeded, and `report` says so below.
     }

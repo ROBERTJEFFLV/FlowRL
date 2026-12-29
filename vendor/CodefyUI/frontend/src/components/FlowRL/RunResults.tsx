@@ -1,3 +1,6 @@
+import { environmentCatalog } from '../../utils/environmentCatalog';
+import { EnvironmentData } from './EnvironmentData';
+import { runProblem, useReportField, useRunOption } from './runText';
 import { SignalScope } from './SignalScope';
 import { instance, paintGradients } from './GradientMap';
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +41,7 @@ interface UpdateStep extends RecordValue {
   real_steps:number;
 }
 interface Run {
+  environment?: unknown;
   mode: string;
   checkpoint: string;
   run_dir: string;
@@ -88,12 +92,13 @@ function show(v: unknown): string {
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 
-function Grid({ entries }: { entries: RecordValue }) {
+function Grid({ entries, fromReport = false }: { entries: RecordValue; fromReport?: boolean }) {
+  const field = useReportField();
   return (
     <dl className={ui.grid}>
       {Object.entries(entries).map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
+          <dt>{fromReport ? field(k) : k}</dt>
           <dd>{show(v)}</dd>
         </div>
       ))}
@@ -293,7 +298,7 @@ function StepDetails({step,display,stale,close}:{step:UpdateStep}&LocationProps)
 function RewardTrial({ terms, apply }: { terms: Record<string, Stats>; apply?: (values: Stats) => void }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const rows = Object.entries(terms).map(([name, term]) => {
-    const weight = edits[name] ?? String(term.weight ?? '');
+    const weight = typeof edits[name] === 'string' ? edits[name] : String(term.weight ?? '');
     // WeightedReward multiplies and accumulates in float32 on this transition.
     const value = weight !== '' && Number.isFinite(term.raw)
       ? Math.fround(term.raw * Math.fround(Number(weight)))
@@ -301,15 +306,24 @@ function RewardTrial({ terms, apply }: { terms: Record<string, Stats>; apply?: (
     return { name, term, weight, value };
   });
   const total = rows.reduce((sum, row) => Math.fround(sum + row.value), 0);
-  const names: Record<string,string> = { base:'base_weight', terminated:'end_weight', formula:'custom_weight' };
-  const changes = Object.fromEntries(Object.entries(edits).map(([name, weight]) =>
-    [names[name] ?? 'feature_weight', Number(weight)]));
+  // Named reward terms may live on a separate signal node. Never write their
+  // weights to the observation feature or apply just part of a mixed trial.
+  const changes: Stats = {};
+  let hasDeclaredEdit = false;
+  for (const [name, weight] of Object.entries(edits)) {
+    const field = name === 'base' ? 'base_weight'
+      : name === 'terminated' ? 'end_weight'
+        : name === 'formula' ? 'custom_weight'
+          : /^(next|delta|abs_delta|square_error)\[\d+\]$/.test(name) ? 'feature_weight' : null;
+    if (field) changes[field] = Number(weight);
+    else hasDeclaredEdit = true;
+  }
   return (
     <>
       <div className={ui.table}>
         <table>
           <thead>
-            <tr><th>奖励项</th><th>原始输入</th><th>原权重</th><th>原加权值</th><th>试算权重</th><th>试算加权值</th></tr>
+            <tr><th>奖励项</th><th>变换后数值</th><th>原权重</th><th>原加权值</th><th>试算权重</th><th>试算加权值</th></tr>
           </thead>
           <tbody>
             {rows.map(({ name, term, weight, value }) => (
@@ -329,8 +343,9 @@ function RewardTrial({ terms, apply }: { terms: Record<string, Stats>; apply?: (
       <div className={styles.bar}>
         <strong>试算奖励 <output aria-label="试算奖励">{Number.isFinite(total) ? show(total) : '不可计算'}</output></strong>
         <button type="button" onClick={() => setEdits({})}>恢复原权重</button>
-        {apply && <button type="button" disabled={!Number.isFinite(total) || !Object.keys(edits).length}
+        {apply && <button type="button" disabled={hasDeclaredEdit || !Number.isFinite(total) || !Object.keys(edits).length}
           onClick={() => apply(changes)}>应用到奖励节点</button>}
+        {hasDeclaredEdit && <small>附加项仅供试算。请在 reward_terms 或 signal 来源修改，恢复原权重后可单独应用其他项。</small>}
         <small>仅对当前样本试算，尚未应用。不发送动作。{apply ? '应用后可用 Ctrl+Z 撤销。' : '需在原图直连 FlowRLReward 才可应用。'}</small>
       </div>
       <p>{rows.map(({ term, weight }) => '(' + show(term.raw) + ') × (' + (weight || '缺失') + ')').join(' + ')}</p>
@@ -418,6 +433,7 @@ export function ProbeDialog({id,run,close,source}:{id:string;run:string;close:()
 
 function Panel({ id, run, close, probe }: { id: string; run: string; close: () => void; probe?:string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const describe = useRunOption();
   const tab = useTabStore((s) => s.tabs.find((t) => t.id === s.activeTabId))!;
   const serialize = useTabStore((s) => s.getSerializedGraph);
   const stale = !tab.flowrlSubmitted || tab.flowrlSubmitted !== runVersion(serialize());
@@ -480,7 +496,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
         }
       })
       .catch((e) => {
-        if (!stop) warn('结果尚未生成或已经过期。请检查执行日志后重新运行。 ' + String(e));
+        if (!stop) warn('无法读取运行结果，请检查执行日志。\n' + runProblem(e));
       });
     return () => {
       stop = true;
@@ -495,6 +511,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
     report?.canvas && (report.mode==='preview'||report.mode==='eval' ? report.mode : report.canvas.intent);
   const noBackward=intent==='compare'||intent==='forward';
   const terms = data?.sample.terms as Record<string, Stats> | undefined;
+  const environment = environmentCatalog(report?.environment);
   const scores = report?.evaluation;
   const labels = report?.physics?.actions;
   const reuse = (mode: string) => {
@@ -524,10 +541,10 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
           <small>
             {report
               ? [
-                  transferPreview ? intent : report.mode,
-                  report.engine || (report.canvas ? 'explicit' : 'legacy'),
+                  transferPreview ? intent : describe(report.mode),
+                  describe(report.engine || (report.canvas ? 'explicit' : 'legacy')),
                   report.distribution,
-                  report.hardware.device,
+                  report.hardware?.device,
                   typeof report.trainable==='number' && report.trainable + ' 个可训练参数',
                   report.run_dir.split('/').pop(),
                 ].filter(Boolean).join(' · ')
@@ -536,7 +553,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
         </div>
         <button onClick={close}>关闭结果</button>
       </header>
-      {(failure || issue) && <p className={ui.note} role="alert">{failure || issue}</p>}
+      {(failure || issue) && <p className={ui.note} role="alert">{failure ? runProblem(failure) : issue}</p>}
       {!failure && !issue && !data && <p role="status">正在读取运行报告…</p>}
       {broken && !stale && <button onClick={()=>revealPort(broken.split('.')[0],broken.split('.')[1]||'',close)}>定位报错节点 {display(broken)}</button>}
       {stale && <p className={ui.note} role="note">画布版本与运行快照不同或无法核实。仅显示历史记录，已禁用定位和奖励应用。请撤销改动或重新执行。</p>}
@@ -544,7 +561,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
         <>
           {intent&&<div className={ui.overview}>
             <strong>{intents[intent]}</strong>
-            <span>诊断 {report.canvas?.audit??'未知'}</span>
+            <span>诊断 {describe(report.canvas?.audit??'未知')}</span>
             <span>参数版本 {report.canvas?.version}</span>
             {report.canvas?.partial&&<span>摘要有省略，请在追踪页载入完整报告</span>}
           </div>}
@@ -556,6 +573,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
               ...(seq ? ['GRU 序列'] : []),
               ...(!transferPreview ? ['样本与奖励'] : []),
               ...(report.transitions?.length ? ['动作与时序'] : []),
+              ...(environment ? ['环境数据'] : []),
               '设备与输入',
             ].map((n) => (
               <button key={n} onClick={() => {select(n); if(n==='追踪与对比')visitTrace(true);}} aria-pressed={page === n}>
@@ -563,6 +581,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
               </button>
             ))}
           </nav>
+          {page === '环境数据' && environment && <EnvironmentData catalog={environment} />}
           {page === '运行配置' && <>
             {report.restore && <><h3>本次恢复范围</h3><Grid entries={report.restore} /></>}
             <h3>画布当前配置 · 下次执行生效</h3>
@@ -580,7 +599,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
             <>
               {report.canvas.partial && <p>此处只展示部分记录。完整数据请查看结果目录的 execution.json。</p>}
               <h3>计算计划 · 只读，重新执行时采用最新连线</h3>
-              <Grid entries={{环境步数:report.canvas.environment_steps, 参数版本:report.canvas.version, 引擎:report.engine, 诊断级别:report.canvas.audit}} />
+              <Grid entries={{环境步数:report.canvas.environment_steps, 参数版本:report.canvas.version, 引擎:describe(report.engine ?? 'explicit'), 诊断级别:describe(report.canvas.audit ?? '未知')}} />
               {report.canvas.actor_goal!=null&&<Grid entries={{'Actor 使用目标':report.canvas.actor_goal,'Critic 使用目标':report.canvas.critic_goal??'未记录'}}/>}
               <Rows cols={{op:'节点', id:'实例', inputs:'输入端口与来源', params:'参数'}} rows={report.canvas.plan} />
               <h3>实际执行 · 已记录输出</h3>
@@ -747,7 +766,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
                     }
                   : undefined} />
               )}
-              <Grid
+              <Grid fromReport
                 entries={Object.fromEntries(Object.entries(data.sample).filter(([k]) => k !== 'terms'))}
               />
               {report.physics?.signals != null && (
@@ -763,7 +782,7 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
               {Object.keys(report.evaluation || {}).length > 0 && !Array.isArray(scores?.action_counts) && (
                 <>
                   <h3>确定性评估</h3>
-                  <Grid
+                  <Grid fromReport
                     entries={Object.fromEntries(
                       Object.entries(report.evaluation).filter(([k]) => k !== 'sample'),
                     )}
@@ -824,10 +843,10 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
           )}
           {page === '设备与输入' && (
             <>
-              <Grid entries={{ ...report.hardware, 峰值显存MiB: report.process_peak_cuda_mib }} />
+              <Grid fromReport entries={{ ...report.hardware, '进程峰值显存（MiB）': report.process_peak_cuda_mib }} />
               <h3>输入</h3>
               <div className={ui.input}>
-                {report.bindings.image && (
+                {report.bindings?.image && (
                   <figure>
                     {frame?.kind === 'image' ? (
                       <img src={'data:image/png;base64,' + frame.image.data} alt="模型输入首帧" />
@@ -837,10 +856,10 @@ function Panel({ id, run, close, probe }: { id: string; run: string; close: () =
                     <figcaption>首次决策前 · 环境 0</figcaption>
                   </figure>
                 )}
-                <Grid entries={report.bindings.image || report.bindings.observation} />
+                <Grid fromReport entries={report.bindings?.image || report.bindings?.observation || {}} />
               </div>
               <h3>环境</h3>
-              <Grid entries={report.physics || {}} />
+              <Grid fromReport entries={report.physics || {}} />
             </>
           )}
           <footer>

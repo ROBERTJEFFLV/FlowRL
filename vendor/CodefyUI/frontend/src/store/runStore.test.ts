@@ -1204,3 +1204,29 @@ describe('runStore — a selection the world moved past', () => {
     expect(api.listRuns).toHaveBeenCalledTimes(1);
   });
 });
+
+it('keeps only bounded environment metadata for each runner without polluting the log', () => {
+  const frame = (cursor: number, node: string, name: string, schema = 1) => ({
+    cursor, type: 'node_status' as const, ts: 't',
+    payload: {
+      status: 'progress', node_id: node, outputs: [{ output_kind: 'progress', progress: {
+        event: 'flowrl_environment', environment: { schema, variables: [{
+          name, available: false, reward_allowed: true, values: 'EXTRA',
+          preview: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+        }] },
+      } }],
+    },
+  });
+  const first = reduceRunEvents(emptyDetail(), eventsPage({ cursor: 1, events: [frame(1, 'a', 'old')] }));
+  const next = reduceRunEvents(first, eventsPage({ cursor: 4, events: [
+    frame(2, 'a', 'new'), frame(3, 'b', 'distance'), frame(4, 'b', 'invalid', 0),
+  ] }));
+  expect(first.environments?.[0].catalog.variables[0].name).toBe('old');
+  expect(next.environments?.map(x => x.catalog.variables[0].name)).toEqual(['new', 'distance']);
+  expect(next.environments?.[0].catalog.variables[0]).toMatchObject({
+    reward: false, unit: '未知', preview: ['0', '1', '2', '3', '4', '5', '6', '7'],
+  });
+  expect(JSON.stringify(next)).not.toContain('EXTRA');
+  expect(next.log).toHaveLength(0);
+  expect(emptyDetail().environments).toBeUndefined();
+});

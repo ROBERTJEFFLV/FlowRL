@@ -12,6 +12,7 @@ import type { NodeData, NodeDefinition, ParamDefinition, SegmentGroup } from '..
 import {
   buildFlowNode, buildNoteNode, DEFAULT_NOTE_COLOR, generateId, isValidConnection,
 } from '../utils';
+import { isModuleOverride } from '../components/FlowRL/architecture';
 import { autoLayout } from '../utils/autoLayout';
 import { computeSegmentNodes } from '../utils/segmentPath';
 import { occupantsOf } from '../utils/occupiedInput';
@@ -24,6 +25,9 @@ export type GraphOp =
   | { op: 'connect'; source: string; source_handle: string;
       target: string; target_handle: string }
   | { op: 'set_params'; node_id: string; params: Record<string, unknown> }
+  /** FlowRL display grouping. node_id also accepts an earlier add_node ref.
+   * Use a built-in role or user:<name>. auto removes the override. */
+  | { op: 'set_module'; node_id: string; module: string }
   | { op: 'remove_node'; node_id: string }
   | { op: 'remove_edge'; source: string; target: string;
       source_handle?: string; target_handle?: string }
@@ -272,13 +276,19 @@ export function applyGraphOps(
   // tab's stored record for nothing.
   let segmentGroups = current.segmentGroups;
   const results: OpResult[] = [];
-  const refs: Record<string, string> = {};
+  const refs: Record<string, string> = Object.create(null);
   const dirty = new Set<string>();
   let mutated = false;
   let staggered = 0;
 
   const defByName = new Map(definitions.map((d) => [d.node_name, d]));
+  // Unregistered types can have a placeholder definition after import.
+  // It is enough for display, never a schema for a param or port operation.
+  const hasSchema = (node: Node<NodeData>) => Boolean(node.data.definition &&
+    (defByName.has(node.data.type) || node.data.type === 'Start' ||
+     node.type === 'subgraphNode' || node.data.isPreset));
   const resolveId = (idOrRef: string): string | null => {
+    if (typeof idOrRef !== 'string') return null;
     const viaRef = refs[idOrRef];
     if (viaRef && nodes.some((n) => n.id === viaRef)) return viaRef;
     return nodes.some((n) => n.id === idOrRef) ? idOrRef : null;
@@ -337,6 +347,9 @@ export function applyGraphOps(
           return fail(`connect: only a trigger (source_handle 'trigger') can connect to '__trigger'`);
         }
 
+        if (!hasSchema(sourceNode) || !hasSchema(targetNode)) {
+          return fail('connect: cannot inspect ports of an unregistered node');
+        }
         if (!isTrigger) {
           // The ports this node instance has NOW -- its params expanded the
           // way the canvas draws them (PythonScript `output_ports`, Split
@@ -413,6 +426,7 @@ export function applyGraphOps(
         const id = resolveId(op.node_id);
         if (!id) return fail(`set_params: unknown node '${op.node_id}'`);
         const node = nodes.find((n) => n.id === id)!;
+        if (!hasSchema(node)) return fail('set_params: unregistered node');
         const def = node.data.definition;
         if (def) {
           const err = validateParams(def, op.params);
@@ -697,6 +711,26 @@ export function applyGraphOps(
             : n,
         );
         mutated = true;
+        results.push({ index, ok: true, node_id: id });
+        return;
+      }
+
+      case 'set_module': {
+        const id = resolveId(op.node_id);
+        if (!id) return fail('set_module: unknown node or ref');
+        if (op.module !== 'auto' && !isModuleOverride(op.module)) {
+          return fail('set_module: expected a module role, user:<name> or auto');
+        }
+        const target = nodes.find(n => n.id === id)!;
+        const next = op.module === 'auto' ? undefined : op.module;
+        if (target.data.flowrlModule !== next) {
+          const data = { ...target.data };
+          if (next === undefined) delete data.flowrlModule;
+          else data.flowrlModule = next;
+          nodes = nodes.map(n => n === target ? { ...n, data } : n);
+          // Display metadata affects the document and undo, not execution.
+          mutated = true;
+        }
         results.push({ index, ok: true, node_id: id });
         return;
       }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Node } from '@xyflow/react';
 import type { NodeData, NodeDefinition, ParamDefinition, PortDefinition } from '../../types';
 import { fetchNodeDefinition } from '../../api/rest';
+import { useParameterLabels } from '../../i18n/useParameterLabels';
 import { useI18n } from '../../i18n';
 import { MathText } from '../shared/MathText';
 import { getPortColor } from '../../utils';
@@ -36,8 +37,15 @@ function PortRows({
   );
 }
 
-function ParamRow({ param, nodeName }: { param: ParamDefinition; nodeName: string }) {
+function ParamRow({ param, nodeName, labels }: {
+  param: ParamDefinition;
+  nodeName: string;
+  labels: ReturnType<typeof useParameterLabels>;
+}) {
   const { t, tn } = useI18n();
+  const original = tn(nodeName, `param.${param.name}`, param.description);
+  const description = labels?.parameterHelp(nodeName, param.name, original) ?? original;
+  const choices = param.options.map(option => labels?.optionLabel(nodeName, param.name, option) ?? option);
   const meta: string[] = [`${t('nodeDetail.docs.default')}: ${String(param.default)}`];
   if (param.min_value !== null || param.max_value !== null) {
     meta.push(
@@ -46,17 +54,17 @@ function ParamRow({ param, nodeName }: { param: ParamDefinition; nodeName: strin
     );
   }
   if (param.options.length > 0) {
-    meta.push(`${t('nodeDetail.docs.options')}: ${param.options.join(', ')}`);
+    meta.push(`${t('nodeDetail.docs.options')}: ${choices.join(', ')}`);
   }
   return (
     <div className={styles.docsParamRow}>
       <div className={styles.docsParamHead}>
-        <span className={styles.docsParamName}>{param.name}</span>
+        <span className={styles.docsParamName}>{labels?.parameterLabel(nodeName, param.name) ?? param.name}</span>
         <span className={styles.docsParamType}>{param.param_type}</span>
       </div>
-      {param.description && (
+      {description && (
         <div className={styles.docsParamDesc}>
-          {tn(nodeName, `param.${param.name}`, param.description)}
+          {description}
         </div>
       )}
       <div className={styles.docsParamMeta}>{meta.join('  ·  ')}</div>
@@ -78,6 +86,7 @@ export function DocsTab({ node }: { node: Node<NodeData> }) {
   const { t, tn } = useI18n();
   const local = node.data.definition;
   const nodeName = local?.node_name ?? node.data.type;
+  const labels = useParameterLabels(nodeName);
   const [remote, setRemote] = useState<NodeDefinition | null>(null);
 
   useEffect(() => {
@@ -131,7 +140,7 @@ export function DocsTab({ node }: { node: Node<NodeData> }) {
         {params.length === 0 ? (
           <div className={styles.docsEmpty}>{t('nodeDetail.docs.noParams')}</div>
         ) : (
-          params.map((p) => <ParamRow key={p.name} param={p} nodeName={nodeName} />)
+          params.map((p) => <ParamRow labels={labels} key={p.name} param={p} nodeName={nodeName} />)
         )}
       </section>
 

@@ -4,7 +4,31 @@ import json
 import re
 from collections import Counter
 
+from flowrl.reward_terms import parse_terms, validate_terms
 from tools import graph_patch
+
+# Keep these roles and UTF-16 limits in sync with architecture.ts. The
+# "auto" operation removes a field; it is never a stored override.
+MODULE_ROLES = (
+    "input", "frontend", "fusion", "actor", "critic", "sampling",
+    "rollout", "loss", "update", "run", "other",
+)
+_JS_SPACE = " \t\n\r\v\f\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+
+def is_module_override(value):
+    if not isinstance(value, str):
+        return False
+    if value in MODULE_ROLES:
+        return True
+    name = value[5:]
+    return (
+        value.startswith("user:")
+        and 0 < len(name.encode("utf-16-le", "surrogatepass")) <= 96
+        and name == name.strip(_JS_SPACE)
+        and not re.search(r"[\x00-\x1f\x7f]", name)
+    )
+
 
 # MCP edit limits, not estimates of a safe training budget. Numeric JSON
 # literals such as 1 for a float field are common in UI exports.
@@ -22,6 +46,10 @@ _LOOP = dict(horizon=_COUNT, bptt=_ZERO)
 _LINEAR = dict(in_features=_WIDTH, out_features=_WIDTH)
 _RULES = {
     "FlowRLEnv": dict(num_envs=_COUNT),
+    "FlowRLEnvData": dict(capture_env_data=_FLAG, weight=(float, -1e6, 1e6), scale=_NORM,
+                           offset=(float, -1e6, 1e6), index=(int, -1, 4096)),
+    "FlowRLReward": dict(index=(int, 0, 4096), **dict.fromkeys(
+        ("base_weight", "feature_weight", "end_weight", "custom_weight"), (float, -1e6, 1e6))),
     "FlowRLPPO": dict(
         steps=_COUNT,
         updates=_COUNT,
@@ -77,6 +105,16 @@ _CHOICES = {
     "RLLayer": {"kind": ("actor", "critic", "dense", "linear", "cnn")},
     "RLOptimize": {"optimizer": ("Adam", "AdamW", "SGD", "RMSprop")},
     "FlowRLPPO": {"model": ("gru", "mlp")},
+}
+
+
+# Known first-party graph exports can expose their port names. An opaque
+# plugin or script contributes only its ID to the wiring summary.
+_PORT_TYPES = _RULES.keys() | _CHOICES.keys() | {
+    "Start", "FlowRLAuxLoss", "FlowRLReward", "FlowRLTarget", "FlowRLTracking",
+    "RLInput", "RLJoin", "RLCall", "RLAction", "RLDetach", "RLCrop", "RLReplay",
+    "RLLoopFields", "RLGRUFields", "RLLSTMFields", "RLPendulum", "RLParameters",
+    "RLProbability", "RLMath", "RLContract", "RLTarget", "RLState", "SequentialModel", "Linear",
 }
 
 
@@ -178,6 +216,10 @@ def _flags(doc):
     for graph in [doc, *doc.get("subgraphs", [])]:
         for n in graph["nodes"]:
             kind, p = n["type"], _params(n)
+            if kind in ("ILRecipe", "InstinctRun"):
+                flags.add("external_recipe")
+                if kind == "InstinctRun" and p.get("mode", "plan") != "plan":
+                    flags.add("external_execution")
             if kind in ("PythonScript", "RLFunction"):
                 flags.add("custom_code")
             if kind == "FlowRLEnv" and p.get("backend") in ("window", "isaac"):
@@ -196,12 +238,26 @@ def inspect_graph(doc: dict, node: str | None = None, offset: int = 0, limit: in
     check_document(doc)
     if offset < 0 or not 1 <= limit <= 50:
         raise ValueError("Use offset >= 0 and limit between 1 and 50.")
+    visible_ports = {n["id"] for n in doc["nodes"] if n["type"] in _PORT_TYPES}
+    overrides = {n["id"]: n.get("data", {}).get("flowrlModule") for n in doc["nodes"]}
+    signals = _signal_targets(doc)
     rows = []
     for key, kind, params, rules in _targets(doc):
         if node is not None and key != node:
             continue
         editable = {k: params[k] for k, r in rules.items() if _valid(params.get(k), r)}
         row = dict(id=key, type=kind, editable=editable)
+        if kind == "FlowRLReward":
+            try:
+                row["reward_terms"] = parse_terms(params.get("reward_terms", "[]"))
+                row["reward_terms_editable"] = isinstance(params.get("reward_terms"), str)
+            except ValueError:
+                row["reward_terms_invalid"] = True
+            if key in signals:
+                row["signal_connected"] = True
+        override = overrides.get(key)
+        if is_module_override(override):
+            row["module_override"] = override
         for field, choices in _CHOICES.get(kind, {}).items():
             if params.get(field) in choices:
                 row[field] = params[field]
@@ -209,7 +265,10 @@ def inspect_graph(doc: dict, node: str | None = None, offset: int = 0, limit: in
     if node is not None and not rows:
         raise ValueError("Unknown node. Inspect the graph without a node filter.")
     links = [
-        [e["source"], e.get("sourceHandle"), e["target"], e.get("targetHandle")]
+        [
+            e["source"], e.get("sourceHandle") if e["source"] in visible_ports else None,
+            e["target"], e.get("targetHandle") if e["target"] in visible_ports else None,
+        ]
         for e in doc["edges"]
         if node is None or node in (e["source"], e["target"])
     ]
@@ -223,6 +282,39 @@ def inspect_graph(doc: dict, node: str | None = None, offset: int = 0, limit: in
         offset=offset,
         next_offset=end if end < max(len(rows), len(links)) else None,
     )
+
+
+def _signal_targets(doc):
+    return {e["target"] for e in doc["edges"] if e.get("targetHandle") == "signal"}
+
+
+def reward_input(doc, node_id):
+    """Only an exported, top-level native reward text field can be patched."""
+    for node in doc["nodes"]:
+        if node["id"] == node_id and node["type"] == "FlowRLReward":
+            value = _params(node).get("reward_terms")
+            if not isinstance(value, str):
+                raise ValueError("请先在原生编辑器设置 reward_terms 文本（空数组用 []）并重新导出。")
+            return parse_terms(value)
+    raise ValueError("请选择顶层 FlowRLReward 节点。")
+
+
+def preview_reward(raw, node_id, terms):
+    """Patch only the approved declarative array, preserving all surrounding bytes."""
+    doc = graph_patch.decoder.decode(raw.decode("utf-8"))
+    check_document(doc)
+    old = reward_input(doc, node_id)
+    new = validate_terms(terms)
+    if new and node_id in _signal_targets(doc):
+        raise ValueError("reward_terms 不能与 signal 同时使用，请先在原生编辑器断开 signal。")
+    if old == new:
+        return raw, []
+    encoded = json.dumps(new, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    if len(encoded) > 65536:
+        raise ValueError("奖励 JSON 超出 65536 字符。")
+    triple = (node_id, "reward_terms", json.dumps(encoded, ensure_ascii=False))
+    body = graph_patch.propose(raw, [triple], emit=None)
+    return body, [{"node": node_id, "key": "reward_terms", "old": old, "new": new}]
 
 
 def preview(raw: bytes, edits: list[dict]) -> tuple[bytes, list[dict]]:

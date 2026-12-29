@@ -4,6 +4,7 @@ import {
   SUBGRAPH_TYPE_PREFIX,
   instanceDefinition,
   normalizeSubgraphs,
+  moduleField,
 } from './subgraph';
 import { generateId } from './ids';
 import { SWITCH_TYPE, switchInputs } from './switchNode';
@@ -440,6 +441,7 @@ export function resolveSerializedNodes(
     const nodeType: string = raw.type ?? '';
     const position = raw.position ?? { x: 0, y: 0 };
     const params = raw.data?.params ?? {};
+    const group = moduleField(raw.data?.flowrlModule);
 
     // Note node
     if (nodeType === 'note') {
@@ -448,6 +450,7 @@ export function resolveSerializedNodes(
         type: 'noteNode' as const,
         position,
         data: {
+          ...group,
           label: 'Note',
           type: 'note',
           params: {},
@@ -473,6 +476,7 @@ export function resolveSerializedNodes(
         type: 'subgraphNode',
         position,
         data: {
+          ...group,
           label: typeof raw.data?.label === 'string' && raw.data.label
             ? raw.data.label : definition?.name || subgraphId,
           type: nodeType,
@@ -506,6 +510,7 @@ export function resolveSerializedNodes(
         type: 'presetNode',
         position,
         data: {
+          ...group,
           label: presetName,
           type: nodeType,
           params,
@@ -525,6 +530,7 @@ export function resolveSerializedNodes(
         type: 'start',
         position,
         data: {
+          ...group,
           // Same fallback the regular branch uses (`:505`). Start has its own
           // branch, and hardcoding the name here was the one node class where
           // a saved rename did not survive a reload -- the serializer wrote
@@ -546,6 +552,7 @@ export function resolveSerializedNodes(
       type: resolveNodeComponentType(nodeType),
       position,
       data: {
+        ...group,
         label: raw.data?.label ?? nodeType,
         type: nodeType,
         params,

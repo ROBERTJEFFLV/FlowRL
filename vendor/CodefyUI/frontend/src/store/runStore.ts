@@ -1,3 +1,4 @@
+import { environmentCatalog, type EnvironmentCatalog } from '../utils/environmentCatalog';
 import { create } from 'zustand';
 import {
   ACTIVE_RUN_STATUSES,
@@ -143,6 +144,7 @@ export function splitSeriesKey(key: string): { name: string; nodeId: string | nu
 }
 
 export interface RunDetail {
+  environments?: { nodeId: string; catalog: EnvironmentCatalog }[];
   runId: string;
   status: RunStatus;
   /**
@@ -256,6 +258,7 @@ function toast(message: string, type: 'info' | 'error' | 'success' | 'warning') 
 export function reduceRunEvents(detail: RunDetail, page: RunEventsPage): RunDetail {
   let series = detail.series;
   let artifacts = detail.artifacts;
+  let environments = detail.environments;
   const lines: RunLogLine[] = [];
   let touchedSeries = false;
 
@@ -321,7 +324,20 @@ export function reduceRunEvents(detail: RunDetail, page: RunEventsPage): RunDeta
         line(event.cursor, event.ts, 'started', 'info');
         break;
       case 'node_status': {
-        if (payload.status === 'progress') break;
+        if (payload.status === 'progress') {
+          // Environment catalogs are not log text or metric points. Retain one per runner.
+          if (typeof payload.node_id === 'string' && Array.isArray(payload.outputs)) {
+            for (const entry of payload.outputs) {
+              if (entry?.output_kind !== 'progress' || entry.progress?.event !== 'flowrl_environment') continue;
+              const catalog = environmentCatalog(entry.progress.environment);
+              if (!catalog) continue;
+              const nodeId = typeof payload.inner_node_id === 'string'
+                ? payload.node_id + ' / ' + payload.inner_node_id : payload.node_id;
+              environments = [...(environments ?? []).filter(x => x.nodeId !== nodeId), { nodeId, catalog }];
+            }
+          }
+          break;
+        }
         // A `running` frame that carries outputs is a line a node inside a
         // preset card or a block wrote, relayed on the box (#601). This log
         // shows no text, so it would only repeat the box's running line.
@@ -370,6 +386,7 @@ export function reduceRunEvents(detail: RunDetail, page: RunEventsPage): RunDeta
 
   return {
     ...detail,
+    ...(environments && { environments }),
     status: page.status,
     series,
     artifacts,

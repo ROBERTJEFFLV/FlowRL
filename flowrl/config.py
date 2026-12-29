@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -56,15 +56,21 @@ class Config:
     window: str = ""
     shared_visual: bool = False
     inspect_updates: bool = False
+    capture_env_data: bool = False
     ale_frameskip: int = 4
     ale_sticky: float = 0.25
     workers: str = "serial"
+    reward_terms: list[dict] = field(default_factory=list)
+    reward_context: bool = False
 
     @property
     def arcade(self):
         return self.backend == "gym" and self.env_id.startswith("ALE/")
 
     def validate(self, *, offline=False):
+        from .reward_terms import validate_terms
+
+        validate_terms(self.reward_terms)
         for k, default in vars(Config()).items():
             val = getattr(self, k)
             if isinstance(default, float):

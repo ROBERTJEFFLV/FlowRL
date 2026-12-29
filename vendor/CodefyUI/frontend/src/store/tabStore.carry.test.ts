@@ -66,7 +66,7 @@ describe('carrying the flat tabs into the first project (R2)', () => {
     expect(first.store.useTabStore.getState().tabs.map((t) => t.name))
       .toEqual(['Unsaved work', 'Empty']);
     const toasts = first.toast.useToastStore.getState().toasts.map((t) => t.message);
-    expect(toasts.some((m) => m.includes('1 tab'))).toBe(true);
+    expect(toasts.some((m) => m.includes('1 个标签页'))).toBe(true);
 
     // Written to the project's scope, and still in the flat one.
     const project = await first.persistence.readSnapshot('codefyui-tabs::/projects/workspace');

@@ -57,7 +57,11 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             )
         async with connect(self.root) as self.client:
             tools = (await self.client.list_tools()).tools
-            self.assertEqual(len(tools), 13)
+            self.assertEqual(len(tools), 19)
+            extra = {"list_eval_templates", "preview_eval_layout", "list_environment_snapshots",
+                     "list_environment_variables", "read_environment_variable", "preview_reward_edit"}
+            self.assertTrue(extra.issubset({t.name for t in tools}))
+            self.assertEqual(len({t.name for t in tools} - extra), 13)
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             self.assertEqual((await self.call("list_assets"))["items"], ["P0.json"])
             self.assertEqual((await self.call("inspect_graph", graph=self.graph))["node_count"], 11)
@@ -70,6 +74,46 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertTrue((await self.client.call_tool("list_assets", {"limit": 1000})).isError)
 
+    async def test_opt_in_canvas_is_read_only_and_has_no_arguments(self):
+        async with connect(self.root, "--canvas-port", "18426") as self.client:
+            tools = {t.name: t for t in (await self.client.list_tools()).tools}
+            self.assertEqual(len(tools), 21)
+            self.assertTrue(all(t.annotations.readOnlyHint for t in tools.values()))
+            live = tools["inspect_current_canvas"]
+            self.assertEqual(live.inputSchema["properties"], {})
+            catalog=await self.call("discover_nodes",query="RLSum")
+            self.assertTrue(catalog["canvas_enabled"])
+            self.assertFalse(catalog["canvas_send_enabled"])
+            self.assertEqual(catalog["nodes"][0]["type"], "RLSum")
+            self.assertLess(catalog["canvas_nodes"][0]["constraints"]["a"]["minimum"], 0)
+
+    async def test_module_operations_stay_offline_and_use_the_same_refs(self):
+        from test_mcp_designer import blank
+
+        async with connect(self.root) as self.client:
+            base = await self.call("inspect_graph", graph=self.graph)
+            key = next(n["id"] for n in base["nodes"] if n["type"] == "RLSum")
+            ops = [{"op": "set_module", "node_id": key, "module": "user:损失诊断"}]
+            proposal = await self.call(
+                "propose_graph", operations=ops, graph=self.graph, revision=base["revision"]
+            )
+            updated = next(n for n in proposal["nodes"] if n["id"] == key)
+            self.assertEqual(updated["module_override"], "user:损失诊断")
+            self.assertEqual(self.path.read_bytes(), self.raw)
+            self.assertFalse(proposal["written"])
+            self.assertEqual(await self.call("inspect_graph", graph=self.graph), base)
+            ops = blank() + [
+                {"op": "set_module", "node_id": "shared", "module": "frontend"},
+                {"op": "set_module", "node_id": "shared", "module": "auto"},
+                {"op": "set_module", "node_id": "actor", "module": "user:控制器"},
+            ]
+            result = await self.call("propose_graph", operations=ops)
+            self.assertEqual(result["link_count"], 14)
+            self.assertEqual(
+                [n.get("module_override") for n in result["nodes"] if n.get("module_override")],
+                ["user:控制器"],
+            )
+
     async def test_research_permissions_and_proposal(self):
         # Opting in registers the client without opening an HTTP connection.
         with patch.dict(
@@ -79,7 +123,7 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
         ):
             async with connect(self.root, "--allow-studies") as self.client:
                 tools = {t.name: t for t in (await self.client.list_tools()).tools}
-                self.assertEqual(len(tools), 18)
+                self.assertEqual(len(tools), 24)
                 self.assertNotIn("promote_candidate", tools)
                 self.assertNotIn("apply_patch", tools)
                 for name in ("create_study", "manage_study", "evaluate_candidate"):
@@ -95,14 +139,22 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
                 self.root, "--allow-studies", "--allow-smoke", "--allow-write"
             ) as self.client:
                 tools = {t.name: t for t in (await self.client.list_tools()).tools}
-                self.assertEqual(len(tools), 22)
+                self.assertEqual(len(tools), 28)
                 self.assertTrue(tools["promote_candidate"].annotations.readOnlyHint)
                 self.assertFalse(tools["apply_patch"].annotations.readOnlyHint)
+            async with connect(
+                self.root, "--allow-studies", "--allow-smoke", "--allow-write", "--canvas-port", "8112", "--allow-script-read"
+            ) as self.client:
+                all_tools = {t.name: t for t in (await self.client.list_tools()).tools}
+                self.assertEqual(set(all_tools) - set(tools), {"inspect_current_canvas", "send_canvas_edit", "preview_canvas_edit", "read_canvas_script"})
+                self.assertFalse(all_tools["send_canvas_edit"].annotations.readOnlyHint)
+                self.assertEqual(len(all_tools), 32)
+                self.assertTrue(all_tools["inspect_current_canvas"].annotations.readOnlyHint)
 
     @unittest.skipUnless(os.getenv("FLOWRL_TEST_MCP_NATIVE") == "1", "Requires FlowRL and CodefyUI")
     async def test_native_workflow(self):
         async with connect(self.root, "--allow-write", "--allow-smoke") as self.client:
-            self.assertEqual(len((await self.client.list_tools()).tools), 16)
+            self.assertEqual(len((await self.client.list_tools()).tools), 22)
             view = await self.call("inspect_graph", graph=self.graph)
             sampler = next(n for n in view["nodes"] if n["type"] == "RLSample")
             patch = dict(graph=self.graph, edits=[dict(node=sampler["id"], key="steps", value=6)])

@@ -1,0 +1,32 @@
+task:
+  name: V7
+env:
+  observation: depth
+  differentiable: true
+model:
+  encoder: cnn
+  control: angular_rate
+  frame: body
+  pool: 4
+controller:
+  control: angular_rate
+  frame: body
+algorithm:
+  name: bptt
+  lr: 0.0003
+layers:
+- width: 64
+  activation: relu
+rewards:
+- name: tracking
+  weight: 1
+  control: angular_rate
+losses:
+- name: smooth
+  weight: 0.1
+robot:
+  name: demo_quad
+runtime:
+  seed: 0
+  num_envs: 1
+  steps: 8

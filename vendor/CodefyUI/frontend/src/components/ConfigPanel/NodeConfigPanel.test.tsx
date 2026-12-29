@@ -7,6 +7,9 @@ import { useUIStore } from '../../store/uiStore';
 import { useI18n } from '../../i18n';
 import type { NodeData, NodeDefinition, ParamDefinition } from '../../types';
 
+// NodeSource has its own request and race tests. Keep panel tests synchronous.
+vi.mock('../FlowRL/NodeSource', () => ({ NodeSource: ({nodeType}: {nodeType:string}) => <div data-testid="node-source">{nodeType}</div> }));
+
 // Mock ParamField to isolate NodeConfigPanel and avoid ParamField's REST/file
 // backends. The mock records the props it receives and exposes a button to
 // trigger onChange so we can verify handleChange wiring.

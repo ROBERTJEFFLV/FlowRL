@@ -231,6 +231,8 @@ export interface OutputSummary {
 }
 
 export interface NodeData {
+  /** Explicit display group only. Absence selects topology-based grouping. */
+  flowrlModule?: string;
   label: string;
   type: string;
   params: Record<string, any>;

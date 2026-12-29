@@ -68,6 +68,7 @@ class Transition:
     before: str
     after: str
     edits: list[dict] | None  # None means restore an exact backup.
+    reward_node: str | None = None  # When present, edits is the validated final term array.
 
 
 class Workspace:
@@ -136,7 +137,24 @@ class Workspace:
 
     def preview(self, graph, edits):
         _, raw, _ = self.graph(graph)
-        body, changes = graphs.preview(raw, edits)
+        return self._preview(graph, raw, edits)
+
+    def preview_reward(self, graph, revision, node_id, edits, metadata=None):
+        from .reward_edit import edit_terms
+
+        _, raw, doc = self.graph(graph)
+        if graph_patch.digest(raw) != revision:
+            raise ValueError("Stale revision. Inspect the graph and preview again.")
+        terms, warnings = edit_terms(graphs.reward_input(doc, node_id), edits, metadata)
+        result = self._preview(graph, raw, terms, reward_node=node_id)
+        result["warnings"] = warnings
+        return result
+
+    def _preview(self, graph, raw, edits, *, reward_node=None):
+        if reward_node is None:
+            body, changes = graphs.preview(raw, edits)
+        else:
+            body, changes = graphs.preview_reward(raw, reward_node, edits)
         if len(body) > _GRAPH_LIMIT:
             raise ValueError("Proposed file exceeds the graph size limit.")
         before, after = graph_patch.digest(raw), graph_patch.digest(body)
@@ -153,7 +171,9 @@ class Workspace:
         except runtime.RuntimeUnavailable as exc:
             result["check"] = dict(ok=False, unavailable=True, message=str(exc))
         if self.write and before != after and result["check"]["ok"]:
-            result["plan_id"] = self._remember(self.plans, Transition(graph, before, after, edits))
+            result["plan_id"] = self._remember(
+                self.plans, Transition(graph, before, after, edits, reward_node)
+            )
         return result
 
     def commit(self, token, *, undo=False):
@@ -166,6 +186,8 @@ class Workspace:
             raise ValueError("Stale revision. Inspect the graph and preview again.")
         if undo:
             body = _read(graph_patch.backup(path, op.after, op.before), _GRAPH_LIMIT)
+        elif op.reward_node is not None:
+            body, _ = graphs.preview_reward(raw, op.reward_node, op.edits)
         else:
             body, _ = graphs.preview(raw, op.edits)
         if graph_patch.digest(body) != op.after:

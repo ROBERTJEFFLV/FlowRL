@@ -1,3 +1,5 @@
+import { formatNodeName } from '../../i18n/nodeNames';
+import { useParameterLabels } from '../../i18n/useParameterLabels';
 import { formatLoss } from '../../utils/formatLoss';
 import { RunResults } from '../FlowRL/RunResults';
 import { memo, useState, type ReactNode } from 'react';
@@ -179,6 +181,7 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
       ? declaredOutputs.map((o) => (o.name === SWITCH_OUTPUT ? { ...o, data_type: switchType } : o))
       : declaredOutputs;
   const nodeName = def?.node_name ?? '';
+  const labels = useParameterLabels(nodeName);
   const category = def?.category ?? 'Utility';
   // Fallback used to be the raw, unlifted '#607D8B' — a different (dimmer)
   // value than CATEGORY_COLORS.Utility ('#8097a2'), so an unrecognised
@@ -193,7 +196,8 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
   // small category label) while putting the title at 9.2:1-11.7:1 — see
   // scripts/check-contrast.mjs.
   const headerFill = mixColor(SURFACE_RAISED, headerColor, NODE_HEADER_TINT);
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
+  const label = formatNodeName(data.type, data.label, locale);
   // The raw error plus its plain-language hint, for the footer's tooltip.
   const errorTitle = useErrorHintTitle(id, data.error);
   // One subscription per card, to three slices that change only when a
@@ -391,7 +395,7 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
       {/* Tooltip */}
       {tooltipsEnabled && hovered && description && (
         <div className={styles.tooltip}>
-          <div className={styles.tooltipTitle}>{data.label}</div>
+          <div className={styles.tooltipTitle}>{label}</div>
           <MathText as="div" className={styles.tooltipDesc} text={description} />
         </div>
       )}
@@ -401,8 +405,8 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
         className={styles.header}
         style={{ background: headerFill }}
       >
-        <span className={styles.headerLabel}>
-          {data.label}
+        <span className={styles.headerLabel} title={locale === 'zh-CN' ? data.type : undefined}>
+          {label}
         </span>
         {isBypassed && (
           <span className={styles.bypassBadge} title={t('node.bypassed.title')}>
@@ -608,15 +612,22 @@ export function BaseNodeBody({ id, data, selected, bodyExtra }: BaseNodeProps) {
                 p.param_type === 'select'
                   ? missingRequirementForOption(p, String(val), byId, loaded, unsupported)
                   : null;
+              // The inspector has space for the identifier too. On a narrow
+              // canvas card it stays in the tooltip beside the translated name.
+              const field = labels?.parameterLabel(nodeName, p.name) ?? p.name;
+              const option = p.param_type === 'select' && labels
+                ? labels.optionLabel(nodeName, p.name, display) : display;
               return (
                 <div key={p.name} className={styles.paramRow}>
-                  <span className={styles.paramName}>{p.name}</span>
+                  <span className={styles.paramName} title={field === p.name ? undefined : field}>
+                    {field === p.name ? field : field.replace('（' + p.name + '）', '')}
+                  </span>
                   <span className={styles.paramValueCell}>
                     <span
                       className={styles.paramValue}
-                      title={display}
+                      title={option}
                     >
-                      {display}
+                      {option}
                     </span>
                     {/* Not on a card whose header badge names the SAME pack:
                         both chips read the same two words and mean different

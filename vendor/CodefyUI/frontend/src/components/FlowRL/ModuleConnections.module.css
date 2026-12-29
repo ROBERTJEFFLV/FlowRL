@@ -1,0 +1,45 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(550px, calc(100vw - 32px));
+  max-height: calc(100dvh - 36px);
+  margin: auto;
+  padding: 16px 20px;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-base);
+  border-radius: 14px;
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-y: auto;
+}
+.dialog::backdrop { background: var(--surface-scrim); }
+.dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+}
+.dialog section {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  border-block-start: 1px solid var(--border-base);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.row { display: grid; gap: 10px; grid-template-columns: 3fr 2fr; }
+.dialog label { display: grid; gap: 5px; min-width: 0; }
+.dialog select, .dialog input, .dialog button {
+  background: var(--surface-raised);
+  min-width: 0;
+  color: var(--text-primary);
+  padding: 6px 8px;
+  border: 1px solid var(--border-base);
+  border-radius: 6px;
+  font: inherit;
+}
+.dialog button { cursor: pointer; justify-self: end; }
+.dialog button:enabled:hover { border-color: var(--accent); }
+.dialog button:disabled { opacity: .55; cursor: default; }
+.dialog [role=alert] { color: var(--status-warning); }

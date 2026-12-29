@@ -106,6 +106,9 @@ export type GraphOp =
   | { op: 'connect'; source: string; source_handle: string;
       target: string; target_handle: string }
   | { op: 'set_params'; node_id: string; params: Record<string, unknown> }
+  /** FlowRL display grouping. node_id also accepts an earlier add_node ref.
+   * Use a built-in role or user:<name>. auto removes the override. */
+  | { op: 'set_module'; node_id: string; module: string }
   | { op: 'remove_node'; node_id: string }
   | { op: 'remove_edge'; source: string; target: string;
       source_handle?: string; target_handle?: string }
@@ -172,7 +175,7 @@ export interface SerializedGraphNode {
   id: string;
   type: string;
   position: { x: number; y: number };
-  data: { params: Record<string, unknown>; [key: string]: unknown };
+  data: { params: Record<string, unknown>; flowrlModule?: string; [key: string]: unknown };
 }
 
 export interface SerializedGraphEdge {

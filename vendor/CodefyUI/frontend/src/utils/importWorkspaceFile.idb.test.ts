@@ -44,12 +44,54 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.doUnmock('../store/tabPersistence');
+  vi.doUnmock('../i18n/bundles/preloaded.vitest');
   vi.resetModules();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
 
 describe('importWorkspaceFile and tab hydration', () => {
+  it('keeps the selected language when restoring tabs and importing a workspace', async () => {
+    vi.resetModules();
+    const seed = await import('../store/tabPersistence');
+    const { useI18n } = await import('../i18n');
+    useI18n.getState().setLocale('zh-CN');
+    await seed.writeSnapshot(
+      SCOPE,
+      [{ id: 'p1', name: '實驗 A', nodes: [flowNode('keep')], edges: [] }],
+      'p1',
+    );
+
+    vi.resetModules();
+    // Exercise a lazy import, including the result message, even under Vitest.
+    vi.doMock('../i18n/bundles/preloaded.vitest', () => ({ default: {} }));
+    const { whenTabsHydrated } = await import('../store/tabStore');
+    const { useI18n: restored, isLocaleLoaded } = await import('../i18n');
+    const { useToastStore } = await import('../store/toastStore');
+    const { collectWorkspaceFile } = await import('./exportWorkspace');
+    const { parseWorkspaceFile } = await import('./workspaceFile');
+    const { importWorkspaceFile } = await import('./importWorkspaceFile');
+    expect(await whenTabsHydrated()).toBe('loaded');
+    expect(restored.getState().locale).toBe('zh-CN');
+    const file = collectWorkspaceFile().file;
+    expect(file?.tabs[0].title).toBe('實驗 A');
+    expect(file?.preferences?.locale).toBe('zh-CN');
+    const parsed = parseWorkspaceFile(JSON.parse(JSON.stringify(file)));
+    if (!parsed.ok) throw new Error(parsed.reason);
+
+    restored.getState().setLocale('en');
+    expect(isLocaleLoaded('zh-CN')).toBe(false);
+    expect((await importWorkspaceFile(parsed.workspace)).imported).toBe(1);
+    expect(isLocaleLoaded('zh-CN')).toBe(true);
+    expect(restored.getState().locale).toBe('zh-CN');
+    expect(document.documentElement.lang).toBe('zh-CN');
+    expect(localStorage.getItem('codefyui-locale')).toBe('zh-CN');
+    expect(useToastStore.getState().toasts).toContainEqual(
+      expect.objectContaining({ type: 'success', message: '已导入 1 个标签页。' }),
+    );
+    expect(collectWorkspaceFile().file?.tabs.map(t => t.title)).toEqual(['實驗 A', '實驗 A']);
+  });
+
   it('waits for hydration, so the restored tabs cannot overwrite the imported ones', async () => {
     // A previous session left one tab, holding a graph, in IndexedDB.
     vi.resetModules();
@@ -85,8 +127,8 @@ describe('importWorkspaceFile and tab hydration', () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });
-    // Still only the placeholder tab the store boots with.
-    expect(names()).toEqual(['Tab 1']);
+    // Cleared preferences boot with the Simplified Chinese placeholder.
+    expect(names()).toEqual(['标签页 1']);
 
     release();
     const result = await pending;

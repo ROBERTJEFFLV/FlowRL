@@ -4,6 +4,7 @@ import { usePackStore } from '../store/packStore';
 import { useTabStore } from '../store/tabStore';
 import { useUIStore } from '../store/uiStore';
 import { isAnyModalOpen } from '../store/modalState';
+import { getWorkspaceLock } from '../utils/workspaceLock';
 import { saveActiveGraph } from '../utils/saveActiveGraph';
 import { toggleLastSidePanel } from '../plugins/sideDock';
 
@@ -91,6 +92,8 @@ export function useKeyboardShortcuts() {
       // keydown from an autofill pick can arrive without a `key` at all.
       const key = (e.key ?? '').toLowerCase();
       const tag = (e.target as HTMLElement)?.tagName;
+      // Native dialogs (source, connections, results) are not store flags.
+      if (document.querySelector('dialog[open]') || getWorkspaceLock()?.canWrite() === false) return;
 
       // Ctrl+S / Cmd+S — Save, in every mode (`refuseBrowserSave` has already
       // stopped the browser's "Save page as"). ID9 kept it to project mode
@@ -124,6 +127,14 @@ export function useKeyboardShortcuts() {
       // `?` is the single exception: it opens the shortcuts sheet over a
       // panel and closes it again, and its own branch says when it may not.
       if (isAnyModalOpen() && !isHelpKey(e)) return;
+
+      // Keep inspection, text copy and navigation available during a run.
+      // None of these edit chords may change the graph under the runner.
+      if ((mod && (key === 'z' || (!e.shiftKey && ['y', 'v', 'b'].includes(key)))) ||
+          (!mod && e.shiftKey && key === 'l')) {
+        const tab = useTabStore.getState().getActiveTab();
+        if (!tab || tab.readOnly || tab.status === 'running') return;
+      }
 
       // Ctrl+Z / Cmd+Z — Undo
       if (mod && !e.shiftKey && key === 'z') {

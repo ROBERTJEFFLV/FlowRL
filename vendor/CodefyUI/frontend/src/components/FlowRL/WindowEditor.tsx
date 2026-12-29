@@ -1,3 +1,4 @@
+import { runProblem, useRunOption } from './runText';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { post, release, useControl } from './ControlBar';
@@ -85,6 +86,7 @@ export function WindowEditor({ value, commit }: Props) {
 
 function Panel({ value, commit, close }: Props & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const describe = useRunOption();
   const [system, setSystem] = useState<System>();
   const [cfg, set] = useState<Config>();
   const [err, error] = useState('');
@@ -116,7 +118,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
         });
         error(data.problem);
       })
-      .catch((e) => error(String(e)));
+      .catch((e) => error(runProblem(e)));
 
   useEffect(() => {
     const el = dialog.current!;
@@ -145,7 +147,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
         if (live) timer = window.setTimeout(sample, 120);
       } catch (e) {
         if (!stopped) {
-          error(String(e));
+          error(runProblem(e));
           show(undefined);
           stream(false);
         }
@@ -340,7 +342,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
               {frame && selected && (
                 <div className={styles.stats}>
                   <b>
-                    {frame.stage}　{selected.shape.join(' × ')}　{selected.dtype}
+                    {describe(frame.stage)}　{selected.shape.join(' × ')}　{selected.dtype}
                   </b>
                   <span>
                     范围 {selected.min.toPrecision(4)} … {selected.max.toPrecision(4)}　均值{' '}
@@ -368,7 +370,7 @@ function Panel({ value, commit, close }: Props & { close: () => void }) {
                   {['Window', 'Crop', 'Resize', 'Grayscale', 'Normalize', 'Tensor'].map((key) => (
                     <button key={key} aria-pressed={stage === key} onClick={() => selectStage(key)}>
                       <b>
-                        {key}
+                        {describe(key)}
                         {key === 'Grayscale' && !cfg.gray ? '（跳过）' : ''}
                       </b>
                       <span>

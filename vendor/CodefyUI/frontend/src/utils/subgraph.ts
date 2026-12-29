@@ -17,6 +17,12 @@ import type {
   SubgraphPort,
 } from '../types';
 import { generateId } from './ids';
+import { isModuleOverride } from '../components/FlowRL/architecture';
+
+/** Both top-level and nested nodes use the same optional display metadata. */
+export function moduleField(value: unknown): { flowrlModule?: string } {
+  return isModuleOverride(value) ? { flowrlModule: value } : {};
+}
 
 export const SUBGRAPH_TYPE_PREFIX = 'subgraph:';
 export const TRIGGER_TARGET_HANDLE = '__trigger';
@@ -687,6 +693,7 @@ function serializeInnerNode(
       y: Math.round(node.position.y - offsetY),
     },
     data: {
+      ...moduleField(node.data.flowrlModule),
       params: node.data.params ?? {},
       ...(node.data.isPreset
         ? { internalParams: node.data.internalParams ?? {} }
@@ -712,6 +719,7 @@ function serializeInnerNote(
       y: Math.round(note.position.y - offsetY),
     },
     data: {
+      ...moduleField(note.data.flowrlModule),
       noteKind: note.data.noteKind,
       noteContent: note.data.noteContent,
       noteColor: note.data.noteColor,

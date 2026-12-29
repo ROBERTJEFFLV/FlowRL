@@ -14,7 +14,7 @@ case "${1:-}" in
     sdk="${FLOWRL_MCP_PYTHON:-$PWD/.venv-mcp/bin/python}"
     if [[ ! -x "$sdk" ]]; then echo '请先按 docs/mcp.md 安装 MCP 依赖' >&2; exit 1; fi
     "$sdk" -c 'import mcp, optuna'
-    FLOWRL_TEST_MCP_NATIVE=1 "$sdk" -m unittest discover -s tests -p 'test_mcp*.py' -v
+    FLOWRL_TEST_MCP_NATIVE=1 "$sdk" -m pytest -q -rs tests/test_mcp*.py
     exit 0 ;;
   --tensor)
     export FLOWRL_DEVICE="${FLOWRL_DEVICE:-cuda:0}"

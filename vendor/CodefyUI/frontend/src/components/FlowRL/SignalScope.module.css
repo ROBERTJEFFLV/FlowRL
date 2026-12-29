@@ -1,4 +1,4 @@
-.scope { font-size: 13px; font-variant-numeric: tabular-nums; }
+.scope { min-width: 0; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
 .controls { display: grid; grid-template-columns: 2fr 1fr 2fr 1fr; gap: 10px; margin: 16px 0; }
 .controls label { display: grid; min-width: 0; gap: 4px; color: var(--text-secondary); }
 .controls label select { margin: 0; max-width: 100%; width: 100%; min-width: 0; }
@@ -8,7 +8,7 @@
 .strip small { margin-left: auto; }
 .strip span, .axis { color: var(--text-secondary); }
 .plot { background: var(--surface-panel); padding: 8px 14px 8px 8px; border: 1px solid var(--border-base); border-radius: 6px; }
-.plot > div:first-child { display: grid; grid-template-columns: 84px 1fr; }
+.plot > div:first-child { display: grid; grid-template-columns: 84px minmax(0, 1fr); }
 .plot svg { grid-column: 2; grid-row: 1 / span 2; width: 100%; }
 .interactive { cursor: crosshair; }
 .plot small { text-align: right; padding: 4px; }
@@ -20,6 +20,6 @@
 @media (max-width: 810px) {
   .controls { grid-template-columns: 2fr 1fr; }
   .cursor output { flex: 1 1 100%; }
-  .plot > div:first-child { grid-template-columns: 64px 1fr; }
+  .plot > div:first-child { grid-template-columns: 64px minmax(0, 1fr); }
   .axis { margin-left: 70px; }
 }

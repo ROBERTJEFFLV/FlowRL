@@ -1,3 +1,4 @@
+import { useRunOption } from './runText';
 import { useMemo, useState } from 'react';
 import { describeSample, revealPort, type CanvasTrace } from './TraceExplorer';
 import ui from './RunResults.module.css';
@@ -45,6 +46,7 @@ type Props = {
 };
 
 export function SignalScope({data, stale, display, close, openTrace, initial, initialPhase}: Props) {
+  const describe = useRunOption();
   const sources = useMemo(() => [...new Set(data.trace.map(port))], [data.trace]);
   const [source, choose] = useState(initial ?? sources[0] ?? '');
   const [phase, switchPhase] = useState(initialPhase??'');
@@ -94,7 +96,7 @@ export function SignalScope({data, stale, display, close, openTrace, initial, in
         {sources.map(s=><option value={s} key={s}>{display(s)}</option>)}
       </select></label>
       <label>阶段<select value={active} disabled={!phases.length} onChange={e=>{switchPhase(e.target.value);reset();}}>
-        {phases.map(s=><option key={s}>{s}</option>)}
+        {phases.map(s=><option key={s} value={s}>{describe(s)}</option>)}
       </select></label>
       <label>样本来源<select value={groups.indexOf(current)} disabled={!groups.length}
         onChange={e=>{switchChannel(Number(e.target.value));seek(0);scale(1);}}>

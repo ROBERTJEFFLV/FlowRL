@@ -6,6 +6,8 @@ from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 
+from .graphs import is_module_override
+
 _ALLOWED = {
     "Start",
     "FlowRLEnv",
@@ -72,6 +74,9 @@ def prepare(doc: dict, mode: str, output: Path) -> bytes:
     for node in data["nodes"]:
         kind = node["type"]
         body = node.get("data", {})
+        if "flowrlModule" in body:
+            if not is_module_override(body.pop("flowrlModule")):
+                raise ValueError("Invalid display module.")
         if node.keys() - {"id", "type", "position", "data"} or body.keys() - {"params", "label"}:
             raise ValueError("Use plain exported nodes without overrides.")
         params = body.setdefault("params", {})

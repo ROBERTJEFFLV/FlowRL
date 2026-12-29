@@ -30,7 +30,74 @@ def unavailable(kind, port, head=None):
     return None
 
 
-def findings(nodes, edges, *, executable=None):
+def _check_rewards(kinds, params, incoming, active, problem):
+    """Check declarations only. Field availability and width depend on a real batch."""
+    from .reward_inputs import SignalConflict, resolve_terms, signal_term
+
+    signals = {}
+    for node, kind in kinds.items():
+        if node in active and kind == "FlowRLEnvData":
+            try:
+                signals[node] = signal_term(params[node])
+            except ValueError as exc:
+                problem(
+                    "reward_signal",
+                    node,
+                    "signal",
+                    str(exc).rstrip("。"),
+                    "请检查环境数据节点中的分项奖励参数",
+                )
+
+    for node, kind in kinds.items():
+        if node not in active:
+            continue
+        signal = origin = None
+        for port, (src, handle) in incoming.get(node, {}).items():
+            emits = kinds[src] == "FlowRLEnvData" and handle == "signal"
+            expects = kind == "FlowRLReward" and port == "signal"
+            if emits != expects:
+                problem(
+                    "reward_signal",
+                    node,
+                    port,
+                    "奖励信号端口不匹配",
+                    "请将 FlowRLEnvData.signal 接到 FlowRLReward.signal",
+                    source=f"{src}.{handle}",
+                )
+            elif expects:
+                signal = signals.get(src)
+                origin = f"{src}.{handle}"
+        if kind == "FlowRLReward":
+            if type(params[node].get("reward_context", False)) is not bool:
+                problem(
+                    "reward_context",
+                    node,
+                    "reward_context",
+                    "脚本读取扩展环境字段的权限必须是布尔值",
+                    "请用勾选框明确设置 reward_context，默认关闭",
+                )
+            try:
+                resolve_terms(params[node].get("reward_terms", "[]"), signal)
+            except SignalConflict:
+                problem(
+                    "reward_signal",
+                    node,
+                    "signal",
+                    "signal 和 reward_terms 不能同时使用",
+                    "请断开 signal 或将 reward_terms 设为 []",
+                    source=origin,
+                )
+            except ValueError as exc:
+                problem(
+                    "reward_terms",
+                    node,
+                    "reward_terms",
+                    str(exc).rstrip("。"),
+                    "请检查分项奖励 JSON 数组及各项的名称、来源和权重",
+                )
+
+
+def findings(nodes, edges, *, executable=None, registered=None):
     """Match the editor's typed wires without evaluating their expressions."""
     kinds = {n["id"]: n["type"] for n in nodes}
     params = {n["id"]: (n.get("data") or {}).get("params") or {} for n in nodes}
@@ -77,6 +144,39 @@ def findings(nodes, edges, *, executable=None):
             if node not in active:
                 active.add(node)
                 stack.extend(src for src, _ in incoming[node].values())
+
+    if any(kinds[n] in ("FlowRLEnvData", "FlowRLReward") for n in active):
+        _check_rewards(kinds, params, incoming, active, problem)
+
+    # The native engine passes the live registry. Never take a declaration
+    # from a cached definition, a graph label or a script body.
+    from .contracts import contract_findings
+
+    if any(kinds[node] == "FlowRLRun" for node in active):
+        contract_active = set()
+        stack = [node for node in active if kinds[node] == "FlowRLRun"]
+        while stack:
+            current = stack.pop()
+            if current not in contract_active:
+                contract_active.add(current)
+                stack.extend(src for src,_ in incoming[current].values())
+        result.extend(contract_findings(nodes, edges, active=contract_active, registered=registered))
+
+    # RLContract forwards the identical object. The original typed checks
+    # (e.g. a batch input, or a loop field) must still see its real producer.
+    contracts = {
+        n for n,k in kinds.items() if k == "RLContract" and (
+            registered is None or getattr(registered.get(k),"FLOWRL_CONTRACT_KIND",None) == k
+        )
+    }
+    if contracts:
+        for links in incoming.values():
+            for pin,(src,out) in links.items():
+                visited=set()
+                while src in contracts and src not in visited and out == "out" and "x" in incoming[src]:
+                    visited.add(src)
+                    src,out=incoming[src]["x"]
+                links[pin]=(src,out)
 
     def unique(target, port, allowed):
         options = [(s, allowed[k]) for s, k in kinds.items() if k in allowed]
@@ -142,7 +242,7 @@ def findings(nodes, edges, *, executable=None):
             elif kind.startswith("RL"):
                 stack.extend((src, key) for key in incoming[src])
 
-    explicit = any(t in ("RLSample", "RLOptimize") for t in kinds.values())
+    explicit = any(kinds[node] in ("RLSample", "RLOptimize") for node in active)
     rollout_types = {"RLSample": "batch", "RLReplay": "batch"}
     optim_types = {"RLOptimize": "step", "RLSoftUpdate": "step"}
     for run, kind in kinds.items():

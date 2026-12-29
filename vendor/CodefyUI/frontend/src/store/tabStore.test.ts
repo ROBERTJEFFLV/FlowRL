@@ -2662,7 +2662,7 @@ describe('persistence (module reload)', () => {
     const mod = await import('./tabStore');
     const tabs = mod.useTabStore.getState().tabs;
     expect(tabs).toHaveLength(1);
-    expect(tabs[0].name).toBe('Tab 1');
+    expect(tabs[0].name).toBe('标签页 1');
     expect(mod.useTabStore.getState().activeTabId).toBe(tabs[0].id);
   });
 
@@ -2745,7 +2745,7 @@ describe('persistence (module reload)', () => {
     localStorage.setItem(STORAGE_KEY, '{not valid json');
     const mod = await import('./tabStore');
     expect(mod.useTabStore.getState().tabs).toHaveLength(1);
-    expect(mod.useTabStore.getState().tabs[0].name).toBe('Tab 1');
+    expect(mod.useTabStore.getState().tabs[0].name).toBe('标签页 1');
   });
 
   it('round-trips the bound display name, and omits it from the record when unset', async () => {

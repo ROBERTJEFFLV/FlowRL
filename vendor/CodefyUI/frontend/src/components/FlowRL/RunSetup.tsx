@@ -1,3 +1,4 @@
+import { useRunOption } from './runText';
 import { AgentCheck } from "./AgentCheck";
 import { useUIStore } from '../../store/uiStore';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ export function environmentName(scene: Scene, id: string) {
 }
 
 export function RunSetup({ scene, id }: { scene: Scene; id: string }) {
+  const describe = useRunOption();
   const device = useUIStore(s => s.globalDevice);
   const settings = scene.nodes.find((n) => n.id === id)?.data.params;
   const env = upstream(scene, id, 'env')?.data.params;
@@ -67,12 +69,13 @@ export function RunSetup({ scene, id }: { scene: Scene; id: string }) {
       ? '固定批需要 train、strict 和空 checkpoint。'
     : fixed && sample && Number(sample.updates) !== 1 ? '请将 RLSample 的 updates 改为 1。' : '';
   return (
-    <div className={styles.presetBlock}>
+    <div className={styles.presetBlock + ' ' + ui.setup}>
       <div className={ui.head}>
         <b>{linked ? '固定批 · 上游检查点冲突' : fixed ? '固定批 · 本节点不连接模拟器' : environmentName(scene,id)}</b>
         <span>{settings?.device || scene.graphDevice || device || '默认设备'}</span>
       </div>
-      <div>{settings?.engine || 'auto'} · {settings?.mode} · {settings?.restore_mode || 'strict'}</div>
+      <div>{describe(settings?.engine || 'auto')} · {describe(settings?.mode || 'preview')} · {describe(settings?.restore_mode || 'strict')}</div>
+      {settings?.audit && <div>诊断级别 {describe(settings.audit)}</div>}
       {fixed && <>
         <div className={ui.modes} role="group" aria-label="固定批执行方式">
           {choices.map(([key,label,help]) => <button type="button" disabled={scene.readOnly || linked}
@@ -86,10 +89,11 @@ export function RunSetup({ scene, id }: { scene: Scene; id: string }) {
           onClick={() => update('sandbox')}>清除离线开关</button>}</div>}
       {sample && settings?.trace_graph !== false && settings?.audit !== 'full' &&
         <small>需要查看每条连接的梯度？将 audit 设为 full，并执行反向计算。</small>}
-      {sample && !settings?.fixed_batch && count > 0 && (
+      {sample && settings?.mode === 'train' && !fixed && count > 0 && (
         <div>训练采样 {count} 环境 × {sample.steps} 步 = {count * sample.steps} 条/批，共 {sample.updates} 批</div>
       )}
-      {optimizers.map((n) => <div key={n.id}>{n.data.label} 每批 {n.data.params.repeats} 次{fixed && selected !== 'sandbox' ? '检查' : '优化'}</div>)}
+      {!fixed && settings?.mode === 'eval' && <div>评估步数上限 {settings.eval_steps}，不更新参数。</div>}
+      {settings?.mode === 'train' && optimizers.map((n) => <div key={n.id}>{n.data.label} 每批 {n.data.params.repeats} 次{fixed && selected !== 'sandbox' ? '检查' : '优化'}</div>)}
       {memories.map(({id: key, data: {label, type, params}}) => (
         <div key={key}>{label} · {type === 'RLDelay' ? '单步延迟 h' : type === 'RLLSTM' ? 'LSTM 状态 h、c' : 'GRU 状态 h'}
           {' · '}BPTT {params.bptt || '整段'} · 子序列 {params.sequence || '整段'}</div>
@@ -112,7 +116,7 @@ export function MemorySetup({ scene, id }: { scene: TabState; id: string }) {
     return src ? src.data.label + ' · ' + (src.data.params.initial ?? '见来源') : params.initial;
   };
   if (type === 'RLDelay') return (
-    <div className={styles.presetBlock}>
+    <div className={styles.presetBlock + ' ' + ui.setup}>
       <b>单步延迟 · 状态宽度 {params.hidden}</b>
       <div>初态 h = {state('h')} · y 读取上一步状态，h_out 写入本步结果。</div>
       <div>{formula ? 'cell 使用无参数函数 fn(x_t, h_in)。' : '默认写入 x，输入宽度须与状态宽度相同。'}</div>
@@ -127,7 +131,7 @@ export function MemorySetup({ scene, id }: { scene: TabState; id: string }) {
     else store.enterSubgraph(result.instanceId);
   };
   return (
-    <div className={styles.presetBlock}>
+    <div className={styles.presetBlock + ' ' + ui.setup}>
       <b>{type.slice(2)}Cell × {params.layers} · 隐藏宽度 {params.hidden}</b>
       <div>初态 h = {state('h')}{lstm && ' · c = ' + state('c')}</div>
       <div>参数{params.freeze ? '冻结' : '可训练'} · {upstream(scene,id,'share')?.data.label || '独立权重'}</div>

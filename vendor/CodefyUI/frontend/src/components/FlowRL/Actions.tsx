@@ -1,3 +1,4 @@
+import { runProblem } from './runText';
 import { useState } from 'react';
 import { command, enable, useControl } from './ControlBar';
 import type { Config } from './WindowEditor';
@@ -66,7 +67,7 @@ export function Actions({ cfg, change, update, selecting, setSelecting }: Props)
         );
       }
     } catch (e) {
-      setMsg(String(e));
+      setMsg('控制请求失败。' + runProblem(e));
     } finally {
       wait(false);
       update();

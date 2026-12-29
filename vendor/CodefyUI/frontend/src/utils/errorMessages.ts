@@ -1,3 +1,4 @@
+import { runProblem } from '../components/FlowRL/runText';
 /**
  * Maps a raw Python exception into a message a beginner can act on.
  *
@@ -120,5 +121,5 @@ export function friendlyError(raw: string, errorType?: string): string {
     return raw.replace(/^ValueError:\s*/, '').trim() || raw;
   }
 
-  return raw;
+  return runProblem(raw);
 }

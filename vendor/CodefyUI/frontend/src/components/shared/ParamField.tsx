@@ -34,6 +34,8 @@ interface ParamFieldProps {
   value: any;
   onChange: (name: string, value: any) => void;
   label?: string;
+  multiline?: boolean;
+  optionLabel?: (value: string) => string;
   /**
    * Other params on the same node — only consumed by the tensor_grid editor,
    * which needs the sibling `shape` and `value_mode` to know what to render.
@@ -228,10 +230,13 @@ export function ParamField({
   value,
   onChange,
   label,
+  multiline,
+  optionLabel,
   siblingParams,
   hidePackActionFor,
 }: ParamFieldProps) {
   const displayLabel = label ?? param.name;
+  const simplified = useI18n(s => s.locale === 'zh-CN');
 
   if (param.param_type === 'tensor_grid') {
     return (
@@ -312,6 +317,7 @@ export function ParamField({
   if (param.param_type === 'select') {
     return (
       <SelectField
+        optionLabel={optionLabel}
         param={param}
         value={value}
         onChange={onChange}
@@ -345,10 +351,10 @@ export function ParamField({
         {outOfRange && (hasMin || hasMax) && (
           <span className={styles.errorHint}>
             {hasMin && hasMax
-              ? `Range: ${param.min_value} — ${param.max_value}`
+              ? `${simplified ? '范围' : 'Range'}: ${param.min_value} — ${param.max_value}`
               : hasMin
-                ? `Min: ${param.min_value}`
-                : `Max: ${param.max_value}`}
+                ? `${simplified ? '最小值' : 'Min'}: ${param.min_value}`
+                : `${simplified ? '最大值' : 'Max'}: ${param.max_value}`}
           </span>
         )}
       </div>
@@ -367,6 +373,21 @@ export function ParamField({
         onChange={onChange}
         displayLabel={displayLabel}
       />
+    );
+  }
+
+  if (multiline && param.param_type === 'string') {
+    return (
+      <label className={styles.label}>
+        {displayLabel}
+        <textarea
+          rows={7}
+          spellCheck={false}
+          value={value ?? param.default ?? ''}
+          onChange={(e) => onChange(param.name, e.target.value)}
+          className={styles.input}
+        />
+      </label>
     );
   }
 
@@ -404,6 +425,7 @@ export function ParamField({
  *    option, and this renders exactly what it rendered before packs existed.
  */
 function SelectField({
+  optionLabel,
   param,
   value,
   onChange,
@@ -414,6 +436,7 @@ function SelectField({
   value: any;
   onChange: (name: string, value: any) => void;
   displayLabel: string;
+  optionLabel?: (value: string) => string;
   hidePackActionFor?: string;
 }) {
   const { t } = useI18n();
@@ -428,6 +451,7 @@ function SelectField({
 
   const options = param.options.map((option) => ({
     option,
+    caption: optionLabel?.(option) ?? option,
     missing: missingRequirementForOption(param, option, byId, loaded, unsupported),
   }));
 
@@ -453,18 +477,20 @@ function SelectField({
       <label className={styles.label}>{displayLabel}</label>
       <select
         value={selected}
+        aria-label={displayLabel}
+        title={optionLabel?.(currentValue)}
         onChange={(e) => onChange(param.name, e.target.value)}
         className={`${styles.input} ${styles.select}`}
         aria-describedby={focus === null ? undefined : hintId}
       >
-        {options.map(({ option, missing }) => (
+        {options.map(({ option, caption, missing }) => (
           <option
             key={option}
             value={option}
             disabled={missing !== null && option !== currentValue}
             style={{ background: 'var(--surface-input)' }}
           >
-            {missing === null ? option : `${option} — ${optionSuffix(t, byId, missing)}`}
+            {missing === null ? caption : `${caption} — ${optionSuffix(t, byId, missing)}`}
           </option>
         ))}
       </select>

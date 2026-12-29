@@ -372,6 +372,32 @@ describe('useKeyboardShortcuts', () => {
     expect(e.defaultPrevented).toBe(true);
   });
 
+  it.each([{ readOnly: true }, { status: 'running' }])('keeps edit shortcuts out of %o', patch => {
+    setActiveTab(patch);
+    renderHook(() => useKeyboardShortcuts());
+    for (const key of ['v', 'b', 'z', 'y', 'c']) dispatchKey({ key, ctrlKey: true });
+    dispatchKey({ key: 'L', shiftKey: true });
+    for (const action of [pasteNodes, toggleBypassForSelection, undo, redo, applyLayout]) {
+      expect(action).not.toHaveBeenCalled();
+    }
+    expect(copySelectedNodes).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves native source and connection dialogs in control of the keyboard', () => {
+    const dialog = document.createElement('dialog');
+    dialog.open = true;
+    document.body.append(dialog);
+    try {
+      renderHook(() => useKeyboardShortcuts());
+      dispatchKey({ key: 'L', shiftKey: true }, dialog);
+      dispatchKey({ key: 'z', ctrlKey: true }, dialog);
+      expect(undo).not.toHaveBeenCalled();
+      expect(applyLayout).not.toHaveBeenCalled();
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it('Shift+L applies the last-used layout mode', () => {
     renderHook(() => useKeyboardShortcuts());
     const e = dispatchKey({ key: 'L', shiftKey: true });

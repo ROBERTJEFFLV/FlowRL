@@ -717,7 +717,7 @@ describe('click handlers', () => {
       }),
     );
     // EdgeDataTooltip renders the source -> target title.
-    expect(screen.getByText(/A/)).toBeTruthy();
+    expect(screen.getByText(/^A → b/)).toBeTruthy();
     expect(screen.getByText('Type')).toBeTruthy();
     // Pressing Escape fires the tooltip's onClose -> setEdgeTooltip(null).
     act(() => {
@@ -1841,5 +1841,38 @@ describe('FlowCanvas Delete key on the real canvas (#491, #501)', () => {
     act(() => useUIStore.getState().closeTemplateGallery());
     await pressDelete();
     expect(activeTab().nodes).toEqual([]);
+  });
+});
+
+describe('FlowRL branch edits', () => {
+  it('refuses an ANY settings object on the feature input of a value head', () => {
+    const config = node('cfg'), critic = node('v');
+    config.data.type = 'FlowRLEnv';
+    critic.data.type = 'RLLayer';
+    setTab({nodes: [config, critic]});
+    renderCanvas();
+    expect(captured.rf.isValidConnection({source: 'cfg', sourceHandle:'env', target: 'v', targetHandle:'x'})).toBe(false);
+  });
+  it('preserves both branches on cancellation or invalid drop and undoes only the approved replacement', () => {
+    const approve = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    const actor = {id: 'actor', source: 'c', target: 'd', sourceHandle: 'out', targetHandle: 'in'};
+    const critic = {...actor, id: 'critic', target: 'b'};
+    const source = node('a');
+    source.data.type = 'RLInput';
+    setTab({nodes: [source,node('b'),node('c'),node('d')],edges: [actor,critic]});
+    renderCanvas();
+    const wire = {source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in'};
+    act(() => captured.rf.onConnect(wire));
+    expect(approve).toHaveBeenCalledWith(expect.stringContaining('c.out'));
+    expect(activeTab().edges).toEqual([actor,critic]);
+    act(() => {
+      captured.rf.onReconnectStart(null, critic, 'source');
+      captured.rf.onReconnectEnd(null, critic);
+    });
+    expect(activeTab().edges).toEqual([actor,critic]);
+    act(() => captured.rf.onConnect(wire));
+    expect(activeTab().edges).toEqual([actor,expect.objectContaining(wire)]);
+    act(() => useTabStore.getState().undo());
+    expect(activeTab().edges).toEqual([actor,critic]);
   });
 });
